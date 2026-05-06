@@ -18,7 +18,17 @@
       "PowerShell(netstat -ano)",
       "Bash(mkdir -p \"C:\\\\Users\\\\batuh\\\\OneDrive\\\\Desktop\\\\Kozmos-App\\\\.claude\")",
       "mcp__Claude_Preview__preview_start",
-      "mcp__Claude_in_Chrome__computer"
+      "mcp__Claude_in_Chrome__computer",
+      "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\batuh\\\\OneDrive\\\\Desktop\\\\Kozmos-App\\\\.claude\\\\worktrees\\\\vibrant-cray-09b3e8\" -Recurse -Name)",
+      "PowerShell(head -200)",
+      "Bash(npm install *)",
+      "Bash(powershell -Command \"\\(Get-Content useMovieStore.ts\\) -replace '\\\\.catch\\\\\\(\\\\\\(e\\\\\\) =>', '.catch\\(\\(_e: unknown\\) =>' | Set-Content useMovieStore.ts; \\(Get-Content useSeriesStore.ts\\) -replace '\\\\.catch\\\\\\(\\\\\\(e\\\\\\) =>', '.catch\\(\\(_e: unknown\\) =>' | Set-Content useSeriesStore.ts; \\(Get-Content useBookStore.ts\\) -replace '\\\\.catch\\\\\\(\\\\\\(e\\\\\\) =>', '.catch\\(\\(_e: unknown\\) =>' | Set-Content useBookStore.ts; echo 'done'\")",
+      "Bash(powershell -Command ' *)",
+      "Bash(powershell -Command \"Select-String -Path useMovieStore.ts -Pattern 'catch' | Select-Object -First 10\")",
+      "Bash(powershell -Command 'Select-String -Path useMovieStore.ts,useSeriesStore.ts,useBookStore.ts -Pattern '\\\\''_e|catch'\\\\'' | Where-Object { $_.Line -match '\\\\''catch\\\\\\('\\\\'' } | Select-Object -First 12')",
+      "Bash(netstat -ano)",
+      "Bash(findstr \":3000\")",
+      "Bash(findstr \"LISTENING\")"
     ]
   }
 }

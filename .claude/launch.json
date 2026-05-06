@@ -5,7 +5,9 @@
       "name": "kozmos-web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
-      "port": 3000
+      "cwd": "web",
+      "port": 3000,
+      "autoPort": false
     }
   ]
 }

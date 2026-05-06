@@ -8,6 +8,7 @@ import GlobalDock from "@/components/GlobalDock";
 import EntryModal from "@/components/EntryModal";
 import AddGoalModal from "@/components/AddGoalModal";
 import AddInvestmentModal from "@/components/AddInvestmentModal";
+import AuthProvider from "@/components/AuthProvider";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -50,6 +51,9 @@ export default function RootLayout({
           <div className="mesh-blob-3" />
         </div>
 
+        {/* ── Auth bootstrap (Supabase session + data sync) ─── */}
+        <AuthProvider>
+
         {/* ── Desktop sidebar (fixed, hidden on mobile) ──────── */}
         <DesktopSidebar />
 
@@ -78,6 +82,7 @@ export default function RootLayout({
           <AddGoalModal />
           <AddInvestmentModal />
         </div>
+        </AuthProvider>
       </body>
     </html>
   );
