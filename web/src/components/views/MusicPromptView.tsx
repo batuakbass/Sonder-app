@@ -1,0 +1,303 @@
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
+import MusicTrackCard from "@/components/MusicTrackCard";
+import { useSpotifySession } from "@/hooks/useSpotifySession";
+
+interface PlaylistResult {
+  playlistTitle: string;
+  playlistDescription: string;
+  prompt: string;
+  tracks: MusicTrack[];
+}
+
+const EXAMPLE_PROMPTS = [
+  "Tokyo'da yağmurlu bir gece, siberpunk, vokalsiz",
+  "90'lar analog sıcaklığı, melankolik indie, akustik gitar",
+  "Sabah koşusu için enerjik ama agresif olmayan",
+  "Okurken konsantrasyonu bozmayan, minimal elektronik",
+  "Hüzünlü ama umut dolu, modern klasik müzik",
+];
+
+export default function MusicPromptView() {
+  const { addToCollection } = useMusicStore();
+  const { spotifyConnected } = useSpotifySession();
+
+  const [prompt, setPrompt] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<PlaylistResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [savingSpotify, setSavingSpotify] = useState(false);
+  const [spotifySaved, setSpotifySaved] = useState<{ url: string; count: number } | null>(null);
+
+  const handleGenerate = async () => {
+    if (!prompt.trim() || loading) return;
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setSpotifySaved(null);
+
+    try {
+      const res = await fetch("/api/music/prompt-to-playlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Öneri alınamadı.");
+      setResult(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Bir hata oluştu.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveToSpotify = async () => {
+    if (!result || savingSpotify) return;
+    setSavingSpotify(true);
+
+    try {
+      const res = await fetch("/api/spotify/create-playlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: result.playlistTitle,
+          description: result.playlistDescription,
+          tracks: result.tracks.map((t) => ({ artist: t.artist, title: t.title })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Playlist oluşturulamadı.");
+      setSpotifySaved({ url: data.playlistUrl, count: data.tracksAdded });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Spotify hatası.");
+    } finally {
+      setSavingSpotify(false);
+    }
+  };
+
+  const handleSaveAll = () => {
+    if (!result) return;
+    result.tracks.forEach((track) => addToCollection(track));
+  };
+
+  return (
+    <div className="flex flex-col bg-[#F8F9FA] min-h-full pb-32">
+      {/* Header */}
+      <div className="px-5 pt-7 pb-5">
+        <h2 className="font-sans text-[28px] text-[#111827] tracking-tight leading-none">
+          Hayal Et
+        </h2>
+        <p className="font-sans text-[11px] text-[#6B7280] mt-1.5 leading-relaxed">
+          Bir an, bir his, bir atmosfer — söyle, playlist olsun.
+        </p>
+      </div>
+
+      {/* Prompt Input */}
+      <div className="px-5">
+        <div className="bg-[#F1F5F9] border border-[#E5E7EB] rounded-2xl overflow-hidden focus-within:border-[#111827]/30 transition-colors">
+          <textarea
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleGenerate();
+            }}
+            placeholder="Örn: Yağmurlu bir akşam için hüzünlü ama sakinleştirici müzikler…"
+            rows={3}
+            className="w-full bg-transparent px-5 pt-4 pb-3 font-sans text-[13px] text-[#111827] placeholder:text-[#6B7280]/40 resize-none focus:outline-none leading-relaxed"
+          />
+          <div className="flex items-center justify-between px-4 pb-3">
+            <span className="font-sans text-[10px] text-[#6B7280]/50">
+              {prompt.length > 0 ? `${prompt.length} karakter` : "⌘↵ ile oluştur"}
+            </span>
+            <button
+              onClick={handleGenerate}
+              disabled={loading || prompt.trim().length < 5}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#111827] text-white font-sans text-[11px] tracking-[0.12em] uppercase font-semibold disabled:opacity-40 hover:scale-[1.02] active:scale-[0.98] transition-all shadow-[0_4px_20px_rgba(17,24,39,0.15)]"
+            >
+              {loading ? (
+                <motion.span
+                  className="material-symbols-outlined text-[16px]"
+                  animate={{ rotate: 360 }}
+                  transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+                >
+                  refresh
+                </motion.span>
+              ) : (
+                <span className="material-symbols-outlined text-[16px] icon-filled">
+                  auto_awesome
+                </span>
+              )}
+              {loading ? "Oluşturuluyor…" : "Oluştur"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Örnek Promptlar — horizontal scroll chips */}
+      {!result && !loading && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="mt-5"
+        >
+          <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] mb-3 px-5">
+            İlham Al
+          </p>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar px-5 pb-1">
+            {EXAMPLE_PROMPTS.map((ex, i) => (
+              <motion.button
+                key={i}
+                onClick={() => setPrompt(ex)}
+                whileTap={{ scale: 0.96 }}
+                className="flex-shrink-0 px-3.5 py-2.5 rounded-full bg-[#F1F5F9] border border-[#E5E7EB] hover:border-[#111827]/25 hover:bg-[#1A2030] transition-all"
+              >
+                <span className="font-sans text-[11px] text-[#6B7280] hover:text-[#111827] transition-colors whitespace-nowrap">
+                  {ex}
+                </span>
+              </motion.button>
+            ))}
+          </div>
+        </motion.div>
+      )}
+
+      {/* Loading Skeleton */}
+      <AnimatePresence>
+        {loading && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="px-5 mt-5 flex flex-col gap-4"
+          >
+            {/* Playlist başlık skeleton */}
+            <div className="flex flex-col gap-2">
+              <div className="h-6 w-48 bg-[#F1F5F9] rounded-lg animate-pulse" />
+              <div className="h-4 w-64 bg-[#F1F5F9] rounded-lg animate-pulse" />
+            </div>
+            {/* Buton skeleton */}
+            <div className="flex gap-2">
+              <div className="flex-1 h-10 bg-[#F1F5F9] rounded-xl animate-pulse" />
+            </div>
+            {/* Kart grid skeleton */}
+            <div className="grid grid-cols-2 gap-3">
+              {[1,2,3,4,5,6].map((i) => (
+                <div key={i} className="rounded-2xl overflow-hidden bg-[#F1F5F9] border border-[#E5E7EB]"
+                  style={{ animationDelay: `${i * 0.08}s` }}>
+                  <div className="aspect-square bg-[#F1F5F9] animate-pulse" />
+                  <div className="p-3 flex flex-col gap-2">
+                    <div className="h-3 bg-[#F1F5F9] rounded animate-pulse w-4/5" />
+                    <div className="h-2.5 bg-[#F1F5F9] rounded animate-pulse w-3/5" />
+                  </div>
+                  <div className="h-10 bg-[#F1F5F9]/50 animate-pulse" />
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Hata */}
+      <AnimatePresence>
+        {error && !loading && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="mx-5 mt-4 px-4 py-3 bg-[#F1F5F9] border border-rose-500/20 rounded-xl flex items-center gap-3"
+          >
+            <span className="material-symbols-outlined text-rose-500/60 text-[18px]">error_outline</span>
+            <p className="font-sans text-[12px] text-[#6B7280]">{error}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Sonuçlar */}
+      <AnimatePresence>
+        {result && !loading && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+            className="px-5 mt-5 flex flex-col gap-4"
+          >
+            {/* Playlist Başlığı + Aksiyonlar */}
+            <div className="flex flex-col gap-1">
+              <h3 className="font-sans text-[22px] text-[#111827] tracking-tight">
+                {result.playlistTitle}
+              </h3>
+              <p className="font-sans text-[11px] text-[#6B7280] leading-relaxed">
+                {result.playlistDescription}
+              </p>
+            </div>
+
+            {/* Aksiyon Butonları */}
+            <div className="flex gap-2">
+              <button
+                onClick={handleSaveAll}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#F1F5F9] border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827] hover:border-[#D1D5DB] transition-colors font-sans text-[10px] tracking-[0.12em] uppercase"
+              >
+                <span className="material-symbols-outlined text-[16px]">library_add</span>
+                Tümünü Kaydet
+              </button>
+
+              {spotifyConnected && !spotifySaved && (
+                <button
+                  onClick={handleSaveToSpotify}
+                  disabled={savingSpotify}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#1DB954]/10 border border-[#1DB954]/25 text-[#1DB954] hover:bg-[#1DB954]/20 transition-colors font-sans text-[10px] tracking-[0.12em] uppercase disabled:opacity-50"
+                >
+                  {savingSpotify ? (
+                    <motion.span
+                      className="material-symbols-outlined text-[16px]"
+                      animate={{ rotate: 360 }}
+                      transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+                    >
+                      refresh
+                    </motion.span>
+                  ) : (
+                    <span className="material-symbols-outlined text-[16px]">queue_music</span>
+                  )}
+                  {savingSpotify ? "Kaydediliyor…" : "Spotify'a Kaydet"}
+                </button>
+              )}
+
+              {spotifySaved && (
+                <a
+                  href={spotifySaved.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#1DB954]/15 border border-[#1DB954]/30 text-[#1DB954] font-sans text-[10px] tracking-[0.12em] uppercase"
+                >
+                  <span className="material-symbols-outlined text-[16px]">open_in_new</span>
+                  Spotify&apos;da Aç ({spotifySaved.count})
+                </a>
+              )}
+            </div>
+
+            {/* Track Listesi */}
+            <div className="grid grid-cols-2 gap-3">
+              <AnimatePresence>
+                {result.tracks.map((track, i) => (
+                  <motion.div
+                    key={track.id}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.05, type: "spring", stiffness: 260, damping: 24 }}
+                  >
+                    <div className="aspect-square w-full">
+                      <MusicTrackCard track={track} context="discovery" />
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

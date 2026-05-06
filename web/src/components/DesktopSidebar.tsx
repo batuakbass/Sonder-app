@@ -1,0 +1,238 @@
+"use client";
+
+import { useStore } from "@/store/useStore";
+import type { Language } from "@/store/locales";
+import { motion, useMotionValue, useSpring, useTransform, MotionValue } from "framer-motion";
+import { useRef } from "react";
+
+type Module = "ledger" | "focus" | "vault" | "curator";
+
+// ... existing definitions ...
+const modules: { key: Module; icon: string; label: string }[] = [
+  { key: "ledger",  icon: "account_balance_wallet", label: "Finans"  },
+  { key: "focus",   icon: "timer",                  label: "Odak"    },
+  { key: "vault",   icon: "inventory_2",             label: "Kasa"    },
+  { key: "curator", icon: "auto_awesome",            label: "Küratör" },
+];
+
+const langOptions: { code: Language; name: string }[] = [
+  { code: "tr", name: "TR" },
+  { code: "en", name: "EN" },
+  { code: "de", name: "DE" },
+];
+
+const fabConfig: Record<Module, { icon: string; label: string } | null> = {
+  ledger:  { icon: "add_circle", label: "Yeni Kayıt" },
+  vault:   { icon: "note_add",   label: "Yeni Not"   },
+  focus:   null,
+  curator: null,
+};
+
+function SidebarItem({ 
+  mod, 
+  isActive, 
+  onClick, 
+  mouseY 
+}: { 
+  mod: { key: string; icon: string; label: string }; 
+  isActive: boolean; 
+  onClick: () => void; 
+  mouseY: MotionValue<number>; 
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  
+  const distance = useTransform(mouseY, (val) => {
+    const bounds = ref.current?.getBoundingClientRect() ?? { y: 0, height: 44 };
+    return val - bounds.y - bounds.height / 2;
+  });
+
+  const scale = useTransform(distance, [-120, 0, 120], [1, 1.15, 1]);
+  const smoothScale = useSpring(scale, { mass: 0.1, stiffness: 150, damping: 12 });
+
+  return (
+    <motion.button
+      ref={ref}
+      style={{ scale: smoothScale, transformOrigin: "left center" }}
+      onClick={onClick}
+      className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-left transition-colors duration-200 ${
+        isActive ? "bg-[#111827] text-white shadow-md shadow-[#111827]/20" : "text-[#6B7280] hover:bg-[#F1F5F9] hover:text-[#111827]"
+      }`}
+    >
+      <span
+        className={`material-symbols-outlined text-[18px] transition-colors duration-200 ${isActive ? "icon-filled text-[#F8F9FA]" : ""}`}
+      >
+        {mod.icon}
+      </span>
+      <span className="font-sans text-[13px] font-medium tracking-wide">{mod.label}</span>
+    </motion.button>
+  );
+}
+
+export default function DesktopSidebar() {
+  const {
+    activeModule, setActiveModule,
+    language, setLanguage,
+    setIsEntryModalOpen, setIsNoteModalOpen,
+  } = useStore();
+
+  const fab = fabConfig[activeModule];
+  const mouseY = useMotionValue(Infinity);
+
+  const handleFAB = () => {
+    if (activeModule === "ledger") setIsEntryModalOpen(true);
+    if (activeModule === "vault")  setIsNoteModalOpen(true);
+  };
+
+  return (
+    /* Yüzen panel — ekran kenarlarından 16px içeride, tam yükseklik eksi 32px */
+    <aside
+      className="hidden md:flex flex-col fixed left-4 top-4 z-50 select-none overflow-hidden"
+      style={{
+        width: "220px",
+        height: "calc(100vh - 32px)",
+        backgroundColor: "rgba(255, 255, 255, 0.7)",
+        backdropFilter: "blur(24px)",
+        WebkitBackdropFilter: "blur(24px)",
+        border: "1px solid rgba(255, 255, 255, 0.4)",
+        borderRadius: "28px",
+        boxShadow: "0 24px 80px rgba(17, 24, 39, 0.08)",
+      }}
+    >
+      {/* ── Marka ─────────────────────────────────────────── */}
+      <div className="px-5 pt-6 pb-5">
+        <div className="flex items-center gap-3">
+          {/* Logo kutusu — koyu pill içinde beyaz ikon */}
+          <div
+            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+            style={{ backgroundColor: "oklch(18% 0.012 256)" }}
+          >
+            <span className="material-symbols-outlined icon-filled text-[15px] text-white">
+              all_inclusive
+            </span>
+          </div>
+          <div>
+            <p
+              className="font-sans text-[15px] font-bold leading-none tracking-[0.15em]"
+              style={{ color: "oklch(18% 0.012 256)" }}
+            >
+              KOZMOS
+            </p>
+            <p
+              className="font-sans text-[9px] tracking-[0.28em] uppercase mt-0.5"
+              style={{ color: "oklch(62% 0.007 256)" }}
+            >
+              LifeOS
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Navigasyon ────────────────────────────────────── */}
+      <nav 
+        className="flex-1 px-3 py-2 flex flex-col gap-1"
+        onMouseMove={(e) => mouseY.set(e.clientY)}
+        onMouseLeave={() => mouseY.set(Infinity)}
+      >
+        <p
+          className="font-sans text-[9px] tracking-[0.20em] uppercase px-3 mb-2"
+          style={{ color: "oklch(62% 0.007 256)" }}
+        >
+          Modüller
+        </p>
+
+        {modules.map((mod) => (
+          <SidebarItem 
+            key={mod.key} 
+            mod={mod} 
+            isActive={activeModule === mod.key} 
+            onClick={() => setActiveModule(mod.key)} 
+            mouseY={mouseY}
+          />
+        ))}
+      </nav>
+
+      {/* ── Birincil Eylem (FAB) ──────────────────────────── */}
+      {fab && (
+        <div className="px-3 pb-3">
+          <button
+            onClick={handleFAB}
+            className="w-full flex items-center gap-2.5 justify-center py-3 rounded-xl transition-all duration-200 font-sans text-[11px] tracking-[0.10em] uppercase font-medium text-white"
+            style={{ backgroundColor: "oklch(18% 0.012 256)" }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.backgroundColor =
+                "oklch(25% 0.012 256)";
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.backgroundColor =
+                "oklch(18% 0.012 256)";
+            }}
+          >
+            <span className="material-symbols-outlined text-[15px] icon-filled">
+              {fab.icon}
+            </span>
+            {fab.label}
+          </button>
+        </div>
+      )}
+
+      {/* ── Alt: Dil + Kullanıcı ─────────────────────────── */}
+      <div
+        className="px-3 pb-5 pt-4 flex flex-col gap-4"
+        style={{ borderTop: "1px solid oklch(95% 0.004 248)" }}
+      >
+        {/* Dil seçici */}
+        <div className="flex items-center gap-1">
+          {langOptions.map((opt) => {
+            const isLang = language === opt.code;
+            return (
+              <button
+                key={opt.code}
+                onClick={() => setLanguage(opt.code)}
+                className="flex-1 py-1.5 rounded-lg text-center font-sans text-[9px] tracking-widest uppercase transition-all duration-200"
+                style={
+                  isLang
+                    ? {
+                        backgroundColor: "oklch(96.5% 0.008 248)",
+                        color: "oklch(18% 0.012 256)",
+                        fontWeight: 600,
+                      }
+                    : { color: "oklch(62% 0.007 256)" }
+                }
+              >
+                {opt.name}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Kullanıcı kimliği */}
+        <div className="flex items-center gap-2.5 px-1">
+          <div
+            className="w-8 h-8 rounded-full overflow-hidden shrink-0"
+            style={{ border: "1.5px solid oklch(91% 0.006 248)" }}
+          >
+            <img
+              src="https://api.dicebear.com/7.x/notionists/svg?seed=kozmos&backgroundColor=F8F9FA"
+              alt="Avatar"
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="min-w-0">
+            <p
+              className="font-sans text-[12px] font-medium leading-none truncate"
+              style={{ color: "oklch(18% 0.012 256)" }}
+            >
+              Batuhan
+            </p>
+            <p
+              className="font-sans text-[9px] tracking-wide mt-0.5"
+              style={{ color: "oklch(62% 0.007 256)" }}
+            >
+              LifeOS v2
+            </p>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}

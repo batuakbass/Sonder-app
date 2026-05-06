@@ -1,0 +1,84 @@
+import type { Metadata } from "next";
+import { Inter, Noto_Serif } from "next/font/google";
+import "./globals.css";
+import BottomNav from "@/components/BottomNav";
+import TopHeader from "@/components/TopHeader";
+import DesktopSidebar from "@/components/DesktopSidebar";
+import GlobalDock from "@/components/GlobalDock";
+import EntryModal from "@/components/EntryModal";
+import AddGoalModal from "@/components/AddGoalModal";
+import AddInvestmentModal from "@/components/AddInvestmentModal";
+
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
+});
+
+const notoSerif = Noto_Serif({
+  variable: "--font-noto-serif",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "Kozmos | LifeOS",
+  description: "A premium life and finance management OS.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" className={`${inter.variable} ${notoSerif.variable}`}>
+      <head>
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#F8F9FA" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300,0..1&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+
+      <body
+        className="bg-transparent text-[#111827] font-sans antialiased min-h-dvh overflow-x-hidden"
+        id="app-body"
+      >
+        {/* ── Background Mesh ────────────────────────────── */}
+        <div className="mesh-bg">
+          <div className="mesh-blob-3" />
+        </div>
+
+        {/* ── Desktop sidebar (fixed, hidden on mobile) ──────── */}
+        <DesktopSidebar />
+
+        {/* App shell: full-column on mobile, offset right of sidebar on desktop */}
+        <div
+          id="app-shell"
+          className="relative flex flex-col min-h-dvh bg-transparent md:ml-[252px] md:min-h-screen"
+        >
+          {/* Mobile-only header — sidebar replaces this on desktop */}
+          <TopHeader />
+
+          {/* ── Scroll container ─────────────────────────────── */}
+          <main
+            id="app-main"
+            className="flex-1 overflow-y-auto no-scrollbar pb-24 md:pb-0"
+          >
+            {children}
+          </main>
+
+          {/* Mobile-only bottom nav — sidebar replaces this on desktop */}
+          <BottomNav />
+
+          {/* Modals — accessible from both layouts */}
+          {/* Modals — accessible from both layouts */}
+          <EntryModal />
+          <AddGoalModal />
+          <AddInvestmentModal />
+        </div>
+      </body>
+    </html>
+  );
+}

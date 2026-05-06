@@ -1,0 +1,281 @@
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
+import { useSpotifySession } from "@/hooks/useSpotifySession";
+import MiniAudioPlayer from "@/components/MiniAudioPlayer";
+import { 
+  Heart, 
+  MusicNotes, 
+  Disc, 
+  ThumbsDown, 
+  SpotifyLogo,
+  X 
+} from "@phosphor-icons/react";
+
+interface MusicTrackCardProps {
+  track: MusicTrack;
+  context: "discovery" | "mood" | "focus" | "search" | "collection";
+  showReason?: string;
+  variant?: "compact" | "full";
+}
+
+export default function MusicTrackCard({
+  track,
+  context,
+  showReason,
+  variant = "full",
+}: MusicTrackCardProps) {
+  const {
+    addToCollection,
+    removeFromCollection,
+    isInCollection,
+    addListenEvent,
+  } = useMusicStore();
+
+  const { spotifyConnected } = useSpotifySession();
+  const [reaction, setReaction] = useState<"loved" | "disliked" | null>(null);
+  const [showActions, setShowActions] = useState(false);
+  const [savedToSpotify, setSavedToSpotify] = useState(false);
+  const inCollection = isInCollection(track.id);
+
+  const handleSaveToSpotifyLikes = async () => {
+    if (!track.spotifyId || savedToSpotify) return;
+    try {
+      const res = await fetch("/api/spotify/save-track", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ spotifyId: track.spotifyId }),
+      });
+      if (res.ok) setSavedToSpotify(true);
+    } catch { /* sessiz */ }
+  };
+
+  const handleLove = () => {
+    if (inCollection) {
+      removeFromCollection(track.id);
+      setReaction(null);
+      addListenEvent({ trackId: track.id, reaction: "disliked", context });
+    } else {
+      addToCollection(track);
+      setReaction("loved");
+      addListenEvent({ trackId: track.id, reaction: "loved", context });
+    }
+  };
+
+  const handleDislike = () => {
+    setReaction("disliked");
+    if (inCollection) removeFromCollection(track.id);
+    addListenEvent({ trackId: track.id, reaction: "disliked", context });
+  };
+
+  const handleSkip = () => {
+    addListenEvent({ trackId: track.id, reaction: "skipped", context });
+  };
+
+  // ── Compact variant — koleksiyon listesi için ──
+  if (variant === "compact") {
+    return (
+      <motion.div
+        layout
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, x: -16 }}
+        transition={{ type: "spring", stiffness: 300, damping: 28 }}
+        className="flex items-center gap-3.5 py-3 px-2 rounded-[16px] hover:bg-black/[0.03] transition-colors group cursor-pointer"
+      >
+        {/* Albüm Kapağı */}
+        <div className="w-14 h-14 rounded-[12px] overflow-hidden flex-shrink-0 bg-black/[0.04] relative">
+          {track.albumArtUrl ? (
+            <img
+              src={track.albumArtUrl}
+              alt={track.album || track.title}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <MusicNotes weight="regular" className="text-black/30 text-[24px]" />
+            </div>
+          )}
+          <div className="absolute inset-0 border border-black/[0.06] rounded-[12px] pointer-events-none" />
+        </div>
+
+        {/* Bilgi */}
+        <div className="flex flex-col flex-1 min-w-0 justify-center">
+          <span className="font-sans text-[15px] text-[#1d1d1f] truncate leading-tight font-semibold tracking-tight">
+            {track.title}
+          </span>
+          <span className="font-sans text-[13px] text-[#86868b] truncate mt-0.5 tracking-tight font-medium">
+            {track.artist}
+          </span>
+        </div>
+
+        {/* Aksiyon: Koleksiyondan çıkar */}
+        <button
+          onClick={(e) => { e.stopPropagation(); handleLove(); }}
+          className="w-10 h-10 flex items-center justify-center rounded-full text-[#86868b] hover:bg-black/[0.05] hover:text-[#1d1d1f] transition-colors mr-1"
+        >
+          <Heart weight={inCollection ? "fill" : "regular"} className={`text-[20px] ${inCollection ? "text-[#1d1d1f]" : ""}`} />
+        </button>
+      </motion.div>
+    );
+  }
+
+  // ── Full variant — keşif kartı ──
+  return (
+    <div
+      className="relative h-full w-full rounded-[24px] overflow-hidden bg-[#f5f5f7] cursor-pointer group isolation-auto"
+      style={{ boxShadow: "0 8px 30px -8px rgba(0,0,0,0.12)" }}
+      onClick={() => !showActions && setShowActions(true)}
+    >
+      {/* Background Image */}
+      <div className="absolute inset-0 bg-[#f5f5f7]">
+        {track.albumArtUrl ? (
+          <img
+            src={track.albumArtUrl}
+            alt={track.album || track.title}
+            className="w-full h-full object-cover transition-transform duration-[1.2s] cubic-bezier(0.16, 1, 0.3, 1) group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-[#f5f5f7]">
+            <Disc weight="thin" className="text-black/10 text-[80px]" />
+          </div>
+        )}
+      </div>
+
+      {/* Koleksiyonda rozeti */}
+      <AnimatePresence>
+        {inCollection && (
+          <motion.div
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0, opacity: 0 }}
+            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/70 backdrop-blur-2xl saturate-150 flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.08)] border border-white/40 z-10 pointer-events-none"
+          >
+            <Heart weight="fill" className="text-[#1d1d1f] text-[18px]" />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Default Content (Not expanded) */}
+      <AnimatePresence>
+        {!showActions && (
+          <motion.div 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="absolute bottom-0 left-0 w-full p-3.5 flex flex-col justify-end z-10"
+          >
+            <div className="bg-white/70 backdrop-blur-[32px] saturate-200 border border-white/50 shadow-[0_8px_30px_rgb(0,0,0,0.08)] rounded-[20px] p-4 flex flex-col pointer-events-auto relative overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-b from-white/40 to-transparent pointer-events-none" />
+              <div className="relative z-10">
+                <p className="font-sans text-[16px] font-semibold text-[#1d1d1f] tracking-tight leading-tight line-clamp-1">
+                  {track.title}
+                </p>
+                <p className="font-sans text-[13px] text-[#86868b] mt-1 font-medium truncate tracking-tight">
+                  {track.artist}
+                  {track.album && <span className="opacity-70"> · {track.album}</span>}
+                </p>
+                {showReason && (
+                  <p className="font-sans text-[12px] text-[#86868b] mt-2.5 leading-relaxed line-clamp-2">
+                    {showReason}
+                  </p>
+                )}
+                <div className="mt-3.5" onClick={(e) => e.stopPropagation()}>
+                  <MiniAudioPlayer track={track} />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Expanded Actions Overlay */}
+      <AnimatePresence>
+        {showActions && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 400, damping: 30 }}
+            className="absolute inset-0 bg-white/75 backdrop-blur-[40px] saturate-200 p-6 flex flex-col justify-between z-20"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close Button */}
+            <button 
+               onClick={(e) => { e.stopPropagation(); setShowActions(false); }}
+               className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-[#1d1d1f] transition-colors"
+            >
+                <X weight="bold" className="text-[14px]" />
+            </button>
+
+            <div className="pt-2 pr-10">
+              <p className="font-sans text-[20px] font-bold text-[#1d1d1f] tracking-tight leading-tight line-clamp-2">
+                {track.title}
+              </p>
+              <p className="font-sans text-[15px] text-[#86868b] mt-1.5 font-medium truncate tracking-tight">
+                {track.artist}
+              </p>
+              <div className="mt-6 pointer-events-auto">
+                <MiniAudioPlayer track={track} />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 mt-auto pt-6 border-t border-black/5">
+              {(track.spotifyUrl || track.title) && (
+                <a
+                  href={
+                    track.spotifyUrl ||
+                    `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => addListenEvent({ trackId: track.id, reaction: "saved", context })}
+                  className="w-full flex items-center justify-center gap-2 py-3 bg-black/[0.04] hover:bg-black/[0.08] text-[#1d1d1f] rounded-2xl transition-colors font-semibold text-[13px] tracking-tight"
+                >
+                  <SpotifyLogo weight="fill" className="text-[18px] text-[#1DB954]" />
+                  Spotify'da Aç
+                </a>
+              )}
+
+              <div className="flex gap-2.5">
+                <button
+                  onClick={handleDislike}
+                  className="flex-1 flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-[#86868b] hover:text-[#1d1d1f] shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
+                >
+                  <ThumbsDown weight={reaction === "disliked" ? "fill" : "regular"} className={`text-[18px] ${reaction === "disliked" ? "text-rose-500" : ""}`} />
+                  Geç
+                </button>
+
+                <button
+                  onClick={handleLove}
+                  className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl transition-all text-[13px] tracking-tight font-bold shadow-[0_2px_8px_rgba(0,0,0,0.08)] ${
+                    inCollection
+                      ? "bg-[#1d1d1f] text-white"
+                      : "bg-[#1d1d1f] hover:bg-black text-white"
+                  }`}
+                >
+                  <Heart weight={inCollection ? "fill" : "regular"} className={`text-[18px] ${inCollection ? "text-white" : ""}`} />
+                  {inCollection ? "Kayıtlı" : "Beğen"}
+                </button>
+              </div>
+
+              {spotifyConnected && track.spotifyId && (
+                <button
+                  onClick={handleSaveToSpotifyLikes}
+                  disabled={savedToSpotify}
+                  className={`w-full py-2.5 flex justify-center items-center gap-1.5 mt-2 text-[12px] font-medium tracking-wide transition-colors ${
+                    savedToSpotify ? "text-[#1DB954]" : "text-[#86868b] hover:text-[#1d1d1f]"
+                  }`}
+                >
+                  {savedToSpotify ? "Spotify Beğenilerine Eklendi" : "+ Spotify Kitaplığına Kaydet"}
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

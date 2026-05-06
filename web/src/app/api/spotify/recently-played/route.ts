@@ -1,0 +1,43 @@
+import { NextRequest, NextResponse } from "next/server";
+
+export async function GET(req: NextRequest) {
+  const accessToken = req.cookies.get("spotify_access_token")?.value;
+  if (!accessToken) return NextResponse.json({ tracks: [] });
+
+  try {
+    const res = await fetch(
+      "https://api.spotify.com/v1/me/player/recently-played?limit=5",
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+
+    if (!res.ok) return NextResponse.json({ tracks: [] });
+    const data = await res.json();
+
+    const tracks = (data.items || []).map((item: {
+      track: {
+        id: string;
+        name: string;
+        artists: { name: string }[];
+        album: { name: string; images: { url: string }[] };
+        external_urls: { spotify: string };
+        duration_ms: number;
+        preview_url: string | null;
+      };
+    }) => ({
+      id: `spotify-${item.track.id}`,
+      spotifyId: item.track.id,
+      title: item.track.name,
+      artist: item.track.artists.map((a) => a.name).join(", "),
+      album: item.track.album.name,
+      albumArtUrl: item.track.album.images?.[0]?.url ?? null,
+      spotifyUrl: item.track.external_urls.spotify,
+      duration: Math.round(item.track.duration_ms / 1000),
+      previewUrl: item.track.preview_url ?? undefined,
+      source: "spotify" as const,
+    }));
+
+    return NextResponse.json({ tracks });
+  } catch {
+    return NextResponse.json({ tracks: [] });
+  }
+}

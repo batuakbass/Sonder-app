@@ -1,0 +1,1062 @@
+"use client";
+
+import { useState, useRef, useCallback, useEffect } from "react";
+import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from "framer-motion";
+import { useSeriesStore, SeriesItem, DiscoverSeriesItem } from "@/store/useSeriesStore";
+import SeriesDnaRadarChart from "@/components/SeriesDnaRadarChart";
+import MasonryGallery from "@/components/MasonryGallery";
+
+const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
+const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
+
+function metricComment(value: number, low: string, mid: string, high: string) {
+  if (value <= 3) return low;
+  if (value <= 6) return mid;
+  return high;
+}
+
+function scoreColor(value: number) {
+  if (value <= 3) return "text-rose-500";
+  if (value <= 6) return "text-amber-600";
+  return "text-emerald-600";
+}
+
+function DnaInsightPanel({ item }: { item: SeriesItem }) {
+  if (!item.dna) return null;
+
+  const { pacing, mood, complexity, visuality, atmosphere, themes, cinematography } = item.dna;
+
+  const pacingComment = metricComment(
+    pacing,
+    "Düşük tempo: dizi daha ağır ve sindirerek ilerliyor.",
+    "Orta tempo: sahne akışı dengeli bir çizgide.",
+    "Yüksek tempo: ritim hızlı, olay akışı yoğun."
+  );
+  const moodComment = metricComment(
+    mood,
+    "Duygusal ton karanlık/gerilim tarafına yakın.",
+    "Duygusal ton dengeli veya nötre yakın.",
+    "Duygusal ton daha aydınlık/umutlu tarafta."
+  );
+  const complexityComment = metricComment(
+    complexity,
+    "Anlatı daha sade, takip etmesi kolay bir yapıda.",
+    "Anlatıda orta düzey katman ve sembolizm var.",
+    "Anlatı çok katmanlı; tema ve kurgu yoğun."
+  );
+  const visualityComment = metricComment(
+    visuality,
+    "Görsel dil sade, stil etkisi düşük.",
+    "Görsel stil dengeli ve yer yer vurgulu.",
+    "Görsel dil güçlü; sinematografi belirgin biçimde önde."
+  );
+
+  return (
+    <div className="mt-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-2.5 flex flex-col gap-2">
+      <p className="font-sans text-[9px] tracking-[0.14em] uppercase text-[#6B7280]">DNA Detay</p>
+
+      <div className="grid grid-cols-2 gap-1.5">
+        {[
+          { label: "Tempo", value: pacing },
+          { label: "Ruh Hali", value: mood },
+          { label: "Karmaşıklık", value: complexity },
+          { label: "Görsellik", value: visuality },
+        ].map((metric) => (
+          <div key={metric.label} className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-2 py-1.5">
+            <p className="font-sans text-[8px] text-[#6B7280]">{metric.label}</p>
+            <p className={`font-sans text-[12px] leading-tight ${scoreColor(metric.value)}`}>{metric.value}/10</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="text-[8px] text-[#374151] leading-relaxed space-y-1">
+        <p>{pacingComment}</p>
+        <p>{moodComment}</p>
+        <p>{complexityComment}</p>
+        <p>{visualityComment}</p>
+      </div>
+
+      <div className="flex flex-wrap gap-1">
+        {atmosphere.map((tag) => (
+          <span key={`a-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB]/20 text-[8px] text-[#9CA3AF]/80">
+            atmos: {tag}
+          </span>
+        ))}
+        {themes.map((tag) => (
+          <span key={`t-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB]/30 text-[8px] text-[#6B7280]/80">
+            tema: {tag}
+          </span>
+        ))}
+        {cinematography.map((tag) => (
+          <span key={`c-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB] text-[8px] text-[#9CA3AF]/80">
+            sinema: {tag}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Arama arayüzü ────────────────────────────────────────────────────────────
+function SearchPanel({ onClose }: { onClose: () => void }) {
+  const { addSeries } = useSeriesStore();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (!query.trim()) {
+        setResults([]);
+        return;
+      }
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `https://api.themoviedb.org/3/search/tv?api_key=${TMDB_KEY}&query=${encodeURIComponent(query)}&language=tr-TR`
+        );
+        const data = await res.json();
+        const sorted = (data.results || []).sort((a: any, b: any) => (b.vote_count || 0) - (a.vote_count || 0));
+        setResults(sorted);
+      } catch {
+        // sessiz hata
+      } finally {
+        setLoading(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+  };
+
+  const handleAdd = (series: any) => {
+    addSeries({
+      tmdbId: series.id,
+      title: series.name || series.original_name || "",
+      posterUrl: series.poster_path ? `${TMDB_IMG}${series.poster_path}` : "",
+      year: series.first_air_date?.split("-")[0] || "",
+      overview: series.overview || "",
+      status: "backlog",
+    });
+    setQuery("");
+    setResults([]);
+    onClose();
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      className="flex flex-col gap-3 bg-white border border-[#E5E7EB] rounded-2xl p-4 shadow-float"
+    >
+      <form onSubmit={handleSearch} className="flex gap-2">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Dizi adı yazın (İngilizce daha iyi sonuç verir)"
+          autoFocus
+          className="flex-1 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl px-3 py-2.5 text-[13px] font-sans text-[#111827] focus:outline-none placeholder:text-[#6B7280]/50"
+        />
+        <button
+          type="submit"
+          disabled={loading || !query.trim()}
+          className="bg-[#111827] text-white px-4 rounded-xl text-[20px] disabled:opacity-50 flex items-center justify-center"
+        >
+          <span className="material-symbols-outlined">search</span>
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-[#6B7280] p-2"
+        >
+          <span className="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </form>
+
+      <div className="max-h-64 overflow-y-auto flex flex-col gap-2 mt-1">
+        {loading && (
+          <div className="text-[#6B7280] text-center text-xs py-4">TMDB aranıyor...</div>
+        )}
+        {!loading &&
+          results.map((r: any) => (
+            <div
+              key={r.id}
+              onClick={() => handleAdd(r)}
+              className="flex items-center gap-3 p-2 hover:bg-[#F8F9FA] rounded-xl cursor-pointer border border-transparent hover:border-[#E5E7EB] transition-colors"
+            >
+              {r.poster_path ? (
+                <img
+                  src={`https://image.tmdb.org/t/p/w92${r.poster_path}`}
+                  alt={r.title}
+                  className="w-12 h-16 object-cover rounded-md bg-[#F1F5F9]"
+                />
+              ) : (
+                <div className="w-12 h-16 rounded-md bg-[#F1F5F9] flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[16px] text-[#6B7280]">series</span>
+                </div>
+              )}
+              <div className="flex flex-col flex-1 min-w-0">
+                <span className="font-sans text-[14px] text-[#111827] line-clamp-1">{r.name || r.original_name}</span>
+                <span className="font-sans text-[10px] text-[#6B7280]">{r.first_air_date?.split("-")[0]}</span>
+              </div>
+              <span className="material-symbols-outlined text-[#111827]/60 text-[18px] shrink-0">add_circle</span>
+            </div>
+          ))}
+        {!loading && results.length === 0 && query && (
+          <div className="text-center text-xs text-[#6B7280] py-2">Sonuç bulunamadı.</div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// ─── Arşiv: tek dizi kartı ────────────────────────────────────────────────────
+function SeriesCard({ item }: { item: SeriesItem }) {
+  const { updateSeriesStatus, rateSeries, removeSeries, analyzeSeriesDNA } = useSeriesStore();
+  const [expanded, setExpanded] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+
+  const handleAnalyze = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setAnalyzing(true);
+    setAnalyzeError(null);
+    const result = await analyzeSeriesDNA(item.id, item.tmdbId, item.title);
+    setAnalyzing(false);
+    if (!result.success) setAnalyzeError(result.error || "Hata");
+  };
+
+  return (
+    <div
+      className="relative h-full w-full rounded-2xl overflow-hidden bg-[#F1F5F9] cursor-pointer group border border-white/20"
+      style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
+      onClick={() => setExpanded((v) => !v)}
+    >
+      <div className="absolute inset-0">
+        {item.posterUrl ? (
+          <img
+            src={item.posterUrl}
+            alt={item.title}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center p-2 text-center text-[#9CA3AF] font-sans text-xs bg-[#F1F5F9]">
+            {item.title}
+          </div>
+        )}
+        {/* Persistent bottom gradient */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity duration-500" />
+      </div>
+
+      {/* Rating badge */}
+      {item.status === "completed" && item.rating && (
+        <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[10px] text-white border border-white/10 font-medium">
+          ★ {item.rating}
+        </div>
+      )}
+
+      {/* DNA badge */}
+      {item.dna && !expanded && (
+        <div className="absolute top-2 left-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[9px] text-white/90 border border-white/10 font-medium tracking-widest">
+          DNA
+        </div>
+      )}
+
+      {/* Default text when not expanded */}
+      {!expanded && (
+        <div className="absolute bottom-0 left-0 w-full p-4 flex flex-col justify-end">
+          <h3 className="font-sans text-[13px] font-bold text-white leading-tight line-clamp-2 shadow-sm">
+            {item.title}
+          </h3>
+          <p className="text-[10px] text-white/70 font-medium mt-0.5">{item.year}</p>
+        </div>
+      )}
+
+      {/* Action overlay / Expanded state (Glassmorphism Statistics) */}
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="absolute inset-0 bg-black/60 backdrop-blur-xl p-4 flex flex-col justify-start gap-3 z-10 overflow-y-auto [&::-webkit-scrollbar]:hidden border-t border-white/20"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-col gap-1">
+              <span className="font-sans text-[14px] font-bold text-white leading-tight line-clamp-2">
+                {item.title}
+              </span>
+              <span className="font-sans text-[10px] text-white/70">{item.year}</span>
+
+              {/* DNA mini radar */}
+              {item.dna && (
+                <>
+                  <div className="mt-2 flex justify-center">
+                    <SeriesDnaRadarChart dna={item.dna} size={100} showLabels={false} animated={false} />
+                  </div>
+                  <DnaInsightPanel item={item} />
+                </>
+              )}
+
+              {analyzeError && (
+                <span className="text-[9px] text-rose-400 mt-1">{analyzeError}</span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2 mt-auto pt-4 border-t border-white/10">
+              {!item.dna && (
+                <button
+                  onClick={handleAnalyze}
+                  disabled={analyzing}
+                  className="w-full py-2 border border-white/30 hover:bg-white/10 transition-colors rounded-xl text-[10px] text-white uppercase tracking-wider disabled:opacity-50 font-medium"
+                >
+                  {analyzing ? "Analiz ediliyor..." : "DNA Çıkar"}
+                </button>
+              )}
+
+              {item.status === "backlog" && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); updateSeriesStatus(item.id, "in_progress"); setExpanded(false); }}
+                  className="w-full py-2 bg-white/20 hover:bg-white/30 transition-colors rounded-xl text-[10px] text-white uppercase tracking-wider font-medium"
+                >
+                  İzleniyor
+                </button>
+              )}
+              {item.status !== "completed" && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); updateSeriesStatus(item.id, "completed"); setExpanded(false); }}
+                  className="w-full py-2 bg-white hover:bg-white/90 transition-colors text-black rounded-xl text-[10px] uppercase tracking-wider font-bold shadow-lg"
+                >
+                  İzlendi
+                </button>
+              )}
+
+              {item.status === "completed" && (
+                <div className="flex justify-between items-center bg-black/40 border border-white/10 p-2 rounded-xl mt-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      onClick={(e) => { e.stopPropagation(); rateSeries(item.id, star); setExpanded(false); }}
+                      className={`text-[16px] transition-transform hover:scale-110 ${
+                        (item.rating || 0) >= star ? "text-amber-400" : "text-white/20"
+                      }`}
+                    >
+                      ★
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <button
+                onClick={(e) => { e.stopPropagation(); removeSeries(item.id); }}
+                className="w-full py-2 text-rose-400/80 hover:text-rose-400 text-[10px] uppercase mt-1 transition-colors font-medium"
+              >
+                Kaldır
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
+// ─── İzlenenler ve Profil Sekmesi ──────────────────────────────────────────────
+function WatchedTab({ onBack }: { onBack: () => void }) {
+  const { seriesLibrary, userSeriesDNA } = useSeriesStore();
+  
+  const completed = seriesLibrary
+    .filter((m) => m.status === "completed")
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0));
+
+  const renderGrid = (list: SeriesItem[], emptyMsg: string) => {
+    if (list.length === 0) {
+      return <div className="text-[#6B7280] text-xs py-4 px-1">{emptyMsg}</div>;
+    }
+    
+    const masonryItems = list.map((item, index) => ({
+      id: item.id,
+      img: item.posterUrl || "",
+      height: index % 3 === 0 ? 350 : (index % 2 === 0 ? 400 : 250),
+      title: item.title,
+      originalItem: item
+    }));
+
+    return (
+      <MasonryGallery
+        items={masonryItems}
+        animateFrom="bottom"
+        blurToFocus={true}
+        stagger={0.08}
+        scaleOnHover={false}
+        colorShiftOnHover={false}
+        renderItem={(mItem) => <SeriesCard item={mItem.originalItem as SeriesItem} />}
+      />
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <button 
+        onClick={onBack}
+        className="flex items-center gap-1 text-[#6B7280] hover:text-[#111827] transition-colors w-fit"
+      >
+        <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+        <span className="font-sans text-[10px] uppercase tracking-widest">Arşive Dön</span>
+      </button>
+
+      {/* DNA Radar / Kişi Profili */}
+      {userSeriesDNA ? (
+        <div className="flex flex-col items-center gap-3 py-6 border border-[#E5E7EB] rounded-2xl bg-white relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#9CA3AF]/40 to-transparent"></div>
+          <span className="font-sans text-[10px] tracking-[0.2em] uppercase text-[#9CA3AF]">
+            Kişisel Seyir Profili
+          </span>
+          <p className="text-[9px] text-[#6B7280] max-w-[240px] text-center leading-relaxed">
+            İzlediğiniz {completed.length} diziin ortalama analizlerinden oluşturulan sinema DNA'nız.
+          </p>
+          <div className="mt-2">
+            <SeriesDnaRadarChart dna={userSeriesDNA} size={240} />
+          </div>
+          <div className="flex flex-wrap justify-center gap-1.5 px-4 mt-2">
+            {[...userSeriesDNA.atmosphere, ...userSeriesDNA.themes].map((tag) => (
+              <span
+                key={tag}
+                className="px-2 py-0.5 rounded-full border border-[#E5E7EB]/20 bg-[#111827]/5 text-[#9CA3AF] text-[9px] font-sans"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="text-center py-8 border border-[#E5E7EB] rounded-2xl bg-white">
+          <p className="text-[#6B7280] text-[11px] px-6">
+            Kişisel seyir profilinizin (DNA) oluşması için en az bir dizie 4 veya 5 yıldız vermeli ve o dizii analiz etmelisiniz.
+          </p>
+        </div>
+      )}
+
+      <section>
+        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] border-b border-[#E5E7EB] pb-2 mb-4 flex justify-between">
+          <span>İzlenenler ({completed.length})</span>
+          <span className="text-[#D1D5DB]">Sıra: Puan</span>
+        </h3>
+        {renderGrid(completed, "Henüz izlediğiniz bir dizi yok.")}
+      </section>
+    </div>
+  );
+}
+
+// ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
+function ArchiveTab({ onGoToWatched }: { onGoToWatched: () => void }) {
+  const { seriesLibrary } = useSeriesStore();
+  const [showSearch, setShowSearch] = useState(false);
+  const [filter, setFilter] = useState<"all" | "in_progress" | "backlog">("all");
+
+  const backlog = seriesLibrary.filter((m) => m.status === "backlog");
+  const inProgress = seriesLibrary.filter((m) => m.status === "in_progress");
+  const completed = seriesLibrary
+    .filter((m) => m.status === "completed")
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  const dnaCount = seriesLibrary.filter((m) => m.dna).length;
+
+  const filteredItems =
+    filter === "all" ? [...inProgress, ...backlog] : filter === "in_progress" ? inProgress : backlog;
+
+  const renderGrid = (list: SeriesItem[]) => {
+    if (list.length === 0) {
+      return (
+        <div className="flex flex-col items-center gap-3 py-10">
+          <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] flex items-center justify-center">
+            <span className="material-symbols-outlined text-[22px] text-[#D1D5DB]">tv</span>
+          </div>
+          <p className="text-[#9CA3AF] text-[12px]">Bu bölümde henüz dizi yok.</p>
+        </div>
+      );
+    }
+    const masonryItems = list.map((item, index) => ({
+      id: item.id,
+      img: item.posterUrl || "",
+      height: index % 3 === 0 ? 350 : index % 2 === 0 ? 400 : 250,
+      title: item.title,
+      originalItem: item,
+    }));
+    return (
+      <MasonryGallery
+        items={masonryItems}
+        animateFrom="bottom"
+        blurToFocus={true}
+        stagger={0.08}
+        scaleOnHover={false}
+        colorShiftOnHover={false}
+        renderItem={(mItem) => <SeriesCard item={mItem.originalItem as SeriesItem} />}
+      />
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Stats strip */}
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          onClick={onGoToWatched}
+          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl hover:bg-[#F8F9FA] transition-colors"
+          style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
+        >
+          <span className="font-sans text-[20px] font-semibold text-[#111827]">{completed.length}</span>
+          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#9CA3AF]">İzlendi</span>
+        </button>
+        <div
+          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl"
+          style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
+        >
+          <span className="font-sans text-[20px] font-semibold text-[#111827]">{inProgress.length + backlog.length}</span>
+          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#9CA3AF]">Listede</span>
+        </div>
+        <div
+          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl"
+          style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
+        >
+          <span className="font-sans text-[20px] font-semibold text-[#111827]">{dnaCount}</span>
+          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#9CA3AF]">DNA</span>
+        </div>
+      </div>
+
+      {/* Son İzlenenler — horizontal scroll */}
+      {completed.length > 0 && (
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">Son İzlenenler</h2>
+            <button
+              onClick={onGoToWatched}
+              className="flex items-center gap-0.5 text-[10px] font-sans text-[#6B7280] hover:text-[#111827] transition-colors"
+            >
+              Tümü <span className="material-symbols-outlined text-[13px]">arrow_forward_ios</span>
+            </button>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 [&::-webkit-scrollbar]:hidden">
+            {completed.slice(0, 10).map((item) => (
+              <div key={item.id} className="flex-shrink-0 w-[84px] flex flex-col gap-1">
+                <div
+                  className="relative w-[84px] h-[124px] rounded-xl overflow-hidden bg-[#F1F5F9]"
+                  style={{ boxShadow: "0 4px 14px -4px oklch(0% 0 0 / 0.15)" }}
+                >
+                  {item.posterUrl ? (
+                    <img src={item.posterUrl} alt={item.title} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center p-2 text-center text-[#9CA3AF] text-[9px]">
+                      {item.title}
+                    </div>
+                  )}
+                  {item.rating && (
+                    <div className="absolute bottom-1 right-1 bg-black/55 backdrop-blur-sm px-1.5 py-0.5 rounded-md text-[8px] text-white font-semibold">
+                      ★ {item.rating}
+                    </div>
+                  )}
+                  {item.dna && (
+                    <div className="absolute top-1 left-1 px-1.5 py-0.5 bg-black/40 backdrop-blur-sm rounded-md">
+                      <span className="text-[7px] text-white/90 tracking-wider font-medium">DNA</span>
+                    </div>
+                  )}
+                </div>
+                <p className="font-sans text-[10px] text-[#374151] font-medium line-clamp-1 leading-tight">{item.title}</p>
+                <p className="font-sans text-[9px] text-[#9CA3AF]">{item.year}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Search bar */}
+      <div className="relative z-20">
+        <AnimatePresence mode="wait">
+          {!showSearch ? (
+            <motion.button
+              key="open"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowSearch(true)}
+              className="w-full py-3 rounded-2xl bg-white flex items-center gap-3 px-4 text-[#9CA3AF] hover:text-[#6B7280] transition-colors"
+              style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.07)" }}
+            >
+              <span className="material-symbols-outlined text-[18px]">search</span>
+              <span className="font-sans text-[13px]">Dizi ara ve kütüphaneye ekle...</span>
+            </motion.button>
+          ) : (
+            <SearchPanel key="panel" onClose={() => setShowSearch(false)} />
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Koleksiyon: filter chips + grid */}
+      {seriesLibrary.length > 0 ? (
+        <section>
+          <div className="flex gap-2 mb-4 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+            {(
+              [
+                { key: "all" as const, label: "Tümü", count: inProgress.length + backlog.length },
+                { key: "in_progress" as const, label: "İzleniyor", count: inProgress.length },
+                { key: "backlog" as const, label: "Bekliyor", count: backlog.length },
+              ] as const
+            ).map((chip) => (
+              <button
+                key={chip.key}
+                onClick={() => setFilter(chip.key)}
+                className={`flex-shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-sans transition-all ${
+                  filter === chip.key ? "bg-[#111827] text-white" : "bg-white text-[#6B7280] border border-[#E5E7EB]"
+                }`}
+                style={filter !== chip.key ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.05)" } : {}}
+              >
+                {chip.label}
+                <span className={`text-[10px] ${filter === chip.key ? "text-white/50" : "text-[#9CA3AF]"}`}>
+                  {chip.count}
+                </span>
+              </button>
+            ))}
+          </div>
+          {renderGrid(filteredItems)}
+        </section>
+      ) : (
+        !showSearch && (
+          <div className="flex flex-col items-center gap-4 py-16 text-center">
+            <div className="w-16 h-16 rounded-3xl bg-[#F1F5F9] flex items-center justify-center">
+              <span className="material-symbols-outlined text-[30px] text-[#D1D5DB]">tv</span>
+            </div>
+            <div>
+              <p className="font-sans text-[15px] font-semibold text-[#374151] mb-1">Kütüphaneniz boş</p>
+              <p className="font-sans text-[12px] text-[#9CA3AF] max-w-[200px] leading-relaxed mx-auto">
+                Yukarıdan arama yaparak dizi ekleyin ve koleksiyonunuzu oluşturun.
+              </p>
+            </div>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
+// ─── Keşfet: Grid kart ────────────────────────────────────────────────────────
+function DiscoverGridCard({ item }: { item: DiscoverSeriesItem }) {
+  const { addFromDiscover, removeFromDiscoverQueue } = useSeriesStore();
+  const [showReason, setShowReason] = useState(false);
+
+  return (
+    <div
+      className="relative h-full w-full rounded-2xl overflow-hidden bg-[#F1F5F9] cursor-pointer group border border-white/20"
+      style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
+      onClick={() => setShowReason((v) => !v)}
+    >
+      <div className="absolute inset-0">
+        {item.posterUrl ? (
+          <img
+            src={item.posterUrl}
+            alt={item.title}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center p-2 text-center text-[#9CA3AF] font-sans text-xs bg-[#F1F5F9]">
+            {item.title}
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity duration-500" />
+      </div>
+
+      <AnimatePresence>
+        {showReason && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="absolute inset-0 bg-black/60 backdrop-blur-xl p-4 flex flex-col justify-between z-10 border-t border-white/20"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <p className="font-sans text-[14px] font-bold text-white leading-tight line-clamp-2 mb-1">
+                {item.title}
+              </p>
+              <span className="font-sans text-[10px] text-white/70">{item.year}</span>
+              <p className="font-sans text-[10px] text-white/80 mt-3 leading-relaxed line-clamp-5">
+                {item.reason}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 mt-auto pt-4 border-t border-white/10">
+              <button
+                onClick={(e) => { e.stopPropagation(); addFromDiscover(item); setShowReason(false); }}
+                className="w-full py-2 bg-white hover:bg-white/90 text-black rounded-xl text-[10px] uppercase tracking-wider font-bold shadow-lg transition-colors"
+              >
+                Listeme Ekle
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); removeFromDiscoverQueue(item.tmdbId); }}
+                className="w-full py-2 border border-white/30 hover:bg-white/10 text-white rounded-xl text-[10px] uppercase tracking-wider font-medium transition-colors"
+              >
+                Geç
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {!showReason && (
+        <div className="absolute bottom-0 left-0 w-full p-4 flex flex-col justify-end">
+          <h3 className="font-sans text-[13px] font-bold text-white leading-tight line-clamp-2 shadow-sm">
+            {item.title}
+          </h3>
+          <p className="text-[10px] text-white/70 font-medium mt-0.5">{item.year}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Keşfet: Swipe kartı (Tinder modu) ───────────────────────────────────────
+function SwipeCard({
+  item,
+  onAccept,
+  onReject,
+}: {
+  item: DiscoverSeriesItem;
+  onAccept: () => void;
+  onReject: () => void;
+}) {
+  const x = useMotionValue(0);
+  const rotate = useTransform(x, [-160, 160], [-20, 20]);
+  const acceptOpacity = useTransform(x, [20, 100], [0, 1]);
+  const rejectOpacity = useTransform(x, [-100, -20], [1, 0]);
+
+  const handleDragEnd = (_: unknown, info: PanInfo) => {
+    if (info.offset.x > 100) onAccept();
+    else if (info.offset.x < -100) onReject();
+  };
+
+  return (
+    <motion.div
+      drag="x"
+      dragConstraints={{ left: 0, right: 0 }}
+      style={{ x, rotate, aspectRatio: "2/3", touchAction: "pan-y" }}
+      onDragEnd={handleDragEnd}
+      className="relative w-full max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-[#E5E7EB] bg-white shadow-float cursor-grab active:cursor-grabbing select-none"
+    >
+      {item.posterUrl ? (
+        <img
+          src={item.posterUrl}
+          alt={item.title}
+          className="w-full h-full object-cover"
+          draggable={false}
+        />
+      ) : (
+        <div className="w-full h-full flex items-center justify-center text-[#6B7280] font-sans text-lg p-6 text-center">
+          {item.title}
+        </div>
+      )}
+
+      {/* Accept indicator */}
+      <motion.div
+        style={{ opacity: acceptOpacity }}
+        className="absolute top-6 left-6 border-2 border-emerald-400 rounded-lg px-3 py-1 rotate-[-15deg]"
+      >
+        <span className="font-sans text-emerald-400 text-lg font-bold">EKLE</span>
+      </motion.div>
+
+      {/* Reject indicator */}
+      <motion.div
+        style={{ opacity: rejectOpacity }}
+        className="absolute top-6 right-6 border-2 border-rose-400 rounded-lg px-3 py-1 rotate-[15deg]"
+      >
+        <span className="font-sans text-rose-400 text-lg font-bold">GEÇ</span>
+      </motion.div>
+
+      {/* Info overlay at bottom */}
+      <div className="absolute bottom-0 left-0 w-full p-5 bg-gradient-to-t from-[#111827]/80 via-[#111827]/40 to-transparent">
+        <h3 className="font-sans text-[18px] text-[#111827] leading-tight">{item.title}</h3>
+        <p className="font-sans text-[10px] text-[#6B7280] mt-0.5">{item.year}</p>
+        <p className="font-sans text-[11px] text-[#9CA3AF]/80 mt-2 leading-relaxed line-clamp-3">
+          {item.reason}
+        </p>
+      </div>
+    </motion.div>
+  );
+}
+
+// ─── Keşfet sekmesi ───────────────────────────────────────────────────────────
+function DiscoverTab() {
+  const { seriesLibrary, userSeriesDNA, discoverQueue, setDiscoverQueue, addFromDiscover, removeFromDiscoverQueue, rejectedSeries } =
+    useSeriesStore();
+  const [viewMode, setViewMode] = useState<"grid" | "swipe">("grid");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const excludeIds = [...seriesLibrary.map((m) => m.tmdbId), ...(rejectedSeries || [])];
+
+  const favoriteSeriess = seriesLibrary
+    .filter((m) => m.status === "completed" && (m.rating || 0) >= 4)
+    .sort(() => 0.5 - Math.random()) // Randomize the seeds each time
+    .slice(0, 3)
+    .map((m) => m.title);
+
+  const handleDiscover = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/series/discover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userDNA: userSeriesDNA,
+          favoriteSeriess,
+          excludeTmdbIds: excludeIds,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setError(err.error || "Keşif başarısız oldu.");
+        return;
+      }
+      const data = await res.json();
+      setDiscoverQueue(data.recommendations || []);
+    } catch {
+      setError("Bağlantı hatası. İnternet bağlantınızı kontrol edin.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const currentSwipeItem = discoverQueue[0];
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Controls */}
+      <div className="flex items-center justify-between">
+        <button
+          onClick={handleDiscover}
+          disabled={loading}
+          className="flex items-center gap-2 py-2.5 px-4 bg-white border border-[#E5E7EB] rounded-xl text-[11px] font-sans text-[#111827] uppercase tracking-wider disabled:opacity-50 hover:border-[#111827]/30 transition-colors"
+        >
+          {loading ? (
+            <>
+              <span className="material-symbols-outlined text-[16px] animate-spin">sync</span>
+              Keşfediliyor...
+            </>
+          ) : (
+            <>
+              <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+              {discoverQueue.length > 0 ? "Yenile" : "Keşfet"}
+            </>
+          )}
+        </button>
+
+        {discoverQueue.length > 0 && (
+          <div className="flex items-center gap-1 p-1 bg-white border border-[#E5E7EB] rounded-xl">
+            <button
+              onClick={() => setViewMode("grid")}
+              className={`p-1.5 rounded-lg transition-colors ${viewMode === "grid" ? "bg-[#F1F5F9] text-[#111827]" : "text-[#6B7280]"}`}
+            >
+              <span className="material-symbols-outlined text-[18px]">grid_view</span>
+            </button>
+            <button
+              onClick={() => setViewMode("swipe")}
+              className={`p-1.5 rounded-lg transition-colors ${viewMode === "swipe" ? "bg-[#F1F5F9] text-[#111827]" : "text-[#6B7280]"}`}
+            >
+              <span className="material-symbols-outlined text-[18px]">swipe</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Error */}
+      {error && (
+        <div className="border border-rose-500/20 bg-rose-500/5 rounded-xl px-4 py-3 text-rose-400 text-[12px] font-sans">
+          {error}
+        </div>
+      )}
+
+      {/* Empty state */}
+      {!loading && discoverQueue.length === 0 && !error && (
+        <div className="flex flex-col items-center justify-center py-16 gap-4">
+          <span className="material-symbols-outlined text-[48px] text-[#D1D5DB]">series_filter</span>
+          <div className="text-center">
+            <p className="font-sans text-[16px] text-[#111827]/60 mb-1">Keşif Motorunu Başlatın</p>
+            <p className="font-sans text-[12px] text-[#6B7280] max-w-[260px] leading-relaxed">
+              {userSeriesDNA
+                ? "Dizi DNA'nıza göre kişiselleştirilmiş öneriler hazırlanacak."
+                : "İzlediklerinizi puanlayarak DNA profilinizi oluşturabilirsiniz."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Grid mode */}
+      <AnimatePresence mode="wait">
+        {discoverQueue.length > 0 && viewMode === "grid" && (
+          <motion.div
+            key="grid"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="w-full"
+          >
+            <MasonryGallery
+              items={discoverQueue.map((item, index) => ({
+                id: item.tmdbId.toString(),
+                img: item.posterUrl || "",
+                height: index % 3 === 0 ? 350 : (index % 2 === 0 ? 400 : 250),
+                title: item.title,
+                originalItem: item
+              }))}
+              animateFrom="bottom"
+              blurToFocus={true}
+              stagger={0.08}
+              scaleOnHover={false}
+              colorShiftOnHover={false}
+              renderItem={(mItem) => <DiscoverGridCard item={mItem.originalItem as DiscoverSeriesItem} />}
+            />
+          </motion.div>
+        )}
+
+        {/* Swipe mode */}
+        {discoverQueue.length > 0 && viewMode === "swipe" && (
+          <motion.div
+            key="swipe"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex flex-col items-center gap-6"
+          >
+            {currentSwipeItem ? (
+              <>
+                <div className="w-full">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={currentSwipeItem.tmdbId}
+                      initial={{ opacity: 0, scale: 0.92 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.88, y: -20 }}
+                      transition={{ duration: 0.22 }}
+                    >
+                      <SwipeCard
+                        item={currentSwipeItem}
+                        onAccept={() => addFromDiscover(currentSwipeItem)}
+                        onReject={() => removeFromDiscoverQueue(currentSwipeItem.tmdbId)}
+                      />
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+
+                {/* Action buttons */}
+                <div className="flex items-center gap-6">
+                  <button
+                    onClick={() => removeFromDiscoverQueue(currentSwipeItem.tmdbId)}
+                    className="w-14 h-14 rounded-full border-2 border-rose-500/40 flex items-center justify-center text-rose-400 hover:bg-rose-500/10 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[24px]">close</span>
+                  </button>
+                  <button
+                    onClick={() => addFromDiscover(currentSwipeItem)}
+                    className="w-16 h-16 rounded-full border-2 border-emerald-500/40 flex items-center justify-center text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[28px]">add</span>
+                  </button>
+                </div>
+
+                <p className="font-sans text-[10px] text-[#6B7280]">
+                  {discoverQueue.length} dizi kaldı
+                </p>
+              </>
+            ) : (
+              <div className="flex flex-col items-center py-16 gap-3">
+                <span className="material-symbols-outlined text-[40px] text-[#D1D5DB]">done_all</span>
+                <p className="font-sans text-[12px] text-[#6B7280]">Tüm öneriler değerlendirildi.</p>
+                <button
+                  onClick={handleDiscover}
+                  className="text-[#111827] text-[12px] font-sans underline underline-offset-2 mt-1"
+                >
+                  Yeniden keşfet
+                </button>
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ─── Ana bileşen ──────────────────────────────────────────────────────────────
+export default function CuratorSeriessView() {
+  const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched">("archive");
+  const { seriesLibrary } = useSeriesStore();
+
+  return (
+    <div className="flex flex-col px-5 py-6 gap-6 pb-32">
+      {/* Tab switcher */}
+      <div className="flex items-center gap-1 p-1 bg-white border border-[#E5E7EB] rounded-2xl">
+        <button
+          onClick={() => setActiveTab("archive")}
+          className={`flex-1 py-2.5 rounded-xl text-[12px] font-sans uppercase tracking-widest transition-colors ${
+            activeTab === "archive" || activeTab === "watched"
+              ? "bg-[#F1F5F9] text-[#111827]"
+              : "text-[#6B7280] hover:text-[#111827]/60"
+          }`}
+        >
+          Arşiv
+          {seriesLibrary.length > 0 && (
+            <span className="ml-1.5 text-[9px] text-[#6B7280]">({seriesLibrary.filter(m => m.status !== "completed").length})</span>
+          )}
+        </button>
+        <button
+          onClick={() => setActiveTab("discover")}
+          className={`flex-1 py-2.5 rounded-xl text-[12px] font-sans uppercase tracking-widest transition-colors ${
+            activeTab === "discover"
+              ? "bg-[#F1F5F9] text-[#111827]"
+              : "text-[#6B7280] hover:text-[#111827]/60"
+          }`}
+        >
+          Keşfet
+        </button>
+      </div>
+
+      {/* Tab content */}
+      <AnimatePresence mode="wait">
+        {activeTab === "archive" ? (
+          <motion.div
+            key="archive"
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} />
+          </motion.div>
+        ) : activeTab === "watched" ? (
+          <motion.div
+            key="watched"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <WatchedTab onBack={() => setActiveTab("archive")} />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="discover"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <DiscoverTab />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
