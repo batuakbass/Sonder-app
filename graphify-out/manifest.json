@@ -1,0 +1,186 @@
+{
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\eslint.config.mjs": {
+    "mtime": 1777740023.7374213,
+    "hash": "dfa1f5f6a7037bf39dc510f30b180002"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\next-env.d.ts": {
+    "mtime": 1777752064.1350799,
+    "hash": "d0f8375ae1199dc7acd3977fc33b78b8"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\next.config.ts": {
+    "mtime": 1777802100.778434,
+    "hash": "28fd7f3e4286596769b08c4b341011da"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\postcss.config.mjs": {
+    "mtime": 1777740023.7629836,
+    "hash": "239f3ebf717465dc636818a1a619398d"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\app\\layout.tsx": {
+    "mtime": 1777803818.5055435,
+    "hash": "b294f1cc59f6a263e0243bbadcbbc926"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\app\\page.tsx": {
+    "mtime": 1777807815.9615743,
+    "hash": "8d294ec85b6e1547ebfe57e8336abb9d"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\app\\analysis\\page.tsx": {
+    "mtime": 1777750871.1697235,
+    "hash": "bd574108947f217e3884e0342513d93a"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\app\\goals\\page.tsx": {
+    "mtime": 1777750873.1824005,
+    "hash": "c9ab05464a37135cb5775c97154b0aec"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\app\\goals\\[id]\\page.tsx": {
+    "mtime": 1777748753.4991062,
+    "hash": "b430d3e9100750e0a054945b2601c23e"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\app\\investments\\page.tsx": {
+    "mtime": 1777750875.203657,
+    "hash": "4bcf0f3f01af60870851ca6796412d4d"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\app\\ledger\\all\\page.tsx": {
+    "mtime": 1777748656.7411754,
+    "hash": "197d5c93517d3d2fe00613cf643f1ea8"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\app\\ledger\\expenses\\page.tsx": {
+    "mtime": 1777748658.761602,
+    "hash": "7c031779539a23160657ddf1d775daae"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\AddGoalModal.tsx": {
+    "mtime": 1777748604.3527799,
+    "hash": "3caa21c20ea37660d69fdd7012c1d810"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\AddInvestmentModal.tsx": {
+    "mtime": 1777748629.8380249,
+    "hash": "6b756c6e6e7deb36d7a89cf4f5c209d9"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\AddNoteModal.tsx": {
+    "mtime": 1777751665.6275444,
+    "hash": "6e9e7d29f6180ac984561c81d211ac00"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\BottomNav.tsx": {
+    "mtime": 1777750583.3431475,
+    "hash": "a3803c19a9ba0052ea98406a54b0f0f2"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\EntryModal.tsx": {
+    "mtime": 1777748586.0114846,
+    "hash": "3835c330b0611fe4154dbc6b888a4067"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\HubTabs.tsx": {
+    "mtime": 1777750595.5355308,
+    "hash": "bfd29591be88024c748f1a8c0afec781"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\TopHeader.tsx": {
+    "mtime": 1777746275.7059448,
+    "hash": "c2b4f7c81b37a7e5e60b95c4c7585833"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\useDragDismiss.ts": {
+    "mtime": 1777749481.7899833,
+    "hash": "cd382441d68d1574ac1c5c54a8dbf829"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\VaultItemRow.tsx": {
+    "mtime": 1777804099.0800765,
+    "hash": "3392c028b32858de463a0183bc9c035a"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\AnalysisView.tsx": {
+    "mtime": 1777805091.4320118,
+    "hash": "3326b73c7d58c96833a7695a147b6512"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\CuratorMoviesView.tsx": {
+    "mtime": 1777808606.0112307,
+    "hash": "00f1bf7f33925c9942765765f0bcdb68"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\CuratorPlaceholder.tsx": {
+    "mtime": 1777750839.5169196,
+    "hash": "225b00dc5c1fd420de42163c163394a4"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\CuratorView.tsx": {
+    "mtime": 1777808604.5126028,
+    "hash": "d0a3c0b7aec0710370a548f0d920b90d"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\FocusPlaceholder.tsx": {
+    "mtime": 1777750834.0521123,
+    "hash": "2d971e48a02ebbfa9db83cdd86b78bc4"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\FocusView.tsx": {
+    "mtime": 1777807620.4249063,
+    "hash": "5c89535faba88f139ad9fc0179b6a4fe"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\GoalsView.tsx": {
+    "mtime": 1777806157.8001103,
+    "hash": "272ab38a62be015eb210c939a1756b46"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\InvestmentsView.tsx": {
+    "mtime": 1777806159.8238106,
+    "hash": "09b0917b6e8457a8c2060ed721673955"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\JournalView.tsx": {
+    "mtime": 1777805093.457669,
+    "hash": "fd8d588853d9e3fa7fe6a6ba845d6bb4"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\VaultPlaceholder.tsx": {
+    "mtime": 1777750837.4994538,
+    "hash": "dd820f5723d83696a409c06cfc869468"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\components\\views\\VaultView.tsx": {
+    "mtime": 1777803795.7095094,
+    "hash": "1838016008ce30bead521fa25caec034"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\store\\locales.ts": {
+    "mtime": 1777751582.1179502,
+    "hash": "592a32b3517389e59e3ac0ac36ded320"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\store\\useStore.ts": {
+    "mtime": 1777808563.0811167,
+    "hash": "67979cd98893d2848d080bbe6077d361"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\src\\store\\utils.ts": {
+    "mtime": 1777748409.8199067,
+    "hash": "7e79f7872da6a65565d108a188826a1f"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\CLAUDE.md": {
+    "mtime": 1777804717.0,
+    "hash": "700c0e2024e9af91e7211a0303e97545"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\decisions.md": {
+    "mtime": 1777908095.8683846,
+    "hash": "6bc50d9d320c2132d1065f827dadc296"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\sprint_context.md": {
+    "mtime": 1777908086.8290374,
+    "hash": "38f66040882b90873b0b0e057c4e2b59"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\AGENTS.md": {
+    "mtime": 1777740255.0402114,
+    "hash": "9e09241799026ac05be315a2f0b50055"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\CLAUDE.md": {
+    "mtime": 1777740255.0413651,
+    "hash": "5c27369b226fcf2be8a6cfe52224e767"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\README.md": {
+    "mtime": 1777740023.7130282,
+    "hash": "f15aaa42d5d299d091b1171097ea56ad"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\public\\file.svg": {
+    "mtime": 1777740023.7739491,
+    "hash": "d09f95206c3fa0bb9bd9fefabfd0ea71"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\public\\globe.svg": {
+    "mtime": 1777740023.7872355,
+    "hash": "2aaafa6a49b6563925fe440891e32717"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\public\\next.svg": {
+    "mtime": 1777740023.7990186,
+    "hash": "8e061864f388b47f33a1c3780831193e"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\public\\vercel.svg": {
+    "mtime": 1777740023.81301,
+    "hash": "c0af2f507b369b085b35ef4bbe3bcf1e"
+  },
+  "C:\\Users\\batuh\\OneDrive\\Desktop\\Kozmos-App\\web\\public\\window.svg": {
+    "mtime": 1777740023.8219314,
+    "hash": "a2760511c65806022ad20adf74370ff3"
+  }
+}
