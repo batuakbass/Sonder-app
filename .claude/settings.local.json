@@ -28,7 +28,9 @@
       "Bash(powershell -Command 'Select-String -Path useMovieStore.ts,useSeriesStore.ts,useBookStore.ts -Pattern '\\\\''_e|catch'\\\\'' | Where-Object { $_.Line -match '\\\\''catch\\\\\\('\\\\'' } | Select-Object -First 12')",
       "Bash(netstat -ano)",
       "Bash(findstr \":3000\")",
-      "Bash(findstr \"LISTENING\")"
+      "Bash(findstr \"LISTENING\")",
+      "Bash(node_modules/.bin/tsc --noEmit)",
+      "PowerShell($tsc = \"C:\\\\Users\\\\batuh\\\\OneDrive\\\\Desktop\\\\Kozmos-App\\\\web\\\\node_modules\\\\.bin\\\\tsc.cmd\"; & $tsc --noEmit --project \"C:\\\\Users\\\\batuh\\\\OneDrive\\\\Desktop\\\\Kozmos-App\\\\.claude\\\\worktrees\\\\jovial-bhabha-96c6c6\\\\web\\\\tsconfig.json\" 2>&1 | Select-Object -First 60)"
     ]
   }
 }

@@ -1,5 +1,7 @@
+"use client";
+
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { getSupabaseClient } from "@/lib/supabase";
 
 // ─────────────────────────────────────────────
 // TİP TANIMLARI
@@ -17,18 +19,18 @@ export interface MusicArtist {
 
 /** 12 boyutlu müzikal parmak izi */
 export interface MusicDNA {
-  energy: number;           // 0-10: sakin → coşkulu
-  mood: number;             // 0-10: hüzünlü → mutlu
-  complexity: number;       // 0-10: basit melodi → karmaşık armoni
-  atmosphere: string[];     // ["ethereal", "cinematic", "intimate", "raw", "epic"]
-  instruments: string[];    // ["piano", "cello", "electronic", "drums", "acoustic guitar"]
-  vocal: string;            // "deep-male" | "female-whisper" | "no-vocal" | "choir" | "mixed"
-  tempo: string;            // "slow" | "mid" | "uptempo"
-  texture: string;          // "sparse" | "layered" | "wall-of-sound" | "minimal"
-  theme: string[];          // ["longing", "focus", "rebellion", "nostalgia", "hope"]
-  production: string;       // "lo-fi" | "polished" | "raw" | "cinematic" | "vintage"
-  culturalRoot: string;     // "jazz-tradition" | "western-classical" | "electronic" | "folk" | "soul"
-  confidence: number;       // 0-1: Gemini analiz güveni
+  energy: number;
+  mood: number;
+  complexity: number;
+  atmosphere: string[];
+  instruments: string[];
+  vocal: string;
+  tempo: string;
+  texture: string;
+  theme: string[];
+  production: string;
+  culturalRoot: string;
+  confidence: number;
 }
 
 export interface MusicTrack {
@@ -46,7 +48,7 @@ export interface MusicTrack {
   genres?: string[];
   duration?: number;
   source: "deezer" | "spotify" | "manual";
-  dna?: MusicDNA;           // Analiz yapıldıysa
+  dna?: MusicDNA;
   dnaAnalyzedAt?: string;
 }
 
@@ -78,7 +80,6 @@ export interface MusicRecommendation {
   isExpired: boolean;
 }
 
-// ── Koleksiyon Bağlamları ──
 export type CollectionContext =
   | "deep-work"
   | "exercise"
@@ -91,15 +92,15 @@ export type CollectionContext =
   | "custom";
 
 export const COLLECTION_CONTEXT_PRESETS: Record<CollectionContext, { label: string; icon: string }> = {
-  "deep-work":   { label: "Derin Çalışma", icon: "psychology" },
-  "exercise":    { label: "Egzersiz",       icon: "fitness_center" },
-  "sleep":       { label: "Uyku / Dinlenme", icon: "bedtime" },
-  "reading":     { label: "Okuma",          icon: "menu_book" },
-  "commute":     { label: "Yolculuk",       icon: "directions_transit" },
-  "social":      { label: "Sosyal",         icon: "people" },
-  "creativity":  { label: "Yaratıcılık",    icon: "brush" },
-  "morning":     { label: "Sabah Rutini",   icon: "wb_sunny" },
-  "custom":      { label: "Özel",           icon: "add" },
+  "deep-work":  { label: "Derin Çalışma",   icon: "psychology" },
+  "exercise":   { label: "Egzersiz",         icon: "fitness_center" },
+  "sleep":      { label: "Uyku / Dinlenme",  icon: "bedtime" },
+  "reading":    { label: "Okuma",            icon: "menu_book" },
+  "commute":    { label: "Yolculuk",         icon: "directions_transit" },
+  "social":     { label: "Sosyal",           icon: "people" },
+  "creativity": { label: "Yaratıcılık",      icon: "brush" },
+  "morning":    { label: "Sabah Rutini",     icon: "wb_sunny" },
+  "custom":     { label: "Özel",             icon: "add" },
 };
 
 export interface MusicCollection {
@@ -107,17 +108,13 @@ export interface MusicCollection {
   name: string;
   description?: string;
   context: CollectionContext;
-  customContextLabel?: string;      // context === "custom" ise kullanıcının yazdığı isim
-  dna: MusicDNA | null;             // Koleksiyonun ortalama DNA'sı (hesaplanır)
-  trackIds: string[];               // Koleksiyondaki track ID'leri
+  customContextLabel?: string;
+  dna: MusicDNA | null;
+  trackIds: string[];
   createdAt: string;
   lastPlayedAt?: string;
-  coverArtUrl?: string;             // İlk eklenen şarkının albüm kapağı
+  coverArtUrl?: string;
 }
-
-// ─────────────────────────────────────────────
-// STATE ARAYÜZÜ
-// ─────────────────────────────────────────────
 
 export interface SpotifyUser {
   id: string;
@@ -133,7 +130,12 @@ export interface CurrentVibe {
 }
 
 interface MusicState {
-  // Spotify Bağlantısı
+  // Supabase sync
+  userId: string | null;
+  isHydrated: boolean;
+  loadFromSupabase: (userId: string) => Promise<void>;
+
+  // Spotify
   spotifyConnected: boolean;
   spotifyUser: SpotifyUser | null;
   currentVibe: CurrentVibe | null;
@@ -153,20 +155,20 @@ interface MusicState {
   completeOnboarding: () => void;
   resetProfile: () => void;
 
-  // Global Track Hafızası (DNA analiz edilmiş tüm parçalar)
-  trackLibrary: Record<string, MusicTrack>; // id → MusicTrack
+  // Global Track Hafızası
+  trackLibrary: Record<string, MusicTrack>;
   upsertTrack: (track: MusicTrack) => void;
   updateTrackDNA: (trackId: string, dna: MusicDNA) => void;
   getTrack: (trackId: string) => MusicTrack | undefined;
 
-  // Koleksiyon Yönetimi
+  // Koleksiyonlar
   collections: MusicCollection[];
   createCollection: (data: {
     name: string;
     context: CollectionContext;
     customContextLabel?: string;
     description?: string;
-  }) => string; // yeni koleksiyon ID'si döner
+  }) => string;
   updateCollection: (id: string, updates: Partial<Pick<MusicCollection, "name" | "description" | "context" | "customContextLabel">>) => void;
   deleteCollection: (id: string) => void;
   addTrackToCollection: (collectionId: string, track: MusicTrack) => void;
@@ -175,11 +177,10 @@ interface MusicState {
   setCollectionLastPlayed: (collectionId: string) => void;
   isTrackInCollection: (collectionId: string, trackId: string) => boolean;
 
-  // Aktif koleksiyon detay görünümü
   activeCollectionId: string | null;
   setActiveCollectionId: (id: string | null) => void;
 
-  // Genel Koleksiyon (Faz 1'den gelen beğeniler)
+  // Genel Koleksiyon (beğeniler)
   musicCollection: MusicTrack[];
   addToCollection: (track: MusicTrack) => void;
   removeFromCollection: (trackId: string) => void;
@@ -189,7 +190,7 @@ interface MusicState {
   listenHistory: ListenEvent[];
   addListenEvent: (event: Omit<ListenEvent, "timestamp">) => void;
 
-  // Öneriler
+  // Öneriler (session-only — persist edilmez)
   currentRecommendations: MusicRecommendation | null;
   isLoadingRecommendations: boolean;
   recommendationError: string | null;
@@ -198,15 +199,15 @@ interface MusicState {
   setRecommendationError: (err: string | null) => void;
   invalidateRecommendations: () => void;
 
-  // DNA Analiz durumu
+  // DNA Analiz Durumu (session-only)
   analyzingTrackId: string | null;
   setAnalyzingTrackId: (id: string | null) => void;
 
-  // Aktif Ruh Hali
+  // Aktif Ruh Hali (session-only)
   activeMood: MusicMood | null;
   setActiveMood: (mood: MusicMood | null) => void;
 
-  // Mini Player
+  // Mini Player (session-only)
   activeTrack: MusicTrack | null;
   isPlaying: boolean;
   setActiveTrack: (track: MusicTrack | null) => void;
@@ -217,7 +218,7 @@ interface MusicState {
 // YARDIMCI FONKSİYONLAR
 // ─────────────────────────────────────────────
 
-const generateId = () => Math.random().toString(36).substr(2, 9);
+const generateId = () => crypto.randomUUID();
 
 const defaultProfile: MusicTasteProfile = {
   favoriteGenres: [],
@@ -230,33 +231,24 @@ const defaultProfile: MusicTasteProfile = {
   lastUpdatedAt: new Date().toISOString(),
 };
 
-/** İki DNA'yı ağırlıklı ortalama ile birleştirir (koleksiyon DNA hesaplama) */
 function averageDNA(dnas: MusicDNA[]): MusicDNA | null {
   if (dnas.length === 0) return null;
-
   const count = dnas.length;
-  const energy = dnas.reduce((s, d) => s + d.energy, 0) / count;
-  const mood = dnas.reduce((s, d) => s + d.mood, 0) / count;
-  const complexity = dnas.reduce((s, d) => s + d.complexity, 0) / count;
-  const confidence = dnas.reduce((s, d) => s + d.confidence, 0) / count;
-
-  // Tag'leri frekansa göre sırala, en yaygın olanları al
   const topTags = (key: "atmosphere" | "instruments" | "theme") => {
     const freq: Record<string, number> = {};
     dnas.forEach((d) => d[key].forEach((tag) => { freq[tag] = (freq[tag] || 0) + 1; }));
     return Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([tag]) => tag);
   };
-
   const mostCommon = (key: "vocal" | "tempo" | "texture" | "production" | "culturalRoot") => {
     const freq: Record<string, number> = {};
     dnas.forEach((d) => { freq[d[key]] = (freq[d[key]] || 0) + 1; });
     return Object.entries(freq).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
   };
-
   return {
-    energy: Math.round(energy * 10) / 10,
-    mood: Math.round(mood * 10) / 10,
-    complexity: Math.round(complexity * 10) / 10,
+    energy: Math.round(dnas.reduce((s, d) => s + d.energy, 0) / count * 10) / 10,
+    mood: Math.round(dnas.reduce((s, d) => s + d.mood, 0) / count * 10) / 10,
+    complexity: Math.round(dnas.reduce((s, d) => s + d.complexity, 0) / count * 10) / 10,
+    confidence: Math.round(dnas.reduce((s, d) => s + d.confidence, 0) / count * 100) / 100,
     atmosphere: topTags("atmosphere"),
     instruments: topTags("instruments"),
     theme: topTags("theme"),
@@ -265,329 +257,367 @@ function averageDNA(dnas: MusicDNA[]): MusicDNA | null {
     texture: mostCommon("texture"),
     production: mostCommon("production"),
     culturalRoot: mostCommon("culturalRoot"),
-    confidence: Math.round(confidence * 100) / 100,
   };
+}
+
+/** Tüm müzik profilini Supabase'e upsert eder (fire-and-forget) */
+function syncMusicProfile(
+  userId: string,
+  patch: Partial<{
+    taste_profile: MusicTasteProfile;
+    track_library: Record<string, MusicTrack>;
+    music_collection: MusicTrack[];
+    collections: MusicCollection[];
+    listen_history: ListenEvent[];
+  }>
+) {
+  getSupabaseClient()
+    .from("music_profiles")
+    .upsert({ user_id: userId, ...patch }, { onConflict: "user_id" });
 }
 
 // ─────────────────────────────────────────────
 // STORE
 // ─────────────────────────────────────────────
 
-export const useMusicStore = create<MusicState>()(
-  persist(
-    (set, get) => ({
-      // ── Spotify ──
-      spotifyConnected: false,
-      spotifyUser: null,
-      currentVibe: null,
-      setSpotifyConnected: (user) => set({ spotifyConnected: true, spotifyUser: user }),
-      clearSpotifyConnection: () => set({ spotifyConnected: false, spotifyUser: null, currentVibe: null }),
-      setCurrentVibe: (vibe) => set({ currentVibe: vibe }),
+export const useMusicStore = create<MusicState>()((set, get) => ({
+  // Supabase sync
+  userId: null,
+  isHydrated: false,
 
-      // ── Profil ──
-      tasteProfile: defaultProfile,
+  loadFromSupabase: async (userId: string) => {
+    const sb = getSupabaseClient();
+    set({ userId });
 
-      updateTasteProfile: (updates) =>
-        set((state) => ({
-          tasteProfile: { ...state.tasteProfile, ...updates, lastUpdatedAt: new Date().toISOString() },
-        })),
+    const { data } = await sb
+      .from("music_profiles")
+      .select("*")
+      .eq("user_id", userId)
+      .single();
 
-      addFavoriteArtist: (artist) =>
-        set((state) => {
-          if (state.tasteProfile.favoriteArtists.some((a) => a.id === artist.id)) return state;
-          return {
-            tasteProfile: {
-              ...state.tasteProfile,
-              favoriteArtists: [...state.tasteProfile.favoriteArtists, artist],
-              lastUpdatedAt: new Date().toISOString(),
-            },
-          };
-        }),
+    if (!data) {
+      set({ isHydrated: true });
+      return;
+    }
 
-      removeFavoriteArtist: (artistId) =>
-        set((state) => ({
-          tasteProfile: {
-            ...state.tasteProfile,
-            favoriteArtists: state.tasteProfile.favoriteArtists.filter((a) => a.id !== artistId),
-            lastUpdatedAt: new Date().toISOString(),
-          },
-        })),
+    set({
+      isHydrated: true,
+      tasteProfile: (data.taste_profile as MusicTasteProfile) ?? defaultProfile,
+      trackLibrary: (data.track_library as Record<string, MusicTrack>) ?? {},
+      musicCollection: (data.music_collection as MusicTrack[]) ?? [],
+      collections: (data.collections as MusicCollection[]) ?? [],
+      listenHistory: (data.listen_history as ListenEvent[]) ?? [],
+    });
+  },
 
-      addFavoriteGenre: (genre) =>
-        set((state) => {
-          if (state.tasteProfile.favoriteGenres.includes(genre)) return state;
-          return {
-            tasteProfile: {
-              ...state.tasteProfile,
-              favoriteGenres: [...state.tasteProfile.favoriteGenres, genre],
-              lastUpdatedAt: new Date().toISOString(),
-            },
-          };
-        }),
+  // ── Spotify ──
+  spotifyConnected: false,
+  spotifyUser: null,
+  currentVibe: null,
+  setSpotifyConnected: (user) => set({ spotifyConnected: true, spotifyUser: user }),
+  clearSpotifyConnection: () => set({ spotifyConnected: false, spotifyUser: null, currentVibe: null }),
+  setCurrentVibe: (vibe) => set({ currentVibe: vibe }),
 
-      removeFavoriteGenre: (genre) =>
-        set((state) => ({
-          tasteProfile: {
-            ...state.tasteProfile,
-            favoriteGenres: state.tasteProfile.favoriteGenres.filter((g) => g !== genre),
-            lastUpdatedAt: new Date().toISOString(),
-          },
-        })),
+  // ── Profil ──
+  tasteProfile: defaultProfile,
 
-      addDislikedGenre: (genre) =>
-        set((state) => {
-          if (state.tasteProfile.dislikedGenres.includes(genre)) return state;
-          return {
-            tasteProfile: {
-              ...state.tasteProfile,
-              dislikedGenres: [...state.tasteProfile.dislikedGenres, genre],
-              lastUpdatedAt: new Date().toISOString(),
-            },
-          };
-        }),
+  updateTasteProfile: (updates) => {
+    const state = get();
+    const updated = { ...state.tasteProfile, ...updates, lastUpdatedAt: new Date().toISOString() };
+    set({ tasteProfile: updated });
+    if (state.userId) syncMusicProfile(state.userId, { taste_profile: updated });
+  },
 
-      removeDislikedGenre: (genre) =>
-        set((state) => ({
-          tasteProfile: {
-            ...state.tasteProfile,
-            dislikedGenres: state.tasteProfile.dislikedGenres.filter((g) => g !== genre),
-            lastUpdatedAt: new Date().toISOString(),
-          },
-        })),
+  addFavoriteArtist: (artist) => {
+    const state = get();
+    if (state.tasteProfile.favoriteArtists.some((a) => a.id === artist.id)) return;
+    const updated = {
+      ...state.tasteProfile,
+      favoriteArtists: [...state.tasteProfile.favoriteArtists, artist],
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    set({ tasteProfile: updated });
+    if (state.userId) syncMusicProfile(state.userId, { taste_profile: updated });
+  },
 
-      completeOnboarding: () =>
-        set((state) => ({
-          tasteProfile: { ...state.tasteProfile, onboardingCompleted: true, lastUpdatedAt: new Date().toISOString() },
-        })),
+  removeFavoriteArtist: (artistId) => {
+    const state = get();
+    const updated = {
+      ...state.tasteProfile,
+      favoriteArtists: state.tasteProfile.favoriteArtists.filter((a) => a.id !== artistId),
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    set({ tasteProfile: updated });
+    if (state.userId) syncMusicProfile(state.userId, { taste_profile: updated });
+  },
 
-      resetProfile: () =>
-        set({
-          tasteProfile: { ...defaultProfile, profileCreatedAt: new Date().toISOString(), lastUpdatedAt: new Date().toISOString() },
-          musicCollection: [],
-          listenHistory: [],
-          currentRecommendations: null,
-          activeMood: null,
-          activeTrack: null,
-          isPlaying: false,
-          collections: [],
-          trackLibrary: {},
-          activeCollectionId: null,
-        }),
+  addFavoriteGenre: (genre) => {
+    const state = get();
+    if (state.tasteProfile.favoriteGenres.includes(genre)) return;
+    const updated = {
+      ...state.tasteProfile,
+      favoriteGenres: [...state.tasteProfile.favoriteGenres, genre],
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    set({ tasteProfile: updated });
+    if (state.userId) syncMusicProfile(state.userId, { taste_profile: updated });
+  },
 
-      // ── Track Kütüphanesi ──
-      trackLibrary: {},
+  removeFavoriteGenre: (genre) => {
+    const state = get();
+    const updated = {
+      ...state.tasteProfile,
+      favoriteGenres: state.tasteProfile.favoriteGenres.filter((g) => g !== genre),
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    set({ tasteProfile: updated });
+    if (state.userId) syncMusicProfile(state.userId, { taste_profile: updated });
+  },
 
-      upsertTrack: (track) =>
-        set((state) => ({
-          trackLibrary: { ...state.trackLibrary, [track.id]: track },
-        })),
+  addDislikedGenre: (genre) => {
+    const state = get();
+    if (state.tasteProfile.dislikedGenres.includes(genre)) return;
+    const updated = {
+      ...state.tasteProfile,
+      dislikedGenres: [...state.tasteProfile.dislikedGenres, genre],
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    set({ tasteProfile: updated });
+    if (state.userId) syncMusicProfile(state.userId, { taste_profile: updated });
+  },
 
-      updateTrackDNA: (trackId, dna) =>
-        set((state) => {
-          const existing = state.trackLibrary[trackId];
-          if (!existing) return state;
-          return {
-            trackLibrary: {
-              ...state.trackLibrary,
-              [trackId]: { ...existing, dna, dnaAnalyzedAt: new Date().toISOString() },
-            },
-          };
-        }),
+  removeDislikedGenre: (genre) => {
+    const state = get();
+    const updated = {
+      ...state.tasteProfile,
+      dislikedGenres: state.tasteProfile.dislikedGenres.filter((g) => g !== genre),
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    set({ tasteProfile: updated });
+    if (state.userId) syncMusicProfile(state.userId, { taste_profile: updated });
+  },
 
-      getTrack: (trackId) => get().trackLibrary[trackId],
+  completeOnboarding: () => {
+    const state = get();
+    const updated = { ...state.tasteProfile, onboardingCompleted: true, lastUpdatedAt: new Date().toISOString() };
+    set({ tasteProfile: updated });
+    if (state.userId) syncMusicProfile(state.userId, { taste_profile: updated });
+  },
 
-      // ── Koleksiyonlar ──
-      collections: [],
-      activeCollectionId: null,
-      setActiveCollectionId: (id) => set({ activeCollectionId: id }),
-
-      createCollection: (data) => {
-        const id = generateId();
-        set((state) => ({
-          collections: [
-            ...state.collections,
-            {
-              id,
-              name: data.name,
-              context: data.context,
-              customContextLabel: data.customContextLabel,
-              description: data.description,
-              dna: null,
-              trackIds: [],
-              createdAt: new Date().toISOString(),
-              coverArtUrl: undefined,
-            },
-          ],
-        }));
-        return id;
-      },
-
-      updateCollection: (id, updates) =>
-        set((state) => ({
-          collections: state.collections.map((c) =>
-            c.id === id ? { ...c, ...updates } : c
-          ),
-        })),
-
-      deleteCollection: (id) =>
-        set((state) => ({
-          collections: state.collections.filter((c) => c.id !== id),
-          activeCollectionId: state.activeCollectionId === id ? null : state.activeCollectionId,
-        })),
-
-      addTrackToCollection: (collectionId, track) =>
-        set((state) => {
-          const collection = state.collections.find((c) => c.id === collectionId);
-          if (!collection) return state;
-          if (collection.trackIds.includes(track.id)) return state;
-
-          const newTrackIds = [...collection.trackIds, track.id];
-
-          // Track'i kütüphaneye kaydet
-          const updatedLibrary = { ...state.trackLibrary, [track.id]: track };
-
-          // Koleksiyon kapak fotoğrafını ilk şarkıdan al
-          const coverArtUrl = collection.coverArtUrl || track.albumArtUrl;
-
-          const updatedCollections = state.collections.map((c) =>
-            c.id === collectionId ? { ...c, trackIds: newTrackIds, coverArtUrl } : c
-          );
-
-          return { collections: updatedCollections, trackLibrary: updatedLibrary };
-        }),
-
-      removeTrackFromCollection: (collectionId, trackId) =>
-        set((state) => ({
-          collections: state.collections.map((c) =>
-            c.id === collectionId
-              ? { ...c, trackIds: c.trackIds.filter((id) => id !== trackId) }
-              : c
-          ),
-        })),
-
-      recomputeCollectionDNA: (collectionId) =>
-        set((state) => {
-          const collection = state.collections.find((c) => c.id === collectionId);
-          if (!collection) return state;
-
-          const dnas = collection.trackIds
-            .map((id) => state.trackLibrary[id]?.dna)
-            .filter((dna): dna is MusicDNA => !!dna);
-
-          const avgDNA = averageDNA(dnas);
-
-          return {
-            collections: state.collections.map((c) =>
-              c.id === collectionId ? { ...c, dna: avgDNA } : c
-            ),
-          };
-        }),
-
-      setCollectionLastPlayed: (collectionId) =>
-        set((state) => ({
-          collections: state.collections.map((c) =>
-            c.id === collectionId ? { ...c, lastPlayedAt: new Date().toISOString() } : c
-          ),
-        })),
-
-      isTrackInCollection: (collectionId, trackId) => {
-        const collection = get().collections.find((c) => c.id === collectionId);
-        return collection?.trackIds.includes(trackId) ?? false;
-      },
-
-      // ── Genel Koleksiyon (Faz 1 uyumluluğu) ──
+  resetProfile: () => {
+    const fresh = { ...defaultProfile, profileCreatedAt: new Date().toISOString(), lastUpdatedAt: new Date().toISOString() };
+    const state = get();
+    set({
+      tasteProfile: fresh,
       musicCollection: [],
-
-      addToCollection: (track) =>
-        set((state) => {
-          if (state.musicCollection.some((t) => t.id === track.id)) return state;
-          const trimmed = state.musicCollection.length >= 500
-            ? state.musicCollection.slice(0, 499)
-            : state.musicCollection;
-          return {
-            musicCollection: [track, ...trimmed],
-            trackLibrary: { ...state.trackLibrary, [track.id]: track },
-            tasteProfile: {
-              ...state.tasteProfile,
-              interactionCount: state.tasteProfile.interactionCount + 1,
-              lastUpdatedAt: new Date().toISOString(),
-            },
-          };
-        }),
-
-      removeFromCollection: (trackId) =>
-        set((state) => ({
-          musicCollection: state.musicCollection.filter((t) => t.id !== trackId),
-        })),
-
-      isInCollection: (trackId) =>
-        get().musicCollection.some((t) => t.id === trackId),
-
-      // ── Dinleme Geçmişi ──
       listenHistory: [],
-
-      addListenEvent: (event) =>
-        set((state) => {
-          const newEvent: ListenEvent = { ...event, timestamp: new Date().toISOString() };
-          const trimmed = state.listenHistory.length >= 200
-            ? state.listenHistory.slice(0, 199)
-            : state.listenHistory;
-          return {
-            listenHistory: [newEvent, ...trimmed],
-            tasteProfile: {
-              ...state.tasteProfile,
-              interactionCount: state.tasteProfile.interactionCount + 1,
-              lastUpdatedAt: new Date().toISOString(),
-            },
-          };
-        }),
-
-      // ── Öneriler ──
       currentRecommendations: null,
-      isLoadingRecommendations: false,
-      recommendationError: null,
-
-      setRecommendations: (rec) => set({ currentRecommendations: rec, recommendationError: null }),
-      setLoadingRecommendations: (val) => set({ isLoadingRecommendations: val }),
-      setRecommendationError: (err) => set({ recommendationError: err, isLoadingRecommendations: false }),
-      invalidateRecommendations: () => set({ currentRecommendations: null }),
-
-      // ── DNA Analiz Durumu ──
-      analyzingTrackId: null,
-      setAnalyzingTrackId: (id) => set({ analyzingTrackId: id }),
-
-      // ── Ruh Hali ──
       activeMood: null,
-      setActiveMood: (mood) => set({ activeMood: mood }),
-
-      // ── Mini Player ──
       activeTrack: null,
       isPlaying: false,
-      setActiveTrack: (track) => set({ activeTrack: track, isPlaying: !!track }),
-      setIsPlaying: (val) => set({ isPlaying: val }),
-    }),
-    {
-      name: "kozmos-music",
-      partialize: (state) => {
-        // Session'a özgü state'leri persist etme
-        const {
-          isLoadingRecommendations,
-          recommendationError,
-          activeTrack,
-          isPlaying,
-          analyzingTrackId,
-          currentVibe,
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          ...rest
-        } = state;
-        void isLoadingRecommendations;
-        void recommendationError;
-        void activeTrack;
-        void isPlaying;
-        void analyzingTrackId;
-        void currentVibe;
-        return rest;
-      },
+      collections: [],
+      trackLibrary: {},
+      activeCollectionId: null,
+    });
+    if (state.userId) {
+      syncMusicProfile(state.userId, {
+        taste_profile: fresh,
+        track_library: {},
+        music_collection: [],
+        collections: [],
+        listen_history: [],
+      });
     }
-  )
-);
+  },
+
+  // ── Track Kütüphanesi ──
+  trackLibrary: {},
+
+  upsertTrack: (track) => {
+    const state = get();
+    const updated = { ...state.trackLibrary, [track.id]: track };
+    set({ trackLibrary: updated });
+    if (state.userId) syncMusicProfile(state.userId, { track_library: updated });
+  },
+
+  updateTrackDNA: (trackId, dna) => {
+    const state = get();
+    const existing = state.trackLibrary[trackId];
+    if (!existing) return;
+    const updated = {
+      ...state.trackLibrary,
+      [trackId]: { ...existing, dna, dnaAnalyzedAt: new Date().toISOString() },
+    };
+    set({ trackLibrary: updated });
+    if (state.userId) syncMusicProfile(state.userId, { track_library: updated });
+  },
+
+  getTrack: (trackId) => get().trackLibrary[trackId],
+
+  // ── Koleksiyonlar ──
+  collections: [],
+  activeCollectionId: null,
+  setActiveCollectionId: (id) => set({ activeCollectionId: id }),
+
+  createCollection: (data) => {
+    const id = generateId();
+    const state = get();
+    const newCol: MusicCollection = {
+      id, name: data.name, context: data.context,
+      customContextLabel: data.customContextLabel,
+      description: data.description,
+      dna: null, trackIds: [],
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [...state.collections, newCol];
+    set({ collections: updated });
+    if (state.userId) syncMusicProfile(state.userId, { collections: updated });
+    return id;
+  },
+
+  updateCollection: (id, updates) => {
+    const state = get();
+    const updated = state.collections.map((c) => c.id === id ? { ...c, ...updates } : c);
+    set({ collections: updated });
+    if (state.userId) syncMusicProfile(state.userId, { collections: updated });
+  },
+
+  deleteCollection: (id) => {
+    const state = get();
+    const updated = state.collections.filter((c) => c.id !== id);
+    set({
+      collections: updated,
+      activeCollectionId: state.activeCollectionId === id ? null : state.activeCollectionId,
+    });
+    if (state.userId) syncMusicProfile(state.userId, { collections: updated });
+  },
+
+  addTrackToCollection: (collectionId, track) => {
+    const state = get();
+    const collection = state.collections.find((c) => c.id === collectionId);
+    if (!collection || collection.trackIds.includes(track.id)) return;
+
+    const updatedLibrary = { ...state.trackLibrary, [track.id]: track };
+    const updatedCollections = state.collections.map((c) =>
+      c.id === collectionId
+        ? { ...c, trackIds: [...c.trackIds, track.id], coverArtUrl: c.coverArtUrl || track.albumArtUrl }
+        : c
+    );
+    set({ collections: updatedCollections, trackLibrary: updatedLibrary });
+    if (state.userId) {
+      syncMusicProfile(state.userId, { collections: updatedCollections, track_library: updatedLibrary });
+    }
+  },
+
+  removeTrackFromCollection: (collectionId, trackId) => {
+    const state = get();
+    const updated = state.collections.map((c) =>
+      c.id === collectionId ? { ...c, trackIds: c.trackIds.filter((id) => id !== trackId) } : c
+    );
+    set({ collections: updated });
+    if (state.userId) syncMusicProfile(state.userId, { collections: updated });
+  },
+
+  recomputeCollectionDNA: (collectionId) => {
+    const state = get();
+    const collection = state.collections.find((c) => c.id === collectionId);
+    if (!collection) return;
+    const dnas = collection.trackIds.map((id) => state.trackLibrary[id]?.dna).filter((d): d is MusicDNA => !!d);
+    const updated = state.collections.map((c) =>
+      c.id === collectionId ? { ...c, dna: averageDNA(dnas) } : c
+    );
+    set({ collections: updated });
+    if (state.userId) syncMusicProfile(state.userId, { collections: updated });
+  },
+
+  setCollectionLastPlayed: (collectionId) => {
+    const state = get();
+    const updated = state.collections.map((c) =>
+      c.id === collectionId ? { ...c, lastPlayedAt: new Date().toISOString() } : c
+    );
+    set({ collections: updated });
+    if (state.userId) syncMusicProfile(state.userId, { collections: updated });
+  },
+
+  isTrackInCollection: (collectionId, trackId) => {
+    const collection = get().collections.find((c) => c.id === collectionId);
+    return collection?.trackIds.includes(trackId) ?? false;
+  },
+
+  // ── Genel Koleksiyon ──
+  musicCollection: [],
+
+  addToCollection: (track) => {
+    const state = get();
+    if (state.musicCollection.some((t) => t.id === track.id)) return;
+    const trimmed = state.musicCollection.length >= 500
+      ? state.musicCollection.slice(0, 499)
+      : state.musicCollection;
+    const updatedCollection = [track, ...trimmed];
+    const updatedLibrary = { ...state.trackLibrary, [track.id]: track };
+    const updatedProfile = {
+      ...state.tasteProfile,
+      interactionCount: state.tasteProfile.interactionCount + 1,
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    set({ musicCollection: updatedCollection, trackLibrary: updatedLibrary, tasteProfile: updatedProfile });
+    if (state.userId) {
+      syncMusicProfile(state.userId, {
+        music_collection: updatedCollection,
+        track_library: updatedLibrary,
+        taste_profile: updatedProfile,
+      });
+    }
+  },
+
+  removeFromCollection: (trackId) => {
+    const state = get();
+    const updated = state.musicCollection.filter((t) => t.id !== trackId);
+    set({ musicCollection: updated });
+    if (state.userId) syncMusicProfile(state.userId, { music_collection: updated });
+  },
+
+  isInCollection: (trackId) => get().musicCollection.some((t) => t.id === trackId),
+
+  // ── Dinleme Geçmişi ──
+  listenHistory: [],
+
+  addListenEvent: (event) => {
+    const state = get();
+    const newEvent: ListenEvent = { ...event, timestamp: new Date().toISOString() };
+    const trimmed = state.listenHistory.length >= 200 ? state.listenHistory.slice(0, 199) : state.listenHistory;
+    const updatedHistory = [newEvent, ...trimmed];
+    const updatedProfile = {
+      ...state.tasteProfile,
+      interactionCount: state.tasteProfile.interactionCount + 1,
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    set({ listenHistory: updatedHistory, tasteProfile: updatedProfile });
+    if (state.userId) {
+      syncMusicProfile(state.userId, { listen_history: updatedHistory, taste_profile: updatedProfile });
+    }
+  },
+
+  // ── Öneriler (session-only) ──
+  currentRecommendations: null,
+  isLoadingRecommendations: false,
+  recommendationError: null,
+  setRecommendations: (rec) => set({ currentRecommendations: rec, recommendationError: null }),
+  setLoadingRecommendations: (val) => set({ isLoadingRecommendations: val }),
+  setRecommendationError: (err) => set({ recommendationError: err, isLoadingRecommendations: false }),
+  invalidateRecommendations: () => set({ currentRecommendations: null }),
+
+  // ── DNA Analiz Durumu (session-only) ──
+  analyzingTrackId: null,
+  setAnalyzingTrackId: (id) => set({ analyzingTrackId: id }),
+
+  // ── Ruh Hali (session-only) ──
+  activeMood: null,
+  setActiveMood: (mood) => set({ activeMood: mood }),
+
+  // ── Mini Player (session-only) ──
+  activeTrack: null,
+  isPlaying: false,
+  setActiveTrack: (track) => set({ activeTrack: track, isPlaying: !!track }),
+  setIsPlaying: (val) => set({ isPlaying: val }),
+}));
