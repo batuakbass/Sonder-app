@@ -298,8 +298,8 @@ export default function MusicDiscoveryView() {
                 {recentTracks.length > 0 && (
                   <div className="flex items-center gap-1.5 pt-1 border-t border-[#111827]/10">
                     <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#6B7280]/60 flex-shrink-0">Son</span>
-                    {recentTracks.map((t) => (
-                      <a key={t.id} href={t.spotifyUrl} target="_blank" rel="noopener noreferrer" title={`${t.title} — ${t.artist}`}>
+                    {recentTracks.map((t, i) => (
+                      <a key={`recent-${t.id}-${i}`} href={t.spotifyUrl} target="_blank" rel="noopener noreferrer" title={`${t.title} — ${t.artist}`}>
                         {t.albumArtUrl
                           ? <img src={t.albumArtUrl} alt={t.title} className="w-7 h-7 rounded-md object-cover hover:opacity-80 transition-opacity" />
                           : <div className="w-7 h-7 rounded-md bg-[#F1F5F9] flex items-center justify-center"><span className="material-symbols-outlined text-[12px] text-[#6B7280]">music_note</span></div>

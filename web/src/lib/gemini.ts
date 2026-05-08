@@ -20,6 +20,8 @@ interface GeminiOptions {
   model?: GeminiModel;
   /** Thinking token bütçesi. 0 = kapalı. Sadece "flash" modelde anlamlı. */
   thinkingBudget?: number;
+  /** true → responseMimeType: "application/json" ekler, temiz JSON döner */
+  jsonMode?: boolean;
 }
 
 export async function callGemini(
@@ -33,6 +35,7 @@ export async function callGemini(
     maxRetries = 3,
     model = "flash-lite",
     thinkingBudget,
+    jsonMode = false,
   } = options;
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_ID}:generateContent?key=${apiKey}`;
@@ -42,6 +45,7 @@ export async function callGemini(
   const generationConfig: Record<string, unknown> = {
     temperature,
     maxOutputTokens,
+    ...(jsonMode ? { responseMimeType: "application/json" } : {}),
   };
 
   const body = JSON.stringify({
@@ -119,19 +123,32 @@ export async function callGemini(
   throw new Error("GEMINI_MAX_RETRIES");
 }
 
-/** JSON parse — markdown code block + düz JSON destekler */
+/** JSON parse — direct, markdown code block, array ve object destekler */
 export function parseGeminiJSON<T>(text: string): T | null {
+  const s = text.trim();
+
+  // 1. Doğrudan parse (responseMimeType: application/json ile gelen temiz JSON)
+  try { return JSON.parse(s) as T; } catch { /* devam */ }
+
+  // 2. ```json ... ``` veya ``` ... ``` code block
   try {
-    const codeBlock = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    if (codeBlock) return JSON.parse(codeBlock[1]) as T;
+    const m = s.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+    if (m) return JSON.parse(m[1]) as T;
+  } catch { /* devam */ }
 
-    const jsonBlock = text.match(/(\{[\s\S]*\})/);
-    if (jsonBlock) return JSON.parse(jsonBlock[1]) as T;
+  // 3. JSON array [ ... ]
+  try {
+    const m = s.match(/(\[[\s\S]*\])/);
+    if (m) return JSON.parse(m[1]) as T;
+  } catch { /* devam */ }
 
-    return null;
-  } catch {
-    return null;
-  }
+  // 4. JSON object { ... }
+  try {
+    const m = s.match(/(\{[\s\S]*\})/);
+    if (m) return JSON.parse(m[1]) as T;
+  } catch { /* devam */ }
+
+  return null;
 }
 
 function sleep(ms: number) {

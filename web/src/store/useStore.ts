@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import { locales, type Language, type Locale } from "./locales";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -198,7 +199,9 @@ async function syncPrefs(
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const useStore = create<AppState>()((set, get) => ({
+export const useStore = create<AppState>()(
+  persist(
+    (set, get) => ({
   // Supabase sync
   userId: null,
   isHydrated: false,
@@ -216,7 +219,7 @@ export const useStore = create<AppState>()((set, get) => ({
       { data: fsessRows },
       { data: ftaskRows },
     ] = await Promise.all([
-      sb.from("user_preferences").select("*").eq("user_id", userId).single(),
+      sb.from("user_preferences").select("*").eq("user_id", userId).maybeSingle(),
       sb.from("transactions").select("*").eq("user_id", userId).order("date", { ascending: false }),
       sb.from("goals").select("*").eq("user_id", userId).order("sort_order"),
       sb.from("investments").select("*").eq("user_id", userId),
@@ -238,7 +241,7 @@ export const useStore = create<AppState>()((set, get) => ({
     }
 
     if (txRows?.length) {
-      patch.transactions = txRows.map((r) => ({
+      patch.transactions = txRows.map((r: Record<string, unknown>) => ({
         id: r.id,
         type: r.type as TransactionType,
         amount: Number(r.amount),
@@ -251,7 +254,7 @@ export const useStore = create<AppState>()((set, get) => ({
     }
 
     if (goalRows?.length) {
-      patch.goals = goalRows.map((r) => ({
+      patch.goals = goalRows.map((r: Record<string, unknown>) => ({
         id: r.id,
         title: r.title,
         targetAmount: Number(r.target_amount),
@@ -260,7 +263,7 @@ export const useStore = create<AppState>()((set, get) => ({
     }
 
     if (invRows?.length) {
-      patch.investments = invRows.map((r) => ({
+      patch.investments = invRows.map((r: Record<string, unknown>) => ({
         id: r.id,
         type: r.type as InvestmentType,
         symbol: r.symbol,
@@ -271,7 +274,7 @@ export const useStore = create<AppState>()((set, get) => ({
     }
 
     if (noteRows?.length) {
-      patch.notes = noteRows.map((r) => ({
+      patch.notes = noteRows.map((r: Record<string, unknown>) => ({
         id: r.id,
         type: r.type as "note" | "task",
         title: r.title,
@@ -285,7 +288,7 @@ export const useStore = create<AppState>()((set, get) => ({
     }
 
     if (fsessRows?.length) {
-      patch.focusSessions = fsessRows.map((r) => ({
+      patch.focusSessions = fsessRows.map((r: Record<string, unknown>) => ({
         id: r.id,
         taskId: r.task_id ?? undefined,
         taskTitle: r.task_title ?? undefined,
@@ -296,7 +299,7 @@ export const useStore = create<AppState>()((set, get) => ({
     }
 
     if (ftaskRows?.length) {
-      patch.focusTasks = ftaskRows.map((r) => ({
+      patch.focusTasks = ftaskRows.map((r: Record<string, unknown>) => ({
         id: r.id,
         title: r.title,
         category: r.category as FocusTask["category"],
@@ -690,4 +693,27 @@ export const useStore = create<AppState>()((set, get) => ({
     set((state) => ({
       curatorItems: state.curatorItems.filter((item) => item.id !== id),
     })),
-}));
+    }),
+    {
+      name: "kozmos-store",
+      partialize: (state) => ({
+        language: state.language,
+        cashBalance: state.cashBalance,
+        monthlyLimit: state.monthlyLimit,
+        transactions: state.transactions,
+        goals: state.goals,
+        investments: state.investments,
+        notes: state.notes,
+        vaultCategories: state.vaultCategories,
+        focusSessions: state.focusSessions,
+        focusTasks: state.focusTasks,
+        mainCategories: state.mainCategories,
+        subCategories: state.subCategories,
+        activeModule: state.activeModule,
+        activeCuratorTab: state.activeCuratorTab,
+        activeLedgerTab: state.activeLedgerTab,
+        curatorItems: state.curatorItems,
+      }),
+    }
+  )
+);

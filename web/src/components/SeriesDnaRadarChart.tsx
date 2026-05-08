@@ -16,9 +16,9 @@ const AXES = [
   { key: "mood",          label: "Ruh Hali",    getValue: (d: SeriesDNA) => d.mood / 10 },
   { key: "complexity",    label: "Karmaşıklık", getValue: (d: SeriesDNA) => d.complexity / 10 },
   { key: "visuality",     label: "Görsellik",   getValue: (d: SeriesDNA) => d.visuality / 10 },
-  { key: "atmosphere",    label: "Atmosfer",    getValue: (d: SeriesDNA) => Math.min(d.atmosphere.length / 3, 1) },
-  { key: "themes",        label: "Temalar",     getValue: (d: SeriesDNA) => Math.min(d.themes.length / 3, 1) },
-  { key: "cinematography",label: "Sinema",      getValue: (d: SeriesDNA) => Math.min(d.cinematography.length / 3, 1) },
+  { key: "atmosphere",    label: "Atmosfer",    getValue: (d: SeriesDNA) => Math.min((d.atmosphere?.length ?? 0) / 3, 1) },
+  { key: "themes",        label: "Temalar",     getValue: (d: SeriesDNA) => Math.min((d.themes?.length ?? 0) / 3, 1) },
+  { key: "cinematography",label: "Sinema",      getValue: (d: SeriesDNA) => Math.min((d.cinematography?.length ?? 0) / 3, 1) },
 ] as const;
 
 function polarToCartesian(cx: number, cy: number, r: number, angleRad: number) {

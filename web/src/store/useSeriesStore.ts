@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
 
 function uuidv4(): string {
@@ -96,7 +97,9 @@ function rowToSeries(row: Record<string, unknown>): SeriesItem {
   };
 }
 
-export const useSeriesStore = create<SeriesState>()((set, get) => ({
+export const useSeriesStore = create<SeriesState>()(
+  persist(
+    (set, get) => ({
   seriesLibrary: [],
   userSeriesDNA: null,
   discoverQueue: [],
@@ -117,7 +120,22 @@ export const useSeriesStore = create<SeriesState>()((set, get) => ({
       return;
     }
 
-    const series = (data ?? []).map(rowToSeries);
+    if (!data?.length) {
+      set({ isHydrated: true });
+      const local = get().seriesLibrary;
+      if (local.length > 0) {
+        local.forEach((s) => {
+          supabase.from("series").upsert({
+            id: s.id, user_id: userId, tmdb_id: s.tmdbId, title: s.title,
+            poster_url: s.posterUrl, year: s.year, overview: s.overview,
+            status: s.status, rating: s.rating ?? null, dna: s.dna ?? null,
+          }).then(undefined, () => {});
+        });
+      }
+      return;
+    }
+
+    const series = data.map(rowToSeries);
     set({ seriesLibrary: series, isHydrated: true });
     get().recomputeUserDNA();
   },
@@ -147,7 +165,7 @@ export const useSeriesStore = create<SeriesState>()((set, get) => ({
         rating: series.rating ?? null,
         dna: series.dna ?? null,
       })
-      .catch(() => console.error("[useSeriesStore] addSeries sync hatası:"));
+      .then(undefined, () => console.error("[useSeriesStore] addSeries sync hatası:"));
   },
 
   removeSeries: async (id) => {
@@ -163,7 +181,7 @@ export const useSeriesStore = create<SeriesState>()((set, get) => ({
       .delete()
       .eq("id", id)
       .eq("user_id", session.user.id)
-      .catch(() => console.error("[useSeriesStore] removeSeries sync hatası:"));
+      .then(undefined, () => console.error("[useSeriesStore] removeSeries sync hatası:"));
   },
 
   updateSeriesStatus: async (id, status) => {
@@ -180,7 +198,7 @@ export const useSeriesStore = create<SeriesState>()((set, get) => ({
       .update({ status })
       .eq("id", id)
       .eq("user_id", session.user.id)
-      .catch(() => console.error("[useSeriesStore] updateStatus sync hatası:"));
+      .then(undefined, () => console.error("[useSeriesStore] updateStatus sync hatası:"));
   },
 
   rateSeries: async (id, rating) => {
@@ -198,7 +216,7 @@ export const useSeriesStore = create<SeriesState>()((set, get) => ({
       .update({ rating })
       .eq("id", id)
       .eq("user_id", session.user.id)
-      .catch(() => console.error("[useSeriesStore] rateSeries sync hatası:"));
+      .then(undefined, () => console.error("[useSeriesStore] rateSeries sync hatası:"));
   },
 
   analyzeSeriesDNA: async (id, tmdbId, title) => {
@@ -302,4 +320,14 @@ export const useSeriesStore = create<SeriesState>()((set, get) => ({
     await get().addSeries(series);
     get().removeFromDiscoverQueue(item.tmdbId);
   },
-}));
+    }),
+    {
+      name: "kozmos-series",
+      partialize: (state) => ({
+        seriesLibrary: state.seriesLibrary,
+        userSeriesDNA: state.userSeriesDNA,
+        rejectedSeries: state.rejectedSeries,
+      }),
+    }
+  )
+);

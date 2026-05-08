@@ -29,7 +29,7 @@ const AXES = [
     const map: Record<string, number> = { "lo-fi": 0.2, vintage: 0.4, raw: 0.45, polished: 0.75, cinematic: 0.9, experimental: 0.6 };
     return map[d.production] ?? 0.5;
   }},
-  { key: "atmosphere", label: "Atmosfer",     getValue: (d: MusicDNA) => Math.min(d.atmosphere.length / 4, 1) },
+  { key: "atmosphere", label: "Atmosfer",     getValue: (d: MusicDNA) => Math.min((d.atmosphere?.length ?? 0) / 4, 1) },
 ] as const;
 
 function polarToCartesian(cx: number, cy: number, r: number, angleRad: number) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
 
 // ─────────────────────────────────────────────
@@ -280,7 +281,9 @@ function syncMusicProfile(
 // STORE
 // ─────────────────────────────────────────────
 
-export const useMusicStore = create<MusicState>()((set, get) => ({
+export const useMusicStore = create<MusicState>()(
+  persist(
+    (set, get) => ({
   // Supabase sync
   userId: null,
   isHydrated: false,
@@ -293,20 +296,38 @@ export const useMusicStore = create<MusicState>()((set, get) => ({
       .from("music_profiles")
       .select("*")
       .eq("user_id", userId)
-      .single();
+      .maybeSingle();
+
+    const local = get();
 
     if (!data) {
+      // Supabase'de profil yok — local veriyi koru ve yükle
       set({ isHydrated: true });
+      if (local.tasteProfile.onboardingCompleted || local.musicCollection.length > 0) {
+        syncMusicProfile(userId, {
+          taste_profile: local.tasteProfile,
+          track_library: local.trackLibrary,
+          music_collection: local.musicCollection,
+          collections: local.collections,
+          listen_history: local.listenHistory,
+        });
+      }
       return;
     }
 
+    // Supabase verisi var — boş alanlar için local'ı koru (default boş array'ler local'ı silmesin)
+    const remoteCollection = data.music_collection as MusicTrack[];
+    const remoteCollections = data.collections as MusicCollection[];
+    const remoteLibrary = data.track_library as Record<string, MusicTrack>;
+    const remoteHistory = data.listen_history as ListenEvent[];
+
     set({
       isHydrated: true,
-      tasteProfile: (data.taste_profile as MusicTasteProfile) ?? defaultProfile,
-      trackLibrary: (data.track_library as Record<string, MusicTrack>) ?? {},
-      musicCollection: (data.music_collection as MusicTrack[]) ?? [],
-      collections: (data.collections as MusicCollection[]) ?? [],
-      listenHistory: (data.listen_history as ListenEvent[]) ?? [],
+      tasteProfile: (data.taste_profile as MusicTasteProfile) ?? local.tasteProfile,
+      trackLibrary: (remoteLibrary && Object.keys(remoteLibrary).length > 0) ? remoteLibrary : local.trackLibrary,
+      musicCollection: (remoteCollection?.length > 0) ? remoteCollection : local.musicCollection,
+      collections: (remoteCollections?.length > 0) ? remoteCollections : local.collections,
+      listenHistory: (remoteHistory?.length > 0) ? remoteHistory : local.listenHistory,
     });
   },
 
@@ -620,4 +641,16 @@ export const useMusicStore = create<MusicState>()((set, get) => ({
   isPlaying: false,
   setActiveTrack: (track) => set({ activeTrack: track, isPlaying: !!track }),
   setIsPlaying: (val) => set({ isPlaying: val }),
-}));
+    }),
+    {
+      name: "kozmos-music",
+      partialize: (state) => ({
+        tasteProfile: state.tasteProfile,
+        trackLibrary: state.trackLibrary,
+        musicCollection: state.musicCollection,
+        collections: state.collections,
+        listenHistory: state.listenHistory,
+      }),
+    }
+  )
+);

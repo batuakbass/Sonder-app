@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { BookDNA } from "@/store/useBookStore";
-import { parseGeminiJSON } from "@/lib/gemini";
+import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
 const GOOGLE_BOOKS_BASE = "https://www.googleapis.com/books/v1";
-const GEMINI_MODEL = "gemini-2.5-flash";
 
 interface GeminiBookSuggestion {
   title: string;
@@ -40,57 +39,6 @@ type DiscoverBody = {
   favoriteBooks: string[];
   excludeGoogleBooksIds: string[];
 };
-
-async function callGeminiJson(apiKey: string, prompt: string, maxOutputTokens = 2048): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
-  const basePayload = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.7,
-      maxOutputTokens,
-    },
-  };
-
-  const body = JSON.stringify({
-    ...basePayload,
-    generationConfig: {
-      ...basePayload.generationConfig,
-      responseMimeType: "application/json",
-    },
-  });
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body,
-    signal: AbortSignal.timeout(45000),
-  });
-
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    const status = res.status;
-    const message: string = errData?.error?.message || "";
-    if (status === 429) throw new Error("RATE_LIMIT");
-    if (message.includes("QUOTA")) throw new Error("QUOTA_EXHAUSTED");
-    throw new Error(`GEMINI_${status}`);
-  }
-
-  const data = await res.json();
-  const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  if (text.trim()) return text;
-
-  const fallbackRes = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(basePayload),
-    signal: AbortSignal.timeout(45000),
-  });
-  if (!fallbackRes.ok) throw new Error("GEMINI_EMPTY_RESPONSE");
-  const fallbackData = await fallbackRes.json();
-  const fallbackText: string = fallbackData?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  if (!fallbackText.trim()) throw new Error("GEMINI_EMPTY_RESPONSE");
-  return fallbackText;
-}
 
 async function searchGoogleBooks(title: string, author: string, apiKey?: string): Promise<GoogleBooksVolume | null> {
   const q = encodeURIComponent(`intitle:${title} inauthor:${author}`);
@@ -167,7 +115,7 @@ export async function POST(request: NextRequest) {
   try {
     // Step 1: Gemini generates book suggestions
     const prompt = buildDnaPrompt(userDNA, favoriteBooks);
-    const rawText = await callGeminiJson(geminiKey, prompt, 2048);
+    const rawText = await callGemini(geminiKey, prompt, { temperature: 0.7, maxOutputTokens: 2048, maxRetries: 3, jsonMode: true });
 
     let suggestions: GeminiBookSuggestion[] | null = parseGeminiJSON<GeminiBookSuggestion[]>(rawText);
     if (!Array.isArray(suggestions) || suggestions.length === 0) {

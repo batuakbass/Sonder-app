@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
 
 function uuidv4(): string {
@@ -99,7 +100,9 @@ function rowToBook(row: Record<string, unknown>): BookItem {
   };
 }
 
-export const useBookStore = create<BookState>()((set, get) => ({
+export const useBookStore = create<BookState>()(
+  persist(
+    (set, get) => ({
   bookLibrary: [],
   userBookDNA: null,
   discoverQueue: [],
@@ -119,7 +122,23 @@ export const useBookStore = create<BookState>()((set, get) => ({
       return;
     }
 
-    const books = (data ?? []).map(rowToBook);
+    if (!data?.length) {
+      set({ isHydrated: true });
+      const local = get().bookLibrary;
+      if (local.length > 0) {
+        local.forEach((b) => {
+          supabase.from("books").upsert({
+            id: b.id, user_id: userId, google_books_id: b.googleBooksId,
+            title: b.title, author: b.author, cover_url: b.coverUrl,
+            year: b.year, overview: b.overview, status: b.status,
+            rating: b.rating ?? null, dna: b.dna ?? null,
+          }).then(undefined, () => {});
+        });
+      }
+      return;
+    }
+
+    const books = data.map(rowToBook);
     set({ bookLibrary: books, isHydrated: true });
     get().recomputeUserDNA();
   },
@@ -150,7 +169,7 @@ export const useBookStore = create<BookState>()((set, get) => ({
         rating: book.rating ?? null,
         dna: book.dna ?? null,
       })
-      .catch(() => console.error("[useBookStore] addBook sync hatası:"));
+      .then(undefined, () => console.error("[useBookStore] addBook sync hatası:"));
   },
 
   removeBook: async (id) => {
@@ -166,7 +185,7 @@ export const useBookStore = create<BookState>()((set, get) => ({
       .delete()
       .eq("id", id)
       .eq("user_id", session.user.id)
-      .catch(() => console.error("[useBookStore] removeBook sync hatası:"));
+      .then(undefined, () => console.error("[useBookStore] removeBook sync hatası:"));
   },
 
   updateBookStatus: async (id, status) => {
@@ -183,7 +202,7 @@ export const useBookStore = create<BookState>()((set, get) => ({
       .update({ status })
       .eq("id", id)
       .eq("user_id", session.user.id)
-      .catch(() => console.error("[useBookStore] updateStatus sync hatası:"));
+      .then(undefined, () => console.error("[useBookStore] updateStatus sync hatası:"));
   },
 
   rateBook: async (id, rating) => {
@@ -201,7 +220,7 @@ export const useBookStore = create<BookState>()((set, get) => ({
       .update({ rating })
       .eq("id", id)
       .eq("user_id", session.user.id)
-      .catch(() => console.error("[useBookStore] rateBook sync hatası:"));
+      .then(undefined, () => console.error("[useBookStore] rateBook sync hatası:"));
   },
 
   analyzeBookDNA: async (id, googleBooksId, title, author) => {
@@ -305,4 +324,13 @@ export const useBookStore = create<BookState>()((set, get) => ({
     await get().addBook(book);
     get().removeFromDiscoverQueue(item.googleBooksId);
   },
-}));
+    }),
+    {
+      name: "kozmos-books",
+      partialize: (state) => ({
+        bookLibrary: state.bookLibrary,
+        userBookDNA: state.userBookDNA,
+      }),
+    }
+  )
+);

@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { SeriesDNA } from "@/store/useSeriesStore";
-import { parseGeminiJSON } from "@/lib/gemini";
+import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
-const GEMINI_MODEL = "gemini-2.5-flash";
 
 interface DiscoverResponseSeries {
   tmdbId: number;
@@ -20,37 +19,6 @@ type DiscoverBody = {
   favoriteSeriess: string[];
   excludeTmdbIds: number[];
 };
-
-async function callGeminiJson(apiKey: string, prompt: string, maxOutputTokens = 2048) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
-  const basePayload = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.9, // Yüksek sıcaklık = daha çeşitli öneriler
-      maxOutputTokens,
-    },
-  };
-
-  const body = JSON.stringify({
-    ...basePayload,
-    generationConfig: {
-      ...basePayload.generationConfig,
-      responseMimeType: "application/json",
-    },
-  });
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body,
-    signal: AbortSignal.timeout(30000),
-  });
-
-  if (!res.ok) throw new Error(`GEMINI_${res.status}`);
-  const data = await res.json();
-  const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  return text;
-}
 
 async function fetchJson(url: string) {
   const res = await fetch(url, { cache: "no-store" });
@@ -107,7 +75,7 @@ Format:
 `;
 
   try {
-    const rawAiResponse = await callGeminiJson(geminiKey, prompt);
+    const rawAiResponse = await callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 2048, maxRetries: 3, jsonMode: true });
     let aiSuggestions = parseGeminiJSON<{title: string, year: string, reason: string}[]>(rawAiResponse) || [];
 
     if (!Array.isArray(aiSuggestions) || aiSuggestions.length === 0) {

@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
 
 function uuidv4(): string {
@@ -102,7 +103,9 @@ function rowToMovie(row: Record<string, unknown>): MovieItem {
 
 // ── Store ─────────────────────────────────────────────────────────────────────
 
-export const useMovieStore = create<MovieState>()((set, get) => ({
+export const useMovieStore = create<MovieState>()(
+  persist(
+    (set, get) => ({
   movieLibrary: [],
   userMovieDNA: null,
   discoverQueue: [],
@@ -124,7 +127,23 @@ export const useMovieStore = create<MovieState>()((set, get) => ({
       return;
     }
 
-    const movies = (data ?? []).map(rowToMovie);
+    if (!data?.length) {
+      // Supabase boş — local veriyi koru, varsa Supabase'e yükle
+      set({ isHydrated: true });
+      const local = get().movieLibrary;
+      if (local.length > 0) {
+        local.forEach((m) => {
+          supabase.from("movies").upsert({
+            id: m.id, user_id: userId, tmdb_id: m.tmdbId, title: m.title,
+            poster_url: m.posterUrl, year: m.year, overview: m.overview,
+            status: m.status, rating: m.rating ?? null, dna: m.dna ?? null,
+          }).then(undefined, () => {});
+        });
+      }
+      return;
+    }
+
+    const movies = data.map(rowToMovie);
     set({ movieLibrary: movies, isHydrated: true });
     get().recomputeUserDNA();
   },
@@ -158,7 +177,7 @@ export const useMovieStore = create<MovieState>()((set, get) => ({
         rating: movie.rating ?? null,
         dna: movie.dna ?? null,
       })
-      .catch(() => console.error("[useMovieStore] addMovie sync hatası:"));
+      .then(undefined, () => console.error("[useMovieStore] addMovie sync hatası:"));
   },
 
   removeMovie: async (id) => {
@@ -174,7 +193,7 @@ export const useMovieStore = create<MovieState>()((set, get) => ({
       .delete()
       .eq("id", id)
       .eq("user_id", session.user.id)
-      .catch(() => console.error("[useMovieStore] removeMovie sync hatası:"));
+      .then(undefined, () => console.error("[useMovieStore] removeMovie sync hatası:"));
   },
 
   updateMovieStatus: async (id, status) => {
@@ -191,7 +210,7 @@ export const useMovieStore = create<MovieState>()((set, get) => ({
       .update({ status })
       .eq("id", id)
       .eq("user_id", session.user.id)
-      .catch(() => console.error("[useMovieStore] updateStatus sync hatası:"));
+      .then(undefined, () => console.error("[useMovieStore] updateStatus sync hatası:"));
   },
 
   rateMovie: async (id, rating) => {
@@ -209,7 +228,7 @@ export const useMovieStore = create<MovieState>()((set, get) => ({
       .update({ rating })
       .eq("id", id)
       .eq("user_id", session.user.id)
-      .catch(() => console.error("[useMovieStore] rateMovie sync hatası:"));
+      .then(undefined, () => console.error("[useMovieStore] rateMovie sync hatası:"));
   },
 
   // ── DNA Analizi (Supabase önbelleği ile) ──────────────────────────────────
@@ -322,4 +341,14 @@ export const useMovieStore = create<MovieState>()((set, get) => ({
     await get().addMovie(movie);
     get().removeFromDiscoverQueue(item.tmdbId);
   },
-}));
+    }),
+    {
+      name: "kozmos-movies",
+      partialize: (state) => ({
+        movieLibrary: state.movieLibrary,
+        userMovieDNA: state.userMovieDNA,
+        rejectedMovies: state.rejectedMovies,
+      }),
+    }
+  )
+);
