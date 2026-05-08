@@ -44,3 +44,9 @@ node_modules/
 .env*
 **/node_modules/*
 **/.env*
+
+# Claude Code worktrees (geçici çalışma dizinleri)
+.claude/worktrees/
+
+# Graphify tool output
+graphify-out/

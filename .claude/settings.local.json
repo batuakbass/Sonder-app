@@ -30,7 +30,9 @@
       "Bash(findstr \":3000\")",
       "Bash(findstr \"LISTENING\")",
       "Bash(node_modules/.bin/tsc --noEmit)",
-      "PowerShell($tsc = \"C:\\\\Users\\\\batuh\\\\OneDrive\\\\Desktop\\\\Kozmos-App\\\\web\\\\node_modules\\\\.bin\\\\tsc.cmd\"; & $tsc --noEmit --project \"C:\\\\Users\\\\batuh\\\\OneDrive\\\\Desktop\\\\Kozmos-App\\\\.claude\\\\worktrees\\\\jovial-bhabha-96c6c6\\\\web\\\\tsconfig.json\" 2>&1 | Select-Object -First 60)"
+      "PowerShell($tsc = \"C:\\\\Users\\\\batuh\\\\OneDrive\\\\Desktop\\\\Kozmos-App\\\\web\\\\node_modules\\\\.bin\\\\tsc.cmd\"; & $tsc --noEmit --project \"C:\\\\Users\\\\batuh\\\\OneDrive\\\\Desktop\\\\Kozmos-App\\\\.claude\\\\worktrees\\\\jovial-bhabha-96c6c6\\\\web\\\\tsconfig.json\" 2>&1 | Select-Object -First 60)",
+      "Bash(git worktree *)",
+      "Bash(git add *)"
     ]
   }
 }
