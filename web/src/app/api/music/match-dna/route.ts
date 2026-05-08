@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { MusicDNA } from "@/store/useMusicStore";
+import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
 interface MatchDNABody {
@@ -169,6 +170,8 @@ function toTrackOutput(t: DeezerTrack) {
 }
 
 export async function POST(request: NextRequest) {
+  const user = await requireAuth(request);
+  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: "Sunucu yapılandırma hatası." }, { status: 500 });

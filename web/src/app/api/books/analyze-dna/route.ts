@@ -1,3 +1,4 @@
+import { requireAuth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import type { BookDNA } from "@/store/useBookStore";
 import { parseGeminiJSON } from "@/lib/gemini";
@@ -70,6 +71,8 @@ async function callGeminiJson(apiKey: string, prompt: string, maxOutputTokens = 
 }
 
 export async function POST(request: NextRequest) {
+  const user = await requireAuth(request);
+  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
   const geminiKey = process.env.GEMINI_API_KEY;
   const booksApiKey = process.env.GOOGLE_BOOKS_API_KEY;
 

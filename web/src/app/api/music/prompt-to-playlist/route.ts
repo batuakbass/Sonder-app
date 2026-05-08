@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
 interface TrackResult {
@@ -81,6 +82,8 @@ async function searchDeezer(query: string): Promise<TrackResult[]> {
 }
 
 export async function POST(req: NextRequest) {
+  const user = await requireAuth(req);
+  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
   const { prompt } = await req.json();
 
   if (!prompt || typeof prompt !== "string" || prompt.trim().length < 5) {

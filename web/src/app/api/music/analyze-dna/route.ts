@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { MusicDNA } from "@/store/useMusicStore";
+import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
 // Spotify Audio Features → MusicDNA mapping (0 Gemini token)
@@ -49,6 +50,8 @@ function audioFeaturesToDNA(f: {
 }
 
 export async function POST(request: NextRequest) {
+  const user = await requireAuth(request);
+  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
   const apiKey = process.env.GEMINI_API_KEY;
 
   let body: { title: string; artist: string; album?: string; spotifyId?: string };

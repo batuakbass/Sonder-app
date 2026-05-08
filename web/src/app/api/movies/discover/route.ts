@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { MovieDNA } from "@/store/useMovieStore";
+import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -27,6 +28,8 @@ async function fetchJson(url: string) {
 }
 
 export async function POST(request: NextRequest) {
+  const user = await requireAuth(request);
+  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
   const tmdbKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
 
@@ -75,7 +78,7 @@ Format:
 `;
 
   try {
-    const rawAiResponse = await callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 2048, maxRetries: 3, jsonMode: true });
+    const rawAiResponse = await callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true });
     let aiSuggestions = parseGeminiJSON<{title: string, year: string, reason: string}[]>(rawAiResponse) || [];
 
     if (!Array.isArray(aiSuggestions) || aiSuggestions.length === 0) {
