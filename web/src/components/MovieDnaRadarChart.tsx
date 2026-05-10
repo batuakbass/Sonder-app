@@ -41,6 +41,15 @@ export default function MovieDnaRadarChart({
   showLabels = true,
   animated = true,
 }: MovieDnaRadarChartProps) {
+  // DNA verisi yoksa boş placeholder göster
+  if (!dna) {
+    return (
+      <div className={`relative flex items-center justify-center ${className}`} style={{ width: size, height: size }}>
+        <p className="font-sans text-[10px] text-[#9CA3AF] tracking-wide">DNA verisi bekleniyor…</p>
+      </div>
+    );
+  }
+
   const cx = size / 2;
   const cy = size / 2;
   const maxR = size / 2 - (showLabels ? 30 : 10);

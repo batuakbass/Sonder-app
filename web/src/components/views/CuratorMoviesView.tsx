@@ -77,17 +77,17 @@ function DnaInsightPanel({ item }: { item: MovieItem }) {
       </div>
 
       <div className="flex flex-wrap gap-1">
-        {atmosphere.map((tag) => (
+        {(atmosphere || []).map((tag) => (
           <span key={`a-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB] text-[8px] text-[#6B7280]">
             atmos: {tag}
           </span>
         ))}
-        {themes.map((tag) => (
+        {(themes || []).map((tag) => (
           <span key={`t-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB] text-[8px] text-[#6B7280]">
             tema: {tag}
           </span>
         ))}
-        {cinematography.map((tag) => (
+        {(cinematography || []).map((tag) => (
           <span key={`c-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB] text-[8px] text-[#9CA3AF]">
             sinema: {tag}
           </span>
@@ -424,7 +424,7 @@ function WatchedTab({ onBack }: { onBack: () => void }) {
             <MovieDnaRadarChart dna={userMovieDNA} size={240} />
           </div>
           <div className="flex flex-wrap justify-center gap-1.5 px-4 mt-2">
-            {[...userMovieDNA.atmosphere, ...userMovieDNA.themes].map((tag) => (
+            {[...(userMovieDNA.atmosphere || []), ...(userMovieDNA.themes || [])].map((tag) => (
               <span
                 key={tag}
                 className="px-2 py-0.5 rounded-full border border-[#E5E7EB] bg-[#F8F9FA] text-[#374151] text-[9px] font-sans"
