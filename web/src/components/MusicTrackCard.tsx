@@ -199,7 +199,7 @@ export default function MusicTrackCard({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 400, damping: 30 }}
-            className="absolute inset-0 bg-white/75 backdrop-blur-[40px] saturate-200 p-6 flex flex-col justify-between z-20"
+            className="absolute inset-0 bg-white/75 backdrop-blur-[40px] saturate-200 p-6 flex flex-col z-20 overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
@@ -226,15 +226,17 @@ export default function MusicTrackCard({
               {(track.spotifyUrl || track.title) && (
                 <a
                   href={
-                    track.spotifyUrl ||
-                    `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`
+                    track.spotifyId
+                      ? `https://open.spotify.com/track/${track.spotifyId}`
+                      : track.spotifyUrl ||
+                        `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`
                   }
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => addListenEvent({ trackId: track.id, reaction: "saved", context })}
-                  className="w-full flex items-center justify-center gap-2 py-3 bg-black/[0.04] hover:bg-black/[0.08] text-[#1d1d1f] rounded-2xl transition-colors font-semibold text-[13px] tracking-tight"
+                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#1DB954]/10 hover:bg-[#1DB954]/20 text-[#1d1d1f] rounded-2xl transition-colors font-semibold text-[14px] tracking-tight"
                 >
-                  <SpotifyLogo weight="fill" className="text-[18px] text-[#1DB954]" />
+                  <SpotifyLogo weight="fill" className="text-[20px] text-[#1DB954]" />
                   Spotify'da Aç
                 </a>
               )}
