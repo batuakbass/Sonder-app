@@ -24,7 +24,13 @@ function scoreColor(value: number) {
 function DnaInsightPanel({ item }: { item: MovieItem }) {
   if (!item.dna) return null;
 
-  const { pacing, mood, complexity, visuality, atmosphere, themes, cinematography } = item.dna;
+  const pacing = Number(item.dna.pacing) || 0;
+  const mood = Number(item.dna.mood) || 0;
+  const complexity = Number(item.dna.complexity) || 0;
+  const visuality = Number(item.dna.visuality) || 0;
+  const atmosphere = item.dna.atmosphere || [];
+  const themes = item.dna.themes || [];
+  const cinematography = item.dna.cinematography || [];
 
   const pacingComment = metricComment(
     pacing,

@@ -12,10 +12,10 @@ interface MovieDnaRadarChartProps {
 }
 
 const AXES = [
-  { key: "pacing",        label: "Tempo",       getValue: (d: MovieDNA) => d.pacing / 10 },
-  { key: "mood",          label: "Ruh Hali",    getValue: (d: MovieDNA) => d.mood / 10 },
-  { key: "complexity",    label: "Karmaşıklık", getValue: (d: MovieDNA) => d.complexity / 10 },
-  { key: "visuality",     label: "Görsellik",   getValue: (d: MovieDNA) => d.visuality / 10 },
+  { key: "pacing",        label: "Tempo",       getValue: (d: MovieDNA) => (Number(d.pacing) || 0) / 10 },
+  { key: "mood",          label: "Ruh Hali",    getValue: (d: MovieDNA) => (Number(d.mood) || 0) / 10 },
+  { key: "complexity",    label: "Karmaşıklık", getValue: (d: MovieDNA) => (Number(d.complexity) || 0) / 10 },
+  { key: "visuality",     label: "Görsellik",   getValue: (d: MovieDNA) => (Number(d.visuality) || 0) / 10 },
   { key: "atmosphere",    label: "Atmosfer",    getValue: (d: MovieDNA) => Math.min((d.atmosphere?.length ?? 0) / 3, 1) },
   { key: "themes",        label: "Temalar",     getValue: (d: MovieDNA) => Math.min((d.themes?.length ?? 0) / 3, 1) },
   { key: "cinematography",label: "Sinema",      getValue: (d: MovieDNA) => Math.min((d.cinematography?.length ?? 0) / 3, 1) },

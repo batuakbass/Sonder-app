@@ -12,10 +12,10 @@ interface SeriesDnaRadarChartProps {
 }
 
 const AXES = [
-  { key: "pacing",        label: "Tempo",       getValue: (d: SeriesDNA) => d.pacing / 10 },
-  { key: "mood",          label: "Ruh Hali",    getValue: (d: SeriesDNA) => d.mood / 10 },
-  { key: "complexity",    label: "Karmaşıklık", getValue: (d: SeriesDNA) => d.complexity / 10 },
-  { key: "visuality",     label: "Görsellik",   getValue: (d: SeriesDNA) => d.visuality / 10 },
+  { key: "pacing",        label: "Tempo",       getValue: (d: SeriesDNA) => (Number(d.pacing) || 0) / 10 },
+  { key: "mood",          label: "Ruh Hali",    getValue: (d: SeriesDNA) => (Number(d.mood) || 0) / 10 },
+  { key: "complexity",    label: "Karmaşıklık", getValue: (d: SeriesDNA) => (Number(d.complexity) || 0) / 10 },
+  { key: "visuality",     label: "Görsellik",   getValue: (d: SeriesDNA) => (Number(d.visuality) || 0) / 10 },
   { key: "atmosphere",    label: "Atmosfer",    getValue: (d: SeriesDNA) => Math.min((d.atmosphere?.length ?? 0) / 3, 1) },
   { key: "themes",        label: "Temalar",     getValue: (d: SeriesDNA) => Math.min((d.themes?.length ?? 0) / 3, 1) },
   { key: "cinematography",label: "Sinema",      getValue: (d: SeriesDNA) => Math.min((d.cinematography?.length ?? 0) / 3, 1) },

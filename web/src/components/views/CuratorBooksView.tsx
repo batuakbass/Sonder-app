@@ -25,7 +25,13 @@ function scoreColor(value: number) {
 function DnaInsightPanel({ item }: { item: BookItem }) {
   if (!item.dna) return null;
 
-  const { pacing, mood, complexity, prose, themes, genres, atmosphere } = item.dna;
+  const pacing = Number(item.dna.pacing) || 0;
+  const mood = Number(item.dna.mood) || 0;
+  const complexity = Number(item.dna.complexity) || 0;
+  const prose = Number(item.dna.prose) || 0;
+  const themes = item.dna.themes || [];
+  const genres = item.dna.genres || [];
+  const atmosphere = item.dna.atmosphere || [];
 
   const comments = [
     metricComment(pacing,
@@ -404,7 +410,7 @@ function ReadTab({ onBack }: { onBack: () => void }) {
             <BookDnaRadarChart dna={userBookDNA} size={240} />
           </div>
           <div className="flex flex-wrap justify-center gap-1.5 px-4 mt-2">
-            {[...userBookDNA.themes, ...userBookDNA.genres].map((tag) => (
+            {[...(userBookDNA.themes || []), ...(userBookDNA.genres || [])].map((tag) => (
               <span
                 key={tag}
                 className="px-2 py-0.5 rounded-full border border-[#E5E7EB]/20 bg-[#111827]/5 text-[#9CA3AF] text-[9px] font-sans"

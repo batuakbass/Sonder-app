@@ -12,10 +12,10 @@ interface BookDnaRadarChartProps {
 }
 
 const AXES = [
-  { key: "pacing",     label: "Tempo",        getValue: (d: BookDNA) => d.pacing / 10 },
-  { key: "mood",       label: "Ruh Hali",     getValue: (d: BookDNA) => d.mood / 10 },
-  { key: "complexity", label: "Karmaşıklık",  getValue: (d: BookDNA) => d.complexity / 10 },
-  { key: "prose",      label: "Nesir Stili",  getValue: (d: BookDNA) => d.prose / 10 },
+  { key: "pacing",     label: "Tempo",        getValue: (d: BookDNA) => (Number(d.pacing) || 0) / 10 },
+  { key: "mood",       label: "Ruh Hali",     getValue: (d: BookDNA) => (Number(d.mood) || 0) / 10 },
+  { key: "complexity", label: "Karmaşıklık",  getValue: (d: BookDNA) => (Number(d.complexity) || 0) / 10 },
+  { key: "prose",      label: "Nesir Stili",  getValue: (d: BookDNA) => (Number(d.prose) || 0) / 10 },
   { key: "themes",     label: "Temalar",      getValue: (d: BookDNA) => Math.min((d.themes?.length ?? 0) / 3, 1) },
   { key: "genres",     label: "Türler",       getValue: (d: BookDNA) => Math.min((d.genres?.length ?? 0) / 3, 1) },
   { key: "atmosphere", label: "Atmosfer",     getValue: (d: BookDNA) => Math.min((d.atmosphere?.length ?? 0) / 3, 1) },
@@ -41,6 +41,15 @@ export default function BookDnaRadarChart({
   showLabels = true,
   animated = true,
 }: BookDnaRadarChartProps) {
+  // DNA verisi yoksa boş placeholder göster
+  if (!dna) {
+    return (
+      <div className={`relative flex items-center justify-center ${className}`} style={{ width: size, height: size }}>
+        <p className="font-sans text-[10px] text-[#9CA3AF] tracking-wide">DNA verisi bekleniyor…</p>
+      </div>
+    );
+  }
+
   const cx = size / 2;
   const cy = size / 2;
   const maxR = size / 2 - (showLabels ? 30 : 10);

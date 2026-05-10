@@ -13,9 +13,9 @@ interface DnaRadarChartProps {
 
 // Radar'da gösterilecek 8 boyut
 const AXES = [
-  { key: "energy",     label: "Enerji",      getValue: (d: MusicDNA) => d.energy / 10 },
-  { key: "mood",       label: "Pozitiflik",   getValue: (d: MusicDNA) => d.mood / 10 },
-  { key: "complexity", label: "Karmaşıklık",  getValue: (d: MusicDNA) => d.complexity / 10 },
+  { key: "energy",     label: "Enerji",      getValue: (d: MusicDNA) => (Number(d.energy) || 0) / 10 },
+  { key: "mood",       label: "Pozitiflik",   getValue: (d: MusicDNA) => (Number(d.mood) || 0) / 10 },
+  { key: "complexity", label: "Karmaşıklık",  getValue: (d: MusicDNA) => (Number(d.complexity) || 0) / 10 },
   { key: "tempo",      label: "Tempo",        getValue: (d: MusicDNA) => {
     const map: Record<string, number> = { "very-slow": 0.1, slow: 0.3, mid: 0.5, uptempo: 0.75, fast: 1.0 };
     return map[d.tempo] ?? 0.5;
