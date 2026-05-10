@@ -250,7 +250,7 @@ const tr: Locale = {
   curator_coming_soon: "Küratör modülü yakında aktif olacak. Spotify, film verileri ve yapay zeka ile kişiselleştirilmiş keşifler.",
 
   settings_language: "Dil",
-  header_title: "KOZMOS",
+  header_title: "SONDERA",
   common_tracking: "takip",
 };
 
@@ -371,7 +371,7 @@ const en: Locale = {
   curator_coming_soon: "Curator module coming soon. Personalized discoveries powered by Spotify, film data, and artificial intelligence.",
 
   settings_language: "Language",
-  header_title: "KOZMOS",
+  header_title: "SONDERA",
   common_tracking: "tracking",
 };
 
@@ -492,7 +492,7 @@ const de: Locale = {
   curator_coming_soon: "Kurator-Modul kommt bald. Personalisierte Entdeckungen basierend auf Spotify, Filmdaten und künstlicher Intelligenz.",
 
   settings_language: "Sprache",
-  header_title: "KOZMOS",
+  header_title: "SONDERA",
   common_tracking: "Verfolgung",
 };
 

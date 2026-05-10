@@ -115,7 +115,7 @@ export default function DesktopSidebar() {
               className="font-sans text-[15px] font-bold leading-none tracking-[0.15em]"
               style={{ color: "oklch(18% 0.012 256)" }}
             >
-              KOZMOS
+              SONDERA
             </p>
             <p
               className="font-sans text-[9px] tracking-[0.28em] uppercase mt-0.5"

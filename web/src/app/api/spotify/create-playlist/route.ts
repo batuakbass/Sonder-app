@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     },
     body: JSON.stringify({
       name: title,
-      description: description || `Kozmos tarafından oluşturuldu`,
+      description: description || `Sondera tarafından oluşturuldu`,
       public: false,
     }),
   });

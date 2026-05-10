@@ -67,7 +67,7 @@ export default function VaultView() {
           <div className="w-8 h-8 rounded-full bg-[#111827]/20 flex items-center justify-center overflow-hidden border border-[#111827]/30">
             <span className="material-symbols-outlined text-[#111827] text-sm">person</span>
           </div>
-          <span className="font-sans text-[10px] tracking-[0.3em] font-semibold text-[#111827] uppercase">Kozmos</span>
+          <span className="font-sans text-[10px] tracking-[0.3em] font-semibold text-[#111827] uppercase">Sondera</span>
           <span className="font-sans text-[10px] tracking-widest text-[#111827]/70">TR</span>
         </div>
         

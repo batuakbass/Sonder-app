@@ -32,7 +32,7 @@ export default function JournalView() {
         <div>
           <h2 className="font-sans text-[34px] text-[#111827] tracking-tight leading-none mb-1">Günlük</h2>
           <p className="font-sans text-[10px] tracking-widest uppercase text-[#6B7280]">
-            Kozmos Finans
+            Sondera Finans
           </p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 {
   "rootDirectory": "web",
-  "buildCommand": "next build",
+  "buildCommand": "next build --webpack",
   "outputDirectory": ".next",
   "framework": "nextjs"
 }
