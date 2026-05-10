@@ -2,8 +2,7 @@
 
 import { useStore } from "@/store/useStore";
 import type { Language } from "@/store/locales";
-import { motion, useMotionValue, useSpring, useTransform, MotionValue } from "framer-motion";
-import { useRef } from "react";
+import { motion } from "framer-motion";
 
 type Module = "ledger" | "focus" | "vault" | "curator";
 
@@ -32,28 +31,18 @@ function SidebarItem({
   mod, 
   isActive, 
   onClick, 
-  mouseY 
 }: { 
   mod: { key: string; icon: string; label: string }; 
   isActive: boolean; 
   onClick: () => void; 
-  mouseY: MotionValue<number>; 
 }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  
-  const distance = useTransform(mouseY, (val) => {
-    const bounds = ref.current?.getBoundingClientRect() ?? { y: 0, height: 44 };
-    return val - bounds.y - bounds.height / 2;
-  });
-
-  const scale = useTransform(distance, [-120, 0, 120], [1, 1.15, 1]);
-  const smoothScale = useSpring(scale, { mass: 0.1, stiffness: 150, damping: 12 });
-
   return (
     <motion.button
-      ref={ref}
-      style={{ scale: smoothScale, transformOrigin: "left center" }}
+      whileHover={{ scale: 1.06, x: 4 }}
+      whileTap={{ scale: 0.97 }}
+      transition={{ type: "spring", stiffness: 400, damping: 20 }}
       onClick={onClick}
+      style={{ transformOrigin: "left center" }}
       className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-left transition-colors duration-200 ${
         isActive ? "bg-[#111827] text-white shadow-md shadow-[#111827]/20" : "text-[#6B7280] hover:bg-[#F1F5F9] hover:text-[#111827]"
       }`}
@@ -76,7 +65,6 @@ export default function DesktopSidebar() {
   } = useStore();
 
   const fab = fabConfig[activeModule];
-  const mouseY = useMotionValue(Infinity);
 
   const handleFAB = () => {
     if (activeModule === "ledger") setIsEntryModalOpen(true);
@@ -130,8 +118,6 @@ export default function DesktopSidebar() {
       {/* ── Navigasyon ────────────────────────────────────── */}
       <nav 
         className="flex-1 px-3 py-2 flex flex-col gap-1"
-        onMouseMove={(e) => mouseY.set(e.clientY)}
-        onMouseLeave={() => mouseY.set(Infinity)}
       >
         <p
           className="font-sans text-[9px] tracking-[0.20em] uppercase px-3 mb-2"
@@ -146,7 +132,6 @@ export default function DesktopSidebar() {
             mod={mod} 
             isActive={activeModule === mod.key} 
             onClick={() => setActiveModule(mod.key)} 
-            mouseY={mouseY}
           />
         ))}
       </nav>

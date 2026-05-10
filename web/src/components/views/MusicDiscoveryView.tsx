@@ -314,8 +314,18 @@ export default function MusicDiscoveryView() {
                   disabled={isLoadingRecommendations}
                   className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-[#111827]/20 transition-colors disabled:opacity-50"
                 >
-                  <span className="material-symbols-outlined text-[13px] icon-filled">auto_awesome</span>
-                  Bu Vibe&apos;a Göre Öner
+                  {isLoadingRecommendations ? (
+                    <motion.span
+                      className="material-symbols-outlined text-[13px] icon-filled"
+                      animate={{ rotate: 360 }}
+                      transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+                    >
+                      progress_activity
+                    </motion.span>
+                  ) : (
+                    <span className="material-symbols-outlined text-[13px] icon-filled">auto_awesome</span>
+                  )}
+                  {isLoadingRecommendations ? "Öneriler yükleniyor…" : "Bu Vibe\u0027a Göre Öner"}
                 </button>
               </div>
             ) : null}

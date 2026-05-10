@@ -112,11 +112,16 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
         ? `${GOOGLE_BOOKS_BASE}/volumes?q=${q}&maxResults=10&key=${BOOKS_API_KEY}`
         : `${GOOGLE_BOOKS_BASE}/volumes?q=${q}&maxResults=10`;
       const res = await fetch(url);
-      if (!res.ok) throw new Error("API hatası");
+      if (!res.ok) {
+        if (res.status === 429) {
+          throw new Error("Google Books günlük arama limiti doldu. Lütfen yarına kadar bekleyin.");
+        }
+        throw new Error("API hatası");
+      }
       const data = await res.json();
       setResults(data.items || []);
-    } catch {
-      setError("Arama yapılamadı. İnternet bağlantınızı kontrol edin.");
+    } catch (err: any) {
+      setError(err.message || "Arama yapılamadı. İnternet bağlantınızı kontrol edin.");
     } finally {
       setLoading(false);
     }
