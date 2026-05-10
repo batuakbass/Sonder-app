@@ -50,3 +50,10 @@ node_modules/
 
 # Graphify tool output
 graphify-out/
+
+# Antigravity fix
+web/.next/
+web/.vercel/
+web/node_modules/
+db/node_modules/
+
