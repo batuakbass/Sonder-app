@@ -1,26 +1,27 @@
 /**
- * Gemini utility — TEK model: gemini-2.5-flash
- *   "flash"      → thinking açık (thinking budget ile sınırlandırılabilir)
- *   "flash-lite" → aynı model, thinking kapalı (thinkingBudget: 0) — düşük maliyet
- *
- * Not: gemini-2.5-flash-lite bu API key için mevcut değil.
- * Thinking kapatmak için thinkingBudget: 0 kullanılıyor.
+ * Gemini utility — gemini-2.0-flash-lite (hızlı, ücretsiz, thinking yok)
+ * Vercel Hobby plan max 60s timeout ile uyumlu.
  */
 
 type GeminiModel = "flash" | "flash-lite";
 
-const MODEL_ID = "gemini-2.5-flash";
+// 2.0-flash-lite: çok hızlı, thinking yok, ücretsiz tier ile uyumlu
+// 2.5-flash fallback olarak kullanılıyor ama Vercel'de timeout problemi yaratabiliyor
+const MODEL_MAP: Record<GeminiModel, string> = {
+  "flash-lite": "gemini-2.0-flash-lite",
+  "flash": "gemini-2.0-flash",
+};
 
 interface GeminiOptions {
   temperature?: number;
   maxOutputTokens?: number;
-  /** Kaç kez retry yapılacak (default: 3) */
+  /** Kaç kez retry yapılacak (default: 2) */
   maxRetries?: number;
   /** Model seçimi (default: "flash-lite") */
   model?: GeminiModel;
-  /** Thinking token bütçesi. 0 = kapalı. Sadece "flash" modelde anlamlı. */
+  /** Eski compat — artık kullanılmıyor */
   thinkingBudget?: number;
-  /** true → responseMimeType: "application/json" ekler, temiz JSON döner */
+  /** true → responseMimeType: "application/json" ekler */
   jsonMode?: boolean;
 }
 
@@ -32,16 +33,17 @@ export async function callGemini(
   const {
     temperature = 0.5,
     maxOutputTokens = 2048,
-    maxRetries = 3,
+    maxRetries = 2,
     model = "flash-lite",
-    thinkingBudget,
     jsonMode = false,
   } = options;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_ID}:generateContent?key=${apiKey}`;
+  // thinkingBudget artık kullanılmıyor — compat için kabul edilip ignore ediliyor
+  void options.thinkingBudget;
 
-  // thinkingConfig bu API key'de reddediliyor — kullanma
-  void model; void thinkingBudget;
+  const modelId = MODEL_MAP[model];
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${apiKey}`;
+
   const generationConfig: Record<string, unknown> = {
     temperature,
     maxOutputTokens,
@@ -53,8 +55,9 @@ export async function callGemini(
     generationConfig,
   });
 
-  // Bekleme süreleri: 4s, 12s, 25s
-  const WAIT_TIMES = [4000, 12000, 25000];
+  // Vercel Hobby: 60s limit → her attempt max 18s, 2 retry ile toplam ~54s
+  const WAIT_TIMES = [2000, 6000];
+  const FETCH_TIMEOUT = 18000; // 18 saniye per attempt
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     let res: Response;
@@ -63,7 +66,7 @@ export async function callGemini(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body,
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
       });
     } catch {
       if (attempt < maxRetries) {
@@ -86,7 +89,7 @@ export async function callGemini(
 
     // 503 — geçici yük, retry yap
     if (status === 503) {
-      console.warn(`[Gemini/${MODEL_ID}] 503 (attempt ${attempt}/${maxRetries})`);
+      console.warn(`[Gemini/${modelId}] 503 (attempt ${attempt}/${maxRetries})`);
       if (attempt < maxRetries) {
         await sleep(WAIT_TIMES[Math.min(attempt, WAIT_TIMES.length - 1)]);
         continue;
@@ -101,9 +104,9 @@ export async function callGemini(
           ?.find((d: Record<string, unknown>) =>
             d["@type"]?.toString().includes("RetryInfo")
           )
-          ?.retryDelay?.replace("s", "") || "15";
-      const waitMs = Math.min(parseInt(retryAfter) * 1000 + 1000, 20000);
-      console.warn(`[Gemini/${MODEL_ID}] 429 rate limit — ${waitMs / 1000}s bekleniyor`);
+          ?.retryDelay?.replace("s", "") || "10";
+      const waitMs = Math.min(parseInt(retryAfter) * 1000 + 500, 15000);
+      console.warn(`[Gemini/${modelId}] 429 rate limit — ${waitMs / 1000}s bekleniyor`);
       if (attempt < maxRetries) {
         await sleep(waitMs);
         continue;
@@ -112,11 +115,17 @@ export async function callGemini(
     }
 
     // Kota doldu
-    if (errMsg.includes("limit: 0") || errMsg.includes("QUOTA")) {
+    if (errMsg.includes("limit: 0") || errMsg.includes("QUOTA") || errMsg.includes("quota")) {
       throw new Error("QUOTA_EXHAUSTED");
     }
 
-    // 404 veya diğer kalıcı hatalar
+    // Model bulunamadı → flash-lite denendi, flash ile retry
+    if (status === 404 && model === "flash-lite") {
+      console.warn(`[Gemini] ${modelId} bulunamadı, gemini-2.5-flash deneniyor...`);
+      return callGemini(apiKey, prompt, { ...options, model: "flash" });
+    }
+
+    // Diğer kalıcı hatalar
     throw new Error(`GEMINI_${status}: ${errMsg.slice(0, 100)}`);
   }
 

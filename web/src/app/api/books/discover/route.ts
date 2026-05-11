@@ -42,15 +42,25 @@ type DiscoverBody = {
 };
 
 async function searchGoogleBooks(title: string, author: string, apiKey?: string): Promise<GoogleBooksVolume | null> {
-  const q = encodeURIComponent(`intitle:${title} inauthor:${author}`);
-  const url = apiKey
-    ? `${GOOGLE_BOOKS_BASE}/volumes?q=${q}&maxResults=1&key=${apiKey}`
-    : `${GOOGLE_BOOKS_BASE}/volumes?q=${q}&maxResults=1`;
+  // Basit query — intitle:/inauthor: prefix'leri bazen 0 sonuç döndürüyor
+  const q = encodeURIComponent(`${title} ${author}`);
+  const key = apiKey ? `&key=${apiKey}` : "";
+  const url = `${GOOGLE_BOOKS_BASE}/volumes?q=${q}&maxResults=3&langRestrict=tr,en${key}`;
   try {
-    const res = await fetch(url, { next: { revalidate: 3600 } });
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      next: { revalidate: 3600 },
+    });
     if (!res.ok) return null;
     const data = await res.json();
-    return data?.items?.[0] || null;
+    // En iyi eşleşmeyi al — başlık benzerliğine göre
+    const items: GoogleBooksVolume[] = data?.items || [];
+    if (items.length === 0) return null;
+    const titleLower = title.toLowerCase();
+    const match = items.find(v =>
+      v.volumeInfo?.title?.toLowerCase().includes(titleLower.slice(0, 10))
+    );
+    return match || items[0];
   } catch {
     return null;
   }
@@ -125,33 +135,40 @@ export async function POST(request: NextRequest) {
       throw new Error("Gemini öneri listesi boş.");
     }
 
-    // Step 2: Enrich with Google Books metadata (parallel, up to 20)
+    // Step 2: Enrich with Google Books metadata — 5'erli batch'ler (rate limit önlemi)
     const enriched: DiscoverResponseBook[] = [];
-    await Promise.all(
-      suggestions.slice(0, 20).map(async (s) => {
-        if (!s.title || !s.author) return;
-        try {
-          const volume = await searchGoogleBooks(s.title, s.author, booksApiKey);
-          if (!volume) return;
-          if (excludeSet.has(volume.id)) return;
+    const batchSize = 5;
+    for (let i = 0; i < Math.min(suggestions.length, 20); i += batchSize) {
+      const batch = suggestions.slice(i, i + batchSize);
+      await Promise.all(
+        batch.map(async (s) => {
+          if (!s.title || !s.author) return;
+          try {
+            const volume = await searchGoogleBooks(s.title, s.author, booksApiKey);
+            if (!volume) return;
+            if (excludeSet.has(volume.id)) return;
 
-          const coverUrl = buildCoverUrl(volume);
-          if (!coverUrl) return; // skip books without covers
+            const coverUrl = buildCoverUrl(volume);
 
-          enriched.push({
-            googleBooksId: volume.id,
-            title: volume.volumeInfo.title || s.title,
-            author: volume.volumeInfo.authors?.[0] || s.author,
-            coverUrl,
-            year: volume.volumeInfo.publishedDate?.split("-")[0] || "",
-            overview: volume.volumeInfo.description?.slice(0, 300) || "",
-            reason: s.reason,
-          });
-        } catch {
-          // silent: skip books where Google Books lookup fails
-        }
-      })
-    );
+            enriched.push({
+              googleBooksId: volume.id,
+              title: volume.volumeInfo.title || s.title,
+              author: volume.volumeInfo.authors?.[0] || s.author,
+              coverUrl: coverUrl || "",
+              year: volume.volumeInfo.publishedDate?.split("-")[0] || "",
+              overview: volume.volumeInfo.description?.slice(0, 300) || "",
+              reason: s.reason,
+            });
+          } catch {
+            // silent: skip books where Google Books lookup fails
+          }
+        })
+      );
+      // Batch'ler arası kısa bekleme — rate limit önlemi
+      if (i + batchSize < Math.min(suggestions.length, 20)) {
+        await new Promise(r => setTimeout(r, 300));
+      }
+    }
 
     // Deduplicate by googleBooksId
     const seen = new Set<string>();
