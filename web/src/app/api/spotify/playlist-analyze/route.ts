@@ -1,5 +1,112 @@
 import { NextRequest, NextResponse } from "next/server";
 
+<<<<<<< HEAD
+async function getAccessToken(req: NextRequest): Promise<string | null> {
+  let accessToken = req.cookies.get("spotify_access_token")?.value;
+  if (accessToken) return accessToken;
+
+  const refreshToken = req.cookies.get("spotify_refresh_token")?.value;
+  if (!refreshToken) return null;
+
+  const res = await fetch(`${req.nextUrl.origin}/api/auth/spotify/refresh`, {
+    method: "POST",
+    headers: { cookie: req.headers.get("cookie") || "" },
+  });
+  if (!res.ok) return null;
+
+  accessToken = req.cookies.get("spotify_access_token")?.value;
+  return accessToken || null;
+}
+
+export async function POST(req: NextRequest) {
+  const accessToken = await getAccessToken(req);
+  if (!accessToken) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
+
+  const { playlistId } = await req.json();
+  if (!playlistId) return NextResponse.json({ error: "playlistId required" }, { status: 400 });
+
+  // Playlist'teki tüm parçaları çek (paginated)
+  type RawTrack = { name: string; artists: { id: string; name: string }[] };
+  let tracks: RawTrack[] = [];
+  let url: string | null =
+    `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=100&fields=next,items(track(name,artists(id,name)))`;
+
+  while (url) {
+    const res: Response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (res.status === 401) return NextResponse.json({ error: "token_expired" }, { status: 401 });
+    if (!res.ok) break;
+
+    type TrackItem = { track?: RawTrack };
+    const data: { items?: TrackItem[]; next?: string } = await res.json();
+    for (const item of data.items || []) {
+      if (item?.track) tracks.push(item.track);
+    }
+    url = data.next || null;
+  }
+
+  if (tracks.length === 0) return NextResponse.json({ error: "empty_playlist" }, { status: 404 });
+
+  // Benzersiz sanatçı ID'lerini topla
+  const artistIdToName = new Map<string, string>();
+  for (const track of tracks) {
+    for (const artist of track.artists || []) {
+      if (artist.id) artistIdToName.set(artist.id, artist.name);
+    }
+  }
+
+  // Sanatçı türlerini batch olarak çek (max 50'lik gruplar)
+  const artistIds = Array.from(artistIdToName.keys());
+  const genreMap = new Map<string, string[]>(); // artistId → genres
+
+  for (let i = 0; i < artistIds.length; i += 50) {
+    const batch = artistIds.slice(i, i + 50);
+    const res = await fetch(
+      `https://api.spotify.com/v1/artists?ids=${batch.join(",")}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      for (const artist of data.artists || []) {
+        if (artist?.id) genreMap.set(artist.id, artist.genres || []);
+      }
+    }
+  }
+
+  // Frekans analizi
+  const genreFreq = new Map<string, number>();
+  const artistTrackCount = new Map<string, number>();
+
+  for (const track of tracks) {
+    for (const artist of track.artists || []) {
+      artistTrackCount.set(artist.name, (artistTrackCount.get(artist.name) || 0) + 1);
+      for (const genre of genreMap.get(artist.id) || []) {
+        genreFreq.set(genre, (genreFreq.get(genre) || 0) + 1);
+      }
+    }
+  }
+
+  const topGenres = [...genreFreq.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([genre]) => genre);
+
+  const topArtists = [...artistTrackCount.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([name, trackCount]) => ({ name, trackCount }));
+
+  const genreDistribution = Object.fromEntries(
+    [...genreFreq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
+  );
+
+  const uniqueGenreCount = genreFreq.size;
+  const diversityScore = Math.min(1, uniqueGenreCount / Math.max(tracks.length * 0.5, 1));
+
+  const summary =
+    topGenres.length > 0
+      ? `Ağırlıklı olarak ${topGenres.slice(0, 2).join(" ve ")}`
+      : "Çeşitli türlerden oluşan karma bir playlist";
+=======
 interface SpotifyTrackItem {
   track: {
     id: string;
@@ -123,6 +230,7 @@ export async function POST(req: NextRequest) {
   // ─── 6. Çeşitlilik skoru ───
   const uniqueGenres = Object.keys(genreFreq).length;
   const diversityScore = Math.min(1, uniqueGenres / Math.max(1, tracks.length / 5));
+>>>>>>> 220dac6afdf67d04fc997d6127a903242872b40c
 
   return NextResponse.json({
     playlistId,
@@ -130,9 +238,15 @@ export async function POST(req: NextRequest) {
     analysis: {
       topGenres,
       topArtists,
+<<<<<<< HEAD
+      genreDistribution,
+      diversityScore: Math.round(diversityScore * 100) / 100,
+      summary,
+=======
       genreDistribution: genreFreq,
       diversityScore: Math.round(diversityScore * 100),
       uniqueGenreCount: uniqueGenres,
+>>>>>>> 220dac6afdf67d04fc997d6127a903242872b40c
     },
   });
 }
