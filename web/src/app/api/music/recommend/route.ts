@@ -15,6 +15,11 @@ interface RecommendRequestBody {
   }>;
   mood?: string;
   excludeTrackIds?: string[];
+  currentVibe?: {
+    summary: string;
+    mood: string;
+    topTracks: Array<{ title: string; artist: string }>;
+  };
 }
 
 interface GeminiRecommendation {
@@ -60,10 +65,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { tasteProfile, mood, excludeTrackIds = [] } = body;
+  const { tasteProfile, mood, excludeTrackIds = [], currentVibe } = body;
 
   // En az bir tür veya sanatçı gerekli (tür tek başına yeterli)
-  if (tasteProfile.favoriteGenres.length === 0 && tasteProfile.favoriteArtists.length === 0) {
+  // Vibe varsa profil boş olsa bile devam edebilsin
+  if (!currentVibe && tasteProfile.favoriteGenres.length === 0 && tasteProfile.favoriteArtists.length === 0) {
     return NextResponse.json(
       { error: "Öneri üretmek için en az 1 müzik türü seçmen gerekiyor." },
       { status: 422 }
@@ -74,12 +80,21 @@ export async function POST(request: NextRequest) {
   let geminiResult: GeminiRecommendation;
 
   try {
-    const prompt = `Müzik küratörü ve veri analistisin. Kullanıcı profiline göre 10 GERÇEK sanatçı öner.
+    // Vibe varsa, prompt'u vibe odaklı oluştur
+    const vibeBlock = currentVibe
+      ? `\n\nSPOTIFY GÜNCEL VİBE ANALİZİ (ÖNCELİKLİ — önerileri buna göre şekillendir):
+Vibe Özeti: ${currentVibe.summary}
+Vibe Ruh Hali: ${currentVibe.mood}
+Son Dinlenen Parçalar:\n${currentVibe.topTracks.map((t) => `  - ${t.artist} — ${t.title}`).join("\n")}\n`
+      : "";
 
+    const prompt = `Müzik küratörü ve veri analistisin.${currentVibe ? " Kullanıcının Spotify'dan alınan GÜNCEL dinleme verisine ve vibe analizine göre" : " Kullanıcı profiline göre"} 10 GERÇEK sanatçı öner.
+${vibeBlock}
 SEVDİĞİ TÜRLER: ${tasteProfile.favoriteGenres.join(", ") || "Belirtilmemiş"}
 SEVMEDİĞİ TÜRLER: ${tasteProfile.dislikedGenres.join(", ") || "Yok"}
 FAVORİ SANATÇILAR: ${tasteProfile.favoriteArtists.map((a) => a.name).join(", ") || "Belirtilmemiş"}
 ${mood ? `RUH HALİ: ${mood}` : ""}
+${currentVibe ? "\nÖNEMLİ: Öneriler kullanıcının GÜNCEL vibe'ına ve son dinlediklerine benzer tarzda olmalı. Favori sanatçı listesini aynen tekrarlama, onlara benzer ama farklı sanatçılar öner." : ""}
 
 Sadece JSON döndür:
 {"artists":["Sanatçı1","Sanatçı2","Sanatçı3","Sanatçı4","Sanatçı5","Sanatçı6","Sanatçı7","Sanatçı8","Sanatçı9","Sanatçı10"],"reason":"Önerilerin Türkçe ve yaratıcı bir özeti."}`;

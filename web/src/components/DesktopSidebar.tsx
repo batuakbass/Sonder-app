@@ -3,6 +3,7 @@
 import { useStore } from "@/store/useStore";
 import type { Language } from "@/store/locales";
 import { motion } from "framer-motion";
+import { useSpotifySession } from "@/hooks/useSpotifySession";
 
 type Module = "ledger" | "focus" | "vault" | "curator";
 
@@ -63,6 +64,8 @@ export default function DesktopSidebar() {
     language, setLanguage,
     setIsEntryModalOpen, setIsNoteModalOpen,
   } = useStore();
+
+  const { spotifyConnected, connect, disconnect, checking } = useSpotifySession();
 
   const fab = fabConfig[activeModule];
 
@@ -165,6 +168,23 @@ export default function DesktopSidebar() {
         className="px-3 pb-5 pt-4 flex flex-col gap-4"
         style={{ borderTop: "1px solid oklch(95% 0.004 248)" }}
       >
+        {/* Spotify Bağlantısı */}
+        {!checking && (
+          <button
+            onClick={spotifyConnected ? disconnect : connect}
+            className={`flex items-center justify-center gap-2 py-2 rounded-lg font-sans text-[10px] tracking-widest uppercase transition-all duration-200 ${
+              spotifyConnected
+                ? "bg-[#1DB954]/10 text-[#1DB954] hover:bg-[#1DB954]/20"
+                : "bg-[#F1F5F9] text-[#6B7280] hover:text-[#111827] hover:bg-[#E5E7EB]"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[14px]">
+              {spotifyConnected ? "link_off" : "library_music"}
+            </span>
+            {spotifyConnected ? "Spotify'ı Ayır" : "Spotify Bağla"}
+          </button>
+        )}
+
         {/* Dil seçici */}
         <div className="flex items-center gap-1">
           {langOptions.map((opt) => {

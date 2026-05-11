@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicMood, MusicTrack } from "@/store/useMusicStore";
 import MusicTrackCard from "@/components/MusicTrackCard";
-import { useSpotifySession } from "@/hooks/useSpotifySession";
 import MasonryGallery from "@/components/MasonryGallery";
 
 const MOOD_CONFIG: Record<MusicMood, { label: string; icon: string; color: string }> = {
@@ -33,52 +32,10 @@ export default function MusicDiscoveryView() {
     invalidateRecommendations,
     resetProfile,
     currentVibe,
-    setCurrentVibe,
   } = useMusicStore();
-
-  const { spotifyConnected, spotifyUser, checking, connect, disconnect } = useSpotifySession();
 
   const [activeTab, setActiveTab] = useState<DiscoveryTab>("discover");
   const [collectionSearch, setCollectionSearch] = useState("");
-  const [vibeLoading, setVibeLoading] = useState(false);
-  const [nowPlaying, setNowPlaying] = useState<{ title: string; artist: string; albumArtUrl?: string } | null>(null);
-  const [recentTracks, setRecentTracks] = useState<{ id: string; albumArtUrl?: string; title: string; artist: string; spotifyUrl?: string }[]>([]);
-
-  // Spotify bağlıysa currently playing + recently played çek
-  useEffect(() => {
-    if (!spotifyConnected) return;
-    fetch("/api/spotify/currently-playing")
-      .then((r) => r.json())
-      .then((d) => { if (d.playing && d.track) setNowPlaying(d.track); })
-      .catch(() => {});
-    fetch("/api/spotify/recently-played")
-      .then((r) => r.json())
-      .then((d) => { if (d.tracks?.length) setRecentTracks(d.tracks); })
-      .catch(() => {});
-  }, [spotifyConnected]);
-
-  // Spotify bağlıysa vibe'ı otomatik çek (günde bir kez)
-  useEffect(() => {
-    if (!spotifyConnected) return;
-    const today = new Date().toISOString().split("T")[0];
-    if (currentVibe && currentVibe.analyzedAt.startsWith(today)) return;
-
-    setVibeLoading(true);
-    fetch("/api/spotify/top-tracks")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.vibe) {
-          setCurrentVibe({
-            summary: data.vibe.summary,
-            mood: data.vibe.mood,
-            topTracks: data.tracks || [],
-            analyzedAt: new Date().toISOString(),
-          });
-        }
-      })
-      .catch(() => {})
-      .finally(() => setVibeLoading(false));
-  }, [spotifyConnected, currentVibe, setCurrentVibe]);
 
   // Bugün öneri cache'i geçerli mi?
   const today = new Date().toISOString().split("T")[0];
@@ -114,6 +71,17 @@ export default function MusicDiscoveryView() {
           listenHistory: listenHistory.slice(0, 20),
           mood: activeMood || undefined,
           excludeTrackIds: excludeIds,
+          // Spotify vibe verisi — varsa öneri buna göre şekillensin
+          currentVibe: currentVibe
+            ? {
+                summary: currentVibe.summary,
+                mood: currentVibe.mood,
+                topTracks: currentVibe.topTracks.slice(0, 10).map((t) => ({
+                  title: t.title,
+                  artist: t.artist,
+                })),
+              }
+            : undefined,
         }),
       });
 
@@ -159,33 +127,12 @@ export default function MusicDiscoveryView() {
               {tasteProfile.favoriteGenres.slice(0, 3).join(" · ")}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            {/* Spotify bağlantı durumu */}
-            {!checking && spotifyConnected && spotifyUser && (
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F1F5F9] border border-[#E5E7EB]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#1DB954] flex-shrink-0" />
-                  <span className="font-sans text-[10px] text-[#6B7280] max-w-[80px] truncate">
-                    {spotifyUser.name}
-                  </span>
-                </div>
-                <button
-                  onClick={disconnect}
-                  className="w-8 h-8 flex items-center justify-center rounded-xl border border-[#E5E7EB] text-[#6B7280] hover:text-rose-400/70 transition-colors"
-                  title="Bağlantıyı kes"
-                >
-                  <span className="material-symbols-outlined text-[15px]">link_off</span>
-                </button>
-              </div>
-            )}
-            {/* Profil sıfırlama */}
-            <button
-              onClick={resetProfile}
-              className="w-9 h-9 flex items-center justify-center rounded-xl border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827] transition-colors"
-            >
-              <span className="material-symbols-outlined text-[18px]">tune</span>
-            </button>
-          </div>
+          <button
+            onClick={resetProfile}
+            className="w-9 h-9 flex items-center justify-center rounded-xl border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827] transition-colors"
+          >
+            <span className="material-symbols-outlined text-[18px]">tune</span>
+          </button>
         </div>
 
         {/* Sekme Seçici */}
@@ -207,131 +154,6 @@ export default function MusicDiscoveryView() {
           ))}
         </div>
       </div>
-
-      {/* ─── Spotify Banner ─── */}
-      <AnimatePresence>
-        {!checking && !spotifyConnected && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.25 }}
-            className="mx-5 mt-4 flex items-center gap-3 bg-gradient-to-r from-[#141824] to-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-4 py-3.5 overflow-hidden relative"
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-secondary/[0.04] to-transparent pointer-events-none" />
-            <div className="w-9 h-9 rounded-xl bg-[#111827]/10 flex items-center justify-center flex-shrink-0">
-              <span className="material-symbols-outlined text-[#111827] text-[18px] icon-filled">
-                music_note
-              </span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-sans text-[12px] text-[#111827] font-medium">
-                Spotify&apos;ı bağla
-              </p>
-              <p className="font-sans text-[10px] text-[#6B7280] truncate mt-0.5">
-                Gerçek dinleme verine göre vibe analizi
-              </p>
-            </div>
-            <button
-              onClick={connect}
-              className="flex-shrink-0 px-3.5 py-2 rounded-xl bg-[#111827]/12 border border-[#111827]/25 text-[#111827] font-sans text-[10px] tracking-[0.1em] uppercase font-semibold hover:bg-[#111827]/20 transition-colors"
-            >
-              Bağlan
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ─── Current Vibe Kartı ─── */}
-      <AnimatePresence>
-        {spotifyConnected && (currentVibe || vibeLoading) && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.3 }}
-            className="mx-5 mt-3"
-          >
-            {vibeLoading ? (
-              <div className="bg-[#F1F5F9] border border-[#E5E7EB] rounded-2xl px-5 py-4 flex items-center gap-3">
-                <motion.div
-                  className="w-8 h-8 rounded-lg bg-[#111827]/10 flex items-center justify-center"
-                  animate={{ opacity: [0.5, 1, 0.5] }}
-                  transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut" }}
-                >
-                  <span className="material-symbols-outlined text-[#111827] text-[16px] icon-filled">graphic_eq</span>
-                </motion.div>
-                <p className="font-sans text-[11px] text-[#6B7280]">Spotify verisi analiz ediliyor…</p>
-              </div>
-            ) : currentVibe ? (
-              <div className="bg-[#F1F5F9] border border-[#111827]/20 rounded-2xl px-4 py-4 flex flex-col gap-3 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-[#111827]/[0.04] rounded-full -translate-y-8 translate-x-8 pointer-events-none" />
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[#111827] text-[14px] icon-filled">graphic_eq</span>
-                    <span className="font-sans text-[9px] tracking-[0.18em] uppercase text-[#111827]/70">
-                      Güncel Vibin
-                    </span>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-[#111827]/10 border border-[#111827]/20 font-sans text-[10px] text-[#111827]/80 tracking-wide">
-                    {currentVibe.mood}
-                  </span>
-                </div>
-                <p className="font-sans text-[12px] text-[#111827] leading-relaxed">
-                  {currentVibe.summary}
-                </p>
-                {/* Şu an çalıyor */}
-                {nowPlaying && (
-                  <div className="flex items-center gap-2 py-2 border-t border-[#111827]/10">
-                    {nowPlaying.albumArtUrl && (
-                      <img src={nowPlaying.albumArtUrl} alt="" className="w-7 h-7 rounded-md object-cover flex-shrink-0" />
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="font-sans text-[10px] text-[#6B7280] truncate">
-                        <span className="text-[#1DB954]">▶</span> {nowPlaying.title} — {nowPlaying.artist}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Son dinlenenler */}
-                {recentTracks.length > 0 && (
-                  <div className="flex items-center gap-1.5 pt-1 border-t border-[#111827]/10">
-                    <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#6B7280]/60 flex-shrink-0">Son</span>
-                    {recentTracks.map((t, i) => (
-                      <a key={`recent-${t.id}-${i}`} href={t.spotifyUrl} target="_blank" rel="noopener noreferrer" title={`${t.title} — ${t.artist}`}>
-                        {t.albumArtUrl
-                          ? <img src={t.albumArtUrl} alt={t.title} className="w-7 h-7 rounded-md object-cover hover:opacity-80 transition-opacity" />
-                          : <div className="w-7 h-7 rounded-md bg-[#F1F5F9] flex items-center justify-center"><span className="material-symbols-outlined text-[12px] text-[#6B7280]">music_note</span></div>
-                        }
-                      </a>
-                    ))}
-                  </div>
-                )}
-
-                <button
-                  onClick={fetchRecommendations}
-                  disabled={isLoadingRecommendations}
-                  className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-[#111827]/20 transition-colors disabled:opacity-50"
-                >
-                  {isLoadingRecommendations ? (
-                    <motion.span
-                      className="material-symbols-outlined text-[13px] icon-filled"
-                      animate={{ rotate: 360 }}
-                      transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                    >
-                      progress_activity
-                    </motion.span>
-                  ) : (
-                    <span className="material-symbols-outlined text-[13px] icon-filled">auto_awesome</span>
-                  )}
-                  {isLoadingRecommendations ? "Öneriler yükleniyor…" : "Bu Vibe\u0027a Göre Öner"}
-                </button>
-              </div>
-            ) : null}
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       <AnimatePresence mode="wait">
         {/* ─── Keşfet Sekmesi ─── */}
