@@ -1,69 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
-<<<<<<< HEAD
-
-export async function POST(req: NextRequest) {
-  const { topGenres, topArtists, excludeArtists } = await req.json();
-
-  if (!Array.isArray(topGenres) || !Array.isArray(topArtists)) {
-    return NextResponse.json({ error: "topGenres and topArtists required" }, { status: 400 });
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY!;
-
-  const prompt = `Bir müzik küratörüsün. Kullanıcının playlist'i şu türleri içeriyor: ${topGenres.slice(0, 5).join(", ")}.
-En çok dinlenen sanatçılar: ${topArtists.slice(0, 5).join(", ")}.
-${excludeArtists?.length ? `Bu sanatçılar hariç tutulsun: ${excludeArtists.slice(0, 10).join(", ")}.` : ""}
-
-Bu profile benzer ama listede olmayan 10 farklı sanatçı öner. Gerçek, var olan sanatçılar olsun.
-Sadece JSON yanıt ver:
-{ "artists": ["Artist1", "Artist2", "Artist3", "Artist4", "Artist5", "Artist6", "Artist7", "Artist8", "Artist9", "Artist10"] }`;
-
-  let suggestedArtists: string[] = [];
-
-  try {
-    const text = await callGemini(apiKey, prompt, {
-      model: "flash-lite",
-      temperature: 0.7,
-      maxOutputTokens: 256,
-    });
-    const parsed = parseGeminiJSON<{ artists: string[] }>(text);
-    if (parsed?.artists) suggestedArtists = parsed.artists.slice(0, 10);
-  } catch {
-    return NextResponse.json({ error: "gemini_failed" }, { status: 502 });
-  }
-
-  if (suggestedArtists.length === 0) {
-    return NextResponse.json({ error: "no_suggestions" }, { status: 404 });
-  }
-
-  // Her sanatçı için Deezer'da en iyi parçayı ara
-  const trackResults = await Promise.all(
-    suggestedArtists.map(async (artistName) => {
-      try {
-        const query = encodeURIComponent(`artist:"${artistName}"`);
-        const res = await fetch(`https://api.deezer.com/search?q=${query}&limit=3`);
-        if (!res.ok) return null;
-        const data = await res.json();
-        const track = data.data?.[0];
-        if (!track) return null;
-
-        return {
-          id: `deezer-${track.id}`,
-          deezerId: track.id,
-          title: track.title,
-          artist: track.artist?.name || artistName,
-          artistId: track.artist?.id,
-          album: track.album?.title,
-          albumArtUrl: track.album?.cover_medium || track.album?.cover,
-          previewUrl: track.preview,
-          externalUrl: track.link,
-          source: "deezer" as const,
-        };
-      } catch {
-        return null;
-=======
-import { requireAuth } from "@/lib/auth";
 
 interface DeezerTrack {
   id: number;
@@ -76,15 +12,22 @@ interface DeezerTrack {
 }
 
 export async function POST(request: NextRequest) {
-  const user = await requireAuth(request);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
-
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "Gemini API anahtarı eksik." }, { status: 500 });
 
   const { topGenres, topArtists, excludeArtists = [], playlistName } = await request.json();
 
-  if (!topGenres?.length && !topArtists?.length) {
+  let genresArray = topGenres;
+  if (topGenres?.length && typeof topGenres[0] === 'object') {
+    genresArray = topGenres.map((g: any) => g.genre);
+  }
+
+  let artistsArray = topArtists;
+  if (topArtists?.length && typeof topArtists[0] === 'object') {
+    artistsArray = topArtists.map((a: any) => a.name);
+  }
+
+  if (!genresArray?.length && !artistsArray?.length) {
     return NextResponse.json({ error: "Analiz verisi eksik." }, { status: 400 });
   }
 
@@ -92,8 +35,8 @@ export async function POST(request: NextRequest) {
   const prompt = `Müzik küratörüsün. Bir Spotify playlist'inin analiz sonuçlarına göre 10 GERÇEK sanatçı öner.
 
 PLAYLIST${playlistName ? ` ("${playlistName}")` : ""} ANALİZİ:
-Dominant Türler: ${topGenres.map((g: { genre: string; count: number }) => g.genre).slice(0, 6).join(", ")}
-Sık Dinlenen Sanatçılar: ${topArtists.map((a: { name: string }) => a.name).slice(0, 8).join(", ")}
+Dominant Türler: ${genresArray.slice(0, 6).join(", ")}
+Sık Dinlenen Sanatçılar: ${artistsArray.slice(0, 8).join(", ")}
 
 KURALLAR:
 - Listede OLMAYAN ama bu tarzda olan sanatçılar öner
@@ -156,18 +99,10 @@ Sadece JSON döndür:
           .forEach((t: DeezerTrack) => allTracks.push(t));
       } catch {
         // tek sanatçı hatası tüm isteği durdurmasın
->>>>>>> 220dac6afdf67d04fc997d6127a903242872b40c
       }
     })
   );
 
-<<<<<<< HEAD
-  const tracks = trackResults.filter(Boolean);
-
-  return NextResponse.json({
-    tracks,
-    suggestedArtists,
-=======
   // Duplike temizle
   const seenIds = new Set<number>();
   const filteredTracks = allTracks
@@ -185,6 +120,20 @@ Sadece JSON döndür:
   const today = new Date().toISOString().split("T")[0];
 
   return NextResponse.json({
+    tracks: filteredTracks.map((t) => ({
+      id: `dz-${t.id}`,
+      deezerId: t.id,
+      title: t.title,
+      artist: t.artist?.name || "Bilinmiyor",
+      artistId: t.artist?.id,
+      album: t.album?.title,
+      albumArtUrl: t.album?.cover_medium,
+      previewUrl: t.preview,
+      externalUrl: t.link,
+      duration: t.duration,
+      source: "deezer" as const,
+    })),
+    suggestedArtists,
     recommendation: {
       id: `pl-rec-${Date.now()}`,
       tracks: filteredTracks.map((t) => ({
@@ -205,6 +154,5 @@ Sadece JSON döndür:
       generatedAt: new Date().toISOString(),
       isExpired: false,
     },
->>>>>>> 220dac6afdf67d04fc997d6127a903242872b40c
   });
 }

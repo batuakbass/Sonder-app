@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+import { useSpotifySession } from "@/hooks/useSpotifySession";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicMood, MusicTrack } from "@/store/useMusicStore";
 import MusicTrackCard from "@/components/MusicTrackCard";
@@ -37,11 +39,12 @@ type PlaylistAnalysis = {
   playlistId: string;
   trackCount: number;
   analysis: {
-    topGenres: string[];
+    topGenres: { genre: string; count: number }[] | string[];
     topArtists: { name: string; trackCount: number }[];
     genreDistribution: Record<string, number>;
     diversityScore: number;
-    summary: string;
+    summary?: string;
+    uniqueGenreCount?: number;
   };
 };
 
@@ -71,9 +74,9 @@ export default function MusicDiscoveryView() {
     invalidateRecommendations,
     resetProfile,
     currentVibe,
+    setCurrentVibe,
   } = useMusicStore();
 
-<<<<<<< HEAD
   const { spotifyConnected, spotifyUser, checking, connect, disconnect } = useSpotifySession();
 
   // Genel state
@@ -159,10 +162,6 @@ export default function MusicDiscoveryView() {
       .catch(() => {})
       .finally(() => setVibeLoading(false));
   }, [spotifyConnected, currentVibe, setCurrentVibe]);
-=======
-  const [activeTab, setActiveTab] = useState<DiscoveryTab>("discover");
-  const [collectionSearch, setCollectionSearch] = useState("");
->>>>>>> 220dac6afdf67d04fc997d6127a903242872b40c
 
   // Playlistler sekmesine geçince playlist'leri yükle
   useEffect(() => {
@@ -391,7 +390,6 @@ export default function MusicDiscoveryView() {
               {tasteProfile.favoriteGenres.slice(0, 3).join(" · ")}
             </p>
           </div>
-<<<<<<< HEAD
           <div className="flex items-center gap-2">
             {!checking && spotifyConnected && spotifyUser && (
               <div className="flex items-center gap-2">
@@ -417,14 +415,6 @@ export default function MusicDiscoveryView() {
               <span className="material-symbols-outlined text-[18px]">tune</span>
             </button>
           </div>
-=======
-          <button
-            onClick={resetProfile}
-            className="w-9 h-9 flex items-center justify-center rounded-xl border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827] transition-colors"
-          >
-            <span className="material-symbols-outlined text-[18px]">tune</span>
-          </button>
->>>>>>> 220dac6afdf67d04fc997d6127a903242872b40c
         </div>
 
         {/* Sekme Seçici */}
@@ -454,7 +444,6 @@ export default function MusicDiscoveryView() {
         </div>
       </div>
 
-<<<<<<< HEAD
       {/* ─── Spotify Banner ─── */}
       <AnimatePresence>
         {!checking && !spotifyConnected && (
@@ -470,7 +459,7 @@ export default function MusicDiscoveryView() {
               <span className="material-symbols-outlined text-[#111827] text-[18px] icon-filled">music_note</span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-sans text-[12px] text-[#111827] font-medium">Spotify&apos;ı bağla</p>
+              <p className="font-sans text-[12px] text-[#111827] font-medium">Spotify'ı bağla</p>
               <p className="font-sans text-[10px] text-[#6B7280] truncate mt-0.5">
                 Playlist analizi, çalma kontrolü ve kişisel öneri
               </p>
@@ -548,7 +537,7 @@ export default function MusicDiscoveryView() {
                   className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-[#111827]/20 transition-colors disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[13px] icon-filled">auto_awesome</span>
-                  Bu Vibe&apos;a Göre Öner
+                  Bu Vibe'a Göre Öner
                 </button>
               </div>
             ) : null}
@@ -557,8 +546,6 @@ export default function MusicDiscoveryView() {
       </AnimatePresence>
 
       {/* ─── Sekme İçerikleri ─── */}
-=======
->>>>>>> 220dac6afdf67d04fc997d6127a903242872b40c
       <AnimatePresence mode="wait">
 
         {/* ── Keşfet ── */}
@@ -892,25 +879,31 @@ export default function MusicDiscoveryView() {
                           <div className="w-16 h-1.5 bg-[#E5E7EB] rounded-full overflow-hidden">
                             <div
                               className="h-full bg-[#111827] rounded-full transition-all duration-700"
-                              style={{ width: `${analysis.analysis.diversityScore * 100}%` }}
+                              style={{ width: `${(analysis.analysis.diversityScore <= 1 ? analysis.analysis.diversityScore * 100 : analysis.analysis.diversityScore)}%` }}
                             />
                           </div>
                           <span className="font-sans text-[10px] text-[#111827]">
-                            {Math.round(analysis.analysis.diversityScore * 100)}
+                            {analysis.analysis.diversityScore <= 1 ? Math.round(analysis.analysis.diversityScore * 100) : Math.round(analysis.analysis.diversityScore)}
                           </span>
                         </div>
                       </div>
-                      <p className="font-sans text-[12px] text-[#111827]">{analysis.analysis.summary}</p>
+                      {analysis.analysis.summary && <p className="font-sans text-[12px] text-[#111827]">{analysis.analysis.summary}</p>}
 
                       {/* Tür dağılımı */}
                       {analysis.analysis.topGenres.length > 0 && (
                         <div className="flex flex-col gap-1.5">
-                          {analysis.analysis.topGenres.slice(0, 5).map((genre, i) => {
-                            const max = analysis.analysis.genreDistribution[analysis.analysis.topGenres[0]] || 1;
-                            const count = analysis.analysis.genreDistribution[genre] || 0;
+                          {analysis.analysis.topGenres.slice(0, 5).map((genreItem, i) => {
+                            const genreName = typeof genreItem === 'string' ? genreItem : genreItem.genre;
+                            const count = typeof genreItem === 'string'
+                              ? (analysis.analysis.genreDistribution[genreItem] || 0)
+                              : genreItem.count;
+                            const firstItem = analysis.analysis.topGenres[0];
+                            const max = typeof firstItem === 'string'
+                              ? (analysis.analysis.genreDistribution[firstItem] || 1)
+                              : (firstItem as { genre: string; count: number }).count || 1;
                             return (
-                              <div key={genre} className="flex items-center gap-2">
-                                <span className="font-sans text-[10px] text-[#6B7280] w-28 truncate">{genre}</span>
+                              <div key={genreName} className="flex items-center gap-2">
+                                <span className="font-sans text-[10px] text-[#6B7280] w-28 truncate">{genreName}</span>
                                 <div className="flex-1 h-1.5 bg-[#E5E7EB] rounded-full overflow-hidden">
                                   <motion.div
                                     className="h-full bg-[#111827] rounded-full"

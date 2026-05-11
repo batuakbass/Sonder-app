@@ -68,10 +68,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
           "user-read-email",
           "user-read-playback-state",
           "user-read-currently-playing",
-<<<<<<< HEAD
-          "playlist-read-private",
-=======
->>>>>>> 220dac6afdf67d04fc997d6127a903242872b40c
+
           "user-library-modify",
           "user-modify-playback-state",
         ].join(" "),
