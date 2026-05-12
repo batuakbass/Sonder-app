@@ -3,6 +3,7 @@ import type { SeriesDNA } from "@/store/useSeriesStore";
 import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
+export const maxDuration = 55;
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
 

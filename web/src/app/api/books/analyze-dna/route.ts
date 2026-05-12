@@ -3,8 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import type { BookDNA } from "@/store/useBookStore";
 import { parseGeminiJSON } from "@/lib/gemini";
 
+export const maxDuration = 55;
+
 const GOOGLE_BOOKS_BASE = "https://www.googleapis.com/books/v1";
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-2.0-flash";
 
 async function fetchGoogleBooksDetails(googleBooksId: string, apiKey?: string) {
   const url = apiKey

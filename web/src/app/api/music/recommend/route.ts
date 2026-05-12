@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
+// Vercel Hobby plan: default 10s timeout → 55s'ye çıkar (max 60s)
+export const maxDuration = 55;
+
 interface RecommendRequestBody {
   tasteProfile: {
     favoriteGenres: string[];

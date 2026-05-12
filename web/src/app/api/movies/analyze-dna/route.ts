@@ -3,8 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import type { MovieDNA } from "@/store/useMovieStore";
 import { parseGeminiJSON } from "@/lib/gemini";
 
+export const maxDuration = 55;
+
 const TMDB_BASE = "https://api.themoviedb.org/3";
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-2.0-flash";
 
 async function fetchTmdbDetails(tmdbId: number, apiKey: string) {
   const res = await fetch(

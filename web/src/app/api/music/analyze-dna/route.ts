@@ -3,6 +3,7 @@ import type { MusicDNA } from "@/store/useMusicStore";
 import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
+export const maxDuration = 55;
 // Spotify Audio Features → MusicDNA mapping (0 Gemini token)
 function audioFeaturesToDNA(f: {
   energy: number; valence: number; danceability: number;

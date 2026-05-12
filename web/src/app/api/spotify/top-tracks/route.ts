@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 import { getSpotifyAccessToken } from "@/lib/spotify-auth";
 
+export const maxDuration = 55;
 export async function GET(req: NextRequest) {
   const accessToken = await getSpotifyAccessToken(req);
   if (!accessToken) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

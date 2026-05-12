@@ -3,6 +3,8 @@ import type { BookDNA } from "@/store/useBookStore";
 import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 
+export const maxDuration = 55;
+
 const GOOGLE_BOOKS_BASE = "https://www.googleapis.com/books/v1";
 
 interface GeminiBookSuggestion {
