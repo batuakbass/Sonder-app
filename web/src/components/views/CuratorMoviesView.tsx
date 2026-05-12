@@ -878,6 +878,61 @@ function DiscoverTab() {
         )}
       </div>
 
+      {/* Loading Animasyonu */}
+      <AnimatePresence>
+        {loading && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex flex-col gap-5"
+          >
+            <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
+              <motion.div
+                className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
+                animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
+                transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+              >
+                <motion.span
+                  className="material-symbols-outlined text-[#111827] text-[24px]"
+                  animate={{ rotate: 360 }}
+                  transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
+                >
+                  auto_awesome
+                </motion.span>
+              </motion.div>
+              <div className="text-center">
+                <p className="font-sans text-[16px] text-[#111827] mb-1">DNA'nı analiz ediyorum…</p>
+                <motion.p
+                  className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
+                  animate={{ opacity: [0.5, 1, 0.5] }}
+                  transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
+                >
+                  {userMovieDNA ? "Film zevkine göre kişisel öneriler seçiliyor" : "Popüler filmler arasından seçim yapılıyor"}
+                </motion.p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {[1, 2, 3, 4].map((i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.08 }}
+                  className="rounded-2xl overflow-hidden bg-[#F1F5F9] border border-[#E5E7EB]"
+                >
+                  <div className="aspect-[2/3] bg-[#E5E7EB] animate-pulse" />
+                  <div className="p-3 flex flex-col gap-2">
+                    <div className="h-3 bg-[#E5E7EB] rounded animate-pulse w-4/5" />
+                    <div className="h-2.5 bg-[#E5E7EB] rounded animate-pulse w-2/5" />
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Error */}
       {error && (
         <div className="border border-rose-500/20 bg-rose-500/5 rounded-xl px-4 py-3 text-rose-400 text-[12px] font-sans">
