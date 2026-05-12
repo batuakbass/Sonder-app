@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSpotifyAccessToken } from "@/lib/spotify-auth";
 
 export async function PUT(req: NextRequest) {
-  const accessToken = req.cookies.get("spotify_access_token")?.value;
+  const accessToken = await getSpotifyAccessToken(req);
   if (!accessToken) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
 
   const { spotifyId } = await req.json();

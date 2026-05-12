@@ -1,24 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-
-async function getAccessToken(req: NextRequest): Promise<string | null> {
-  let accessToken = req.cookies.get("spotify_access_token")?.value;
-  if (accessToken) return accessToken;
-
-  const refreshToken = req.cookies.get("spotify_refresh_token")?.value;
-  if (!refreshToken) return null;
-
-  const res = await fetch(`${req.nextUrl.origin}/api/auth/spotify/refresh`, {
-    method: "POST",
-    headers: { cookie: req.headers.get("cookie") || "" },
-  });
-  if (!res.ok) return null;
-
-  accessToken = req.cookies.get("spotify_access_token")?.value;
-  return accessToken || null;
-}
+import { getSpotifyAccessToken } from "@/lib/spotify-auth";
 
 export async function GET(req: NextRequest) {
-  const accessToken = await getAccessToken(req);
+  const accessToken = await getSpotifyAccessToken(req);
   if (!accessToken) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
 
   const playlists: {

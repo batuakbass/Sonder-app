@@ -99,7 +99,7 @@ ${currentVibe ? "\nÖNEMLİ: Öneriler kullanıcının GÜNCEL vibe'ına ve son 
 Sadece JSON döndür:
 {"artists":["Sanatçı1","Sanatçı2","Sanatçı3","Sanatçı4","Sanatçı5","Sanatçı6","Sanatçı7","Sanatçı8","Sanatçı9","Sanatçı10"],"reason":"Önerilerin Türkçe ve yaratıcı bir özeti."}`;
 
-    const rawText = await callGemini(apiKey, prompt, { model: "flash", temperature: 0.7, maxOutputTokens: 2048, thinkingBudget: 1024 });
+    const rawText = await callGemini(apiKey, prompt, { model: "flash-lite", temperature: 0.7, maxOutputTokens: 1024, maxRetries: 3 });
     const parsed = parseGeminiJSON<GeminiRecommendation>(rawText);
 
     if (!parsed || !Array.isArray(parsed.artists) || parsed.artists.length === 0) {
@@ -112,10 +112,12 @@ Sadece JSON döndür:
 
     // Fallback YOK — kötü eşleşme göstermektense zarif hata döndür
     const userMsg = message.includes("RATE_LIMIT")
-      ? `Yapay zeka şu an yoğun. Lütfen biraz bekleyip tekrar dene.`
+      ? `Yapay zeka şu an çok yoğun, ${message.split(":")[1] || 30} saniye sonra tekrar dene.`
       : message.includes("QUOTA")
       ? "Günlük yapay zeka kotası doldu. Yarın tekrar dene."
-      : "Yapay zeka şu an yanıt veremiyor. Birkaç saniye sonra tekrar dene.";
+      : message.includes("503") || message.includes("NETWORK")
+      ? "Yapay zeka sunucusu şu an meşgul. 10-15 saniye sonra tekrar dene."
+      : "Yapay zeka yanıt veremedi. Birkaç saniye sonra tekrar dene.";
 
     return NextResponse.json({ error: userMsg }, { status: 503 });
   }

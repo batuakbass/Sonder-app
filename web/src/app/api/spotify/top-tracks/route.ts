@@ -1,38 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
-
-async function refreshIfNeeded(req: NextRequest): Promise<string | null> {
-  const accessToken = req.cookies.get("spotify_access_token")?.value;
-  if (accessToken) return accessToken;
-
-  const refreshToken = req.cookies.get("spotify_refresh_token")?.value;
-  if (!refreshToken) return null;
-
-  const res = await fetch(`${req.nextUrl.origin}/api/auth/spotify/refresh`, {
-    method: "POST",
-    headers: { cookie: req.headers.get("cookie") || "" },
-  });
-  if (!res.ok) return null;
-
-  // After refresh, token is in cookie — caller must re-read from cookie on next req.
-  // We return a sentinel so caller knows to re-fetch after redirect.
-  return "__refreshed__";
-}
+import { getSpotifyAccessToken } from "@/lib/spotify-auth";
 
 export async function GET(req: NextRequest) {
-  let accessToken = req.cookies.get("spotify_access_token")?.value;
-
-  if (!accessToken) {
-    const refreshResult = await refreshIfNeeded(req);
-    if (!refreshResult) {
-      return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
-    }
-    // Token was refreshed — client should retry; for server-side we read from cookie again
-    accessToken = req.cookies.get("spotify_access_token")?.value;
-    if (!accessToken) {
-      return NextResponse.json({ error: "token_refresh_failed" }, { status: 401 });
-    }
-  }
+  const accessToken = await getSpotifyAccessToken(req);
+  if (!accessToken) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
 
   // Fetch top tracks (short_term = ~4 weeks)
   const topRes = await fetch(

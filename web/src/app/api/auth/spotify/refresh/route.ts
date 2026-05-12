@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
 
   const tokens = await tokenRes.json();
 
-  const response = NextResponse.json({ success: true });
+  const response = NextResponse.json({ success: true, access_token: tokens.access_token });
   response.cookies.set("spotify_access_token", tokens.access_token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

@@ -55,9 +55,9 @@ export async function callGemini(
     generationConfig,
   });
 
-  // Vercel Hobby: 60s limit → her attempt max 18s, 2 retry ile toplam ~54s
-  const WAIT_TIMES = [2000, 6000];
-  const FETCH_TIMEOUT = 18000; // 18 saniye per attempt
+  // Vercel Hobby: 60s limit → her attempt max 15s, 3 retry ile toplam ~45s + beklemeler
+  const WAIT_TIMES = [2000, 4000, 8000];
+  const FETCH_TIMEOUT = 15000; // 15 saniye per attempt
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     let res: Response;
