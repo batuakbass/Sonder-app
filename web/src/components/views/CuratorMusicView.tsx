@@ -7,13 +7,13 @@ import MusicOnboardingView from "@/components/views/MusicOnboardingView";
 import MusicDiscoveryView from "@/components/views/MusicDiscoveryView";
 import MusicCollectionsView from "@/components/views/MusicCollectionsView";
 import MusicPromptView from "@/components/views/MusicPromptView";
-import MusicVibeView from "@/components/views/MusicVibeView";
+import SpotifyPanelView from "@/components/views/SpotifyPanelView";
 
 type MusicTab = "discover" | "vibe" | "prompt" | "collections";
 
 const TABS: { key: MusicTab; label: string; icon: string }[] = [
   { key: "discover",    label: "Keşfet",   icon: "explore" },
-  { key: "vibe",        label: "Vibe",     icon: "headphones" },
+  { key: "vibe",        label: "Spotify",  icon: "library_music" },
   { key: "prompt",      label: "Hayal Et", icon: "auto_awesome" },
   { key: "collections", label: "DNA",      icon: "graphic_eq" },
 ];
@@ -88,7 +88,7 @@ export default function CuratorMusicView() {
             transition={{ duration: 0.22 }}
             className="flex-1"
           >
-            <MusicVibeView />
+            <SpotifyPanelView />
           </motion.div>
         )}
         {activeTab === "prompt" && (

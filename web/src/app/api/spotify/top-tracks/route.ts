@@ -3,13 +3,24 @@ import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 import { getSpotifyAccessToken } from "@/lib/spotify-auth";
 
 export const maxDuration = 55;
+
+type TimeRange = "short_term" | "medium_term" | "long_term";
+const TIME_RANGE_LABEL: Record<TimeRange, string> = {
+  short_term: "son 4 haftada",
+  medium_term: "son 6 ayda",
+  long_term: "tüm dinleme geçmişinde",
+};
+
 export async function GET(req: NextRequest) {
   const accessToken = await getSpotifyAccessToken(req);
   if (!accessToken) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
 
-  // Fetch top tracks (short_term = ~4 weeks)
+  const rawRange = req.nextUrl.searchParams.get("time_range");
+  const timeRange: TimeRange =
+    rawRange === "medium_term" || rawRange === "long_term" ? rawRange : "short_term";
+
   const topRes = await fetch(
-    "https://api.spotify.com/v1/me/top/tracks?time_range=short_term&limit=10",
+    `https://api.spotify.com/v1/me/top/tracks?time_range=${timeRange}&limit=10`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
 
@@ -36,7 +47,7 @@ export async function GET(req: NextRequest) {
 
   // Gemini vibe analysis
   const apiKey = process.env.GEMINI_API_KEY!;
-  const geminiPrompt = `Bir müzik küratörüsün. Kullanıcının son 4 haftada en çok dinlediği şarkılara bak ve kısa bir vibe analizi yap.
+  const geminiPrompt = `Bir müzik küratörüsün. Kullanıcının ${TIME_RANGE_LABEL[timeRange]} en çok dinlediği şarkılara bak ve kısa bir vibe analizi yap.
 
 ŞARKİLAR:
 ${tracks.map((t, i) => `${i + 1}. "${t.title}" — ${t.artist} (${t.album})`).join("\n")}
@@ -67,5 +78,6 @@ Aşağıdaki JSON formatında yanıt ver, başka hiçbir şey yazma:
   return NextResponse.json({
     tracks,
     vibe: vibeData,
+    timeRange,
   });
 }

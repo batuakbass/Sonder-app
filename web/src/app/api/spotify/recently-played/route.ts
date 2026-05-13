@@ -5,9 +5,17 @@ export async function GET(req: NextRequest) {
   const accessToken = await getSpotifyAccessToken(req);
   if (!accessToken) return NextResponse.json({ tracks: [] });
 
+  const params = req.nextUrl.searchParams;
+  const limitRaw = parseInt(params.get("limit") || "5", 10);
+  const limit = Math.min(Math.max(isNaN(limitRaw) ? 5 : limitRaw, 1), 50);
+  const after = params.get("after");
+
+  const qs = new URLSearchParams({ limit: String(limit) });
+  if (after && /^\d+$/.test(after)) qs.set("after", after);
+
   try {
     const res = await fetch(
-      "https://api.spotify.com/v1/me/player/recently-played?limit=5",
+      `https://api.spotify.com/v1/me/player/recently-played?${qs.toString()}`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
 

@@ -5,18 +5,19 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import MiniAudioPlayer from "@/components/MiniAudioPlayer";
-import { 
-  Heart, 
-  MusicNotes, 
-  Disc, 
-  ThumbsDown, 
+import AddToPlaylistSheet from "@/components/AddToPlaylistSheet";
+import {
+  Heart,
+  MusicNotes,
+  Disc,
+  ThumbsDown,
   SpotifyLogo,
-  X 
+  X
 } from "@phosphor-icons/react";
 
 interface MusicTrackCardProps {
   track: MusicTrack;
-  context: "discovery" | "mood" | "focus" | "search" | "collection";
+  context: "discovery" | "mood" | "focus" | "search" | "collection" | "spotify-panel";
   showReason?: string;
   variant?: "compact" | "full";
 }
@@ -38,7 +39,9 @@ export default function MusicTrackCard({
   const [reaction, setReaction] = useState<"loved" | "disliked" | null>(null);
   const [showActions, setShowActions] = useState(false);
   const [savedToSpotify, setSavedToSpotify] = useState(false);
+  const [showPlaylistSheet, setShowPlaylistSheet] = useState(false);
   const inCollection = isInCollection(track.id);
+  const showPlaylistAction = context === "spotify-panel" && spotifyConnected;
 
   const handleSaveToSpotifyLikes = async () => {
     if (!track.spotifyId || savedToSpotify) return;
@@ -263,6 +266,16 @@ export default function MusicTrackCard({
                 </button>
               </div>
 
+              {showPlaylistAction && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); setShowPlaylistSheet(true); }}
+                  className="w-full flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-[#1d1d1f] shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-[#1DB954]">playlist_add</span>
+                  Playlist'e Ekle
+                </button>
+              )}
+
               {spotifyConnected && track.spotifyId && (
                 <button
                   onClick={handleSaveToSpotifyLikes}
@@ -278,6 +291,15 @@ export default function MusicTrackCard({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {showPlaylistAction && (
+        <AddToPlaylistSheet
+          open={showPlaylistSheet}
+          onClose={() => setShowPlaylistSheet(false)}
+          track={{ title: track.title, artist: track.artist, spotifyId: track.spotifyId }}
+          trackLabel={`${track.title} — ${track.artist}`}
+        />
+      )}
     </div>
   );
 }

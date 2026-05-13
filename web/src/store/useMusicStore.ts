@@ -57,7 +57,7 @@ export interface ListenEvent {
   trackId: string;
   reaction: "loved" | "disliked" | "skipped" | "saved";
   timestamp: string;
-  context: "discovery" | "mood" | "focus" | "search" | "collection";
+  context: "discovery" | "mood" | "focus" | "search" | "collection" | "spotify-panel";
 }
 
 export interface MusicTasteProfile {
