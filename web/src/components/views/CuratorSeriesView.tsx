@@ -239,7 +239,10 @@ function SeriesCard({ item }: { item: SeriesItem }) {
   };
 
   return (
-    <div
+    <motion.div
+      whileHover={{ scale: 1.02, y: -2 }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ type: "spring", stiffness: 320, damping: 24 }}
       className="relative h-full w-full rounded-2xl overflow-hidden bg-[#F1F5F9] cursor-pointer group border border-white/20"
       style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
       onClick={() => setExpanded((v) => !v)}
@@ -269,9 +272,19 @@ function SeriesCard({ item }: { item: SeriesItem }) {
 
       {/* DNA badge */}
       {item.dna && !expanded && (
-        <div className="absolute top-2 left-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[9px] text-white/90 border border-white/10 font-medium tracking-widest">
-          DNA
-        </div>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3 }}
+          className="absolute top-2 left-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[9px] text-white/90 border border-white/10 font-medium tracking-widest"
+        >
+          <motion.span
+            animate={{ opacity: [0.7, 1, 0.7] }}
+            transition={{ repeat: Infinity, duration: 2.6, ease: "easeInOut" }}
+          >
+            DNA
+          </motion.span>
+        </motion.div>
       )}
 
       {/* Default text when not expanded */}
@@ -374,7 +387,7 @@ function SeriesCard({ item }: { item: SeriesItem }) {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }
 
@@ -607,14 +620,17 @@ function ArchiveTab({ onGoToWatched, onImport }: { onGoToWatched: () => void; on
           )}
         </AnimatePresence>
         {!showSearch && (
-          <button
+          <motion.button
+            whileHover={{ scale: 1.05, rotate: -2 }}
+            whileTap={{ scale: 0.93 }}
+            transition={{ type: "spring", stiffness: 360, damping: 20 }}
             onClick={onImport}
             title="Dizi Verisi İçe Aktar"
-            className="shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-500 flex items-center justify-center text-white hover:opacity-90 transition-opacity"
+            className="shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-500 flex items-center justify-center text-white"
             style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.15)" }}
           >
             <span className="material-symbols-outlined text-[18px]">download</span>
-          </button>
+          </motion.button>
         )}
       </div>
 
@@ -658,13 +674,16 @@ function ArchiveTab({ onGoToWatched, onImport }: { onGoToWatched: () => void; on
                 Yukarıdan arama yaparak ekleyin ya da dizi verilerinizi içe aktarın.
               </p>
             </div>
-            <button
+            <motion.button
+              whileHover={{ scale: 1.04, y: -2 }}
+              whileTap={{ scale: 0.96 }}
+              transition={{ type: "spring", stiffness: 320, damping: 22 }}
               onClick={onImport}
-              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-violet-500 to-indigo-500 text-white text-[12px] font-sans font-semibold shadow-lg hover:opacity-90 transition-opacity"
+              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-violet-500 to-indigo-500 text-white text-[12px] font-sans font-semibold shadow-lg"
             >
               <span className="material-symbols-outlined text-[16px]">download</span>
               Dizi Verisi İçe Aktar
-            </button>
+            </motion.button>
           </div>
         )
       )}

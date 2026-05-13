@@ -1,0 +1,72 @@
+﻿▲ Next.js 16.2.4 (Turbopack)
+- Environments: .env.local
+
+node.exe : ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org
+/docs/messages/middleware-to-proxy
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (⚠ The "middlewa...leware-to-proxy:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  Creating an optimized production build ...
+✓ Compiled successfully in 6.5s
+  Running TypeScript ...
+  Finished TypeScript in 10.5s ...
+  Collecting page data using 15 workers ...
+  Generating static pages using 15 workers (0/42) ...
+  Generating static pages using 15 workers (10/42) 
+  Generating static pages using 15 workers (20/42) 
+  Generating static pages using 15 workers (31/42) 
+✓ Generating static pages using 15 workers (42/42) in 952ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /analysis
+├ ƒ /api/auth/callback
+├ ƒ /api/auth/spotify
+├ ƒ /api/auth/spotify/callback
+├ ƒ /api/auth/spotify/me
+├ ƒ /api/auth/spotify/refresh
+├ ƒ /api/books/analyze-dna
+├ ƒ /api/books/discover
+├ ƒ /api/gate
+├ ƒ /api/movies/analyze-dna
+├ ƒ /api/movies/batch-resolve
+├ ƒ /api/movies/discover
+├ ƒ /api/music/analyze-dna
+├ ƒ /api/music/match-dna
+├ ƒ /api/music/prompt-to-playlist
+├ ƒ /api/music/recommend
+├ ƒ /api/music/search
+├ ƒ /api/series/analyze-dna
+├ ƒ /api/series/batch-resolve
+├ ƒ /api/series/discover
+├ ƒ /api/spotify/add-tracks
+├ ƒ /api/spotify/create-playlist
+├ ƒ /api/spotify/currently-playing
+├ ƒ /api/spotify/devices
+├ ƒ /api/spotify/playback
+├ ƒ /api/spotify/playlist-analyze
+├ ƒ /api/spotify/playlist-suggest
+├ ƒ /api/spotify/playlists
+├ ƒ /api/spotify/recently-played
+├ ƒ /api/spotify/save-track
+├ ƒ /api/spotify/top-artists
+├ ƒ /api/spotify/top-tracks
+├ ƒ /api/spotify/vibe-window
+├ ○ /gate
+├ ○ /goals
+├ ƒ /goals/[id]
+├ ○ /investments
+├ ○ /ledger/all
+└ ○ /ledger/expenses
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
