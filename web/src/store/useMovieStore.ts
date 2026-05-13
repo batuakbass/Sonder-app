@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -28,6 +28,12 @@ export interface MovieItem {
   status: "backlog" | "in_progress" | "completed";
   rating?: number;
   dna?: MovieDNA;
+  /** User's own review text imported from Letterboxd (used to personalize DNA prompt) */
+  userReview?: string;
+  /** User's tags from Letterboxd diary */
+  userTags?: string[];
+  /** Names of user-curated lists this movie appears in */
+  customLists?: string[];
 }
 
 export interface DiscoverMovieItem {
@@ -60,6 +66,11 @@ interface MovieState {
   ) => Promise<{ success: boolean; error?: string }>;
   recomputeUserDNA: () => void;
 
+  /** Bulk import from Letterboxd/external source */
+  importMovies: (movies: Omit<MovieItem, "id">[]) => Promise<{ added: number; skipped: number }>;
+  /** Auto-analyze DNA for top N movies by rating (default 10) */
+  bulkAnalyzeDNA: (ids: string[], limit?: number) => Promise<void>;
+
   setDiscoverQueue: (queue: DiscoverMovieItem[]) => void;
   removeFromDiscoverQueue: (tmdbId: number) => void;
   addFromDiscover: (item: DiscoverMovieItem) => Promise<void>;
@@ -70,6 +81,39 @@ interface MovieState {
 function averageNumbers(values: number[]): number {
   if (values.length === 0) return 5;
   return Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
+}
+
+/** Weighted average: rating 8-10 → weight 3, 6-7 → weight 2, 1-5 → weight 1 */
+function weightedAverageNumbers(values: number[], weights: number[]): number {
+  if (values.length === 0) return 5;
+  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  if (totalWeight === 0) return averageNumbers(values);
+  const weighted = values.reduce((sum, v, i) => sum + v * weights[i], 0);
+  return Math.round((weighted / totalWeight) * 10) / 10;
+}
+
+/** Weighted frequency — higher-rated films contribute more to theme/atmosphere */
+function weightedMostFrequent(arrays: string[][], weights: number[]): string[] {
+  const freq: Record<string, number> = {};
+  for (let i = 0; i < arrays.length; i++) {
+    const w = weights[i] || 1;
+    for (const val of arrays[i]) {
+      freq[val] = (freq[val] || 0) + w;
+    }
+  }
+  return Object.entries(freq)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([val]) => val);
+}
+
+function ratingWeight(rating?: number): number {
+  if (!rating) return 1;
+  if (rating >= 9) return 4;
+  if (rating >= 8) return 3;
+  if (rating >= 7) return 2;
+  if (rating >= 6) return 1.5;
+  return 1;
 }
 
 function mostFrequent(arrays: string[][]): string[] {
@@ -88,6 +132,7 @@ function mostFrequent(arrays: string[][]): string[] {
 // ── Supabase satır → MovieItem dönüşümü ─────────────────────────────────────
 
 function rowToMovie(row: Record<string, unknown>): MovieItem {
+  const userMeta = (row.user_meta as Record<string, unknown> | null) || null;
   return {
     id: row.id as string,
     tmdbId: row.tmdb_id as number,
@@ -98,7 +143,18 @@ function rowToMovie(row: Record<string, unknown>): MovieItem {
     status: (row.status as MovieItem["status"]) ?? "backlog",
     rating: row.rating != null ? (row.rating as number) : undefined,
     dna: row.dna != null ? (row.dna as MovieDNA) : undefined,
+    userReview: userMeta?.userReview as string | undefined,
+    userTags: userMeta?.userTags as string[] | undefined,
+    customLists: userMeta?.customLists as string[] | undefined,
   };
+}
+
+function userMetaPayload(m: Pick<MovieItem, "userReview" | "userTags" | "customLists">) {
+  const meta: Record<string, unknown> = {};
+  if (m.userReview) meta.userReview = m.userReview;
+  if (m.userTags && m.userTags.length > 0) meta.userTags = m.userTags;
+  if (m.customLists && m.customLists.length > 0) meta.customLists = m.customLists;
+  return Object.keys(meta).length > 0 ? meta : null;
 }
 
 // ── Store ─────────────────────────────────────────────────────────────────────
@@ -235,35 +291,52 @@ export const useMovieStore = create<MovieState>()(
 
   analyzeMovieDNA: async (id, tmdbId, title) => {
     const supabase = getSupabaseClient();
+    const item = get().movieLibrary.find((m) => m.id === id);
 
-    // 1. Önbellekte DNA var mı? (Gemini'ye gitmeden önce)
-    const { data: cached } = await supabase
-      .from("dna_profiles")
-      .select("dna")
-      .eq("media_type", "movie")
-      .eq("external_id", String(tmdbId))
-      .maybeSingle();
+    // Personalization signal — when the user has a review/rating/lists, we want a
+    // user-tailored DNA (not the generic cached one). With signal, bypass cache.
+    const userMeta = {
+      userRating: item?.rating,
+      userReview: item?.userReview,
+      userTags: item?.userTags,
+      customLists: item?.customLists,
+    };
+    const hasUserSignal = Boolean(
+      userMeta.userRating || userMeta.userReview ||
+      (userMeta.userTags && userMeta.userTags.length > 0) ||
+      (userMeta.customLists && userMeta.customLists.length > 0)
+    );
 
-    if (cached?.dna) {
-      const dna = cached.dna as MovieDNA;
-      set((state) => ({
-        movieLibrary: state.movieLibrary.map((m) => (m.id === id ? { ...m, dna } : m)),
-      }));
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        supabase.from("movies").update({ dna }).eq("id", id).eq("user_id", session.user.id)
-          .then(() => {});
+    // 1. Önbellekte DNA var mı? (yalnızca kullanıcı sinyali yoksa kullan)
+    if (!hasUserSignal) {
+      const { data: cached } = await supabase
+        .from("dna_profiles")
+        .select("dna")
+        .eq("media_type", "movie")
+        .eq("external_id", String(tmdbId))
+        .maybeSingle();
+
+      if (cached?.dna) {
+        const dna = cached.dna as MovieDNA;
+        set((state) => ({
+          movieLibrary: state.movieLibrary.map((m) => (m.id === id ? { ...m, dna } : m)),
+        }));
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          supabase.from("movies").update({ dna }).eq("id", id).eq("user_id", session.user.id)
+            .then(() => {});
+        }
+        get().recomputeUserDNA();
+        return { success: true };
       }
-      get().recomputeUserDNA();
-      return { success: true };
     }
 
-    // 2. Gemini ile analiz et
+    // 2. Gemini ile analiz et (kullanıcı sinyali varsa eklenir)
     try {
       const res = await fetch("/api/movies/analyze-dna", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tmdbId, title }),
+        body: JSON.stringify({ tmdbId, title, ...userMeta }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -275,17 +348,23 @@ export const useMovieStore = create<MovieState>()(
         movieLibrary: state.movieLibrary.map((m) => (m.id === id ? { ...m, dna } : m)),
       }));
 
-      // 3. DNA'yı önbelleğe yaz + movies tablosunu güncelle (arka planda)
+      // 3. DNA'yı önbelleğe yaz (sadece kullanıcı sinyali yoksa — sinyalli DNA kişiseldir, paylaşılmaz)
+      //    movies tablosunu her durumda güncelle
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
-        Promise.all([
-          supabase.from("dna_profiles").upsert({
-            media_type: "movie",
-            external_id: String(tmdbId),
-            dna,
-          }),
+        const tasks: Promise<unknown>[] = [
           supabase.from("movies").update({ dna }).eq("id", id).eq("user_id", session.user.id),
-        ]).catch(() => {});
+        ];
+        if (!hasUserSignal) {
+          tasks.push(
+            supabase.from("dna_profiles").upsert({
+              media_type: "movie",
+              external_id: String(tmdbId),
+              dna,
+            })
+          );
+        }
+        Promise.all(tasks).catch(() => {});
       }
 
       get().recomputeUserDNA();
@@ -298,24 +377,74 @@ export const useMovieStore = create<MovieState>()(
   // ── Kullanıcı DNA'sını yeniden hesapla ────────────────────────────────────
 
   recomputeUserDNA: () => {
+    // On 10-point scale: include films rated >= 6 (was >= 4 on 5-point)
     const rated = get().movieLibrary.filter(
-      (m) => m.status === "completed" && (m.rating ?? 0) >= 4 && m.dna
+      (m) => m.status === "completed" && (m.rating ?? 0) >= 6 && m.dna
     );
     if (rated.length === 0) {
       set({ userMovieDNA: null });
       return;
     }
     const dnas = rated.map((m) => m.dna!);
+    const weights = rated.map((m) => ratingWeight(m.rating));
     const dna: MovieDNA = {
-      pacing: averageNumbers(dnas.map((d) => d.pacing)),
-      mood: averageNumbers(dnas.map((d) => d.mood)),
-      complexity: averageNumbers(dnas.map((d) => d.complexity)),
-      visuality: averageNumbers(dnas.map((d) => d.visuality)),
-      atmosphere: mostFrequent(dnas.map((d) => d.atmosphere)),
-      themes: mostFrequent(dnas.map((d) => d.themes)),
-      cinematography: mostFrequent(dnas.map((d) => d.cinematography)),
+      pacing: weightedAverageNumbers(dnas.map((d) => d.pacing), weights),
+      mood: weightedAverageNumbers(dnas.map((d) => d.mood), weights),
+      complexity: weightedAverageNumbers(dnas.map((d) => d.complexity), weights),
+      visuality: weightedAverageNumbers(dnas.map((d) => d.visuality), weights),
+      atmosphere: weightedMostFrequent(dnas.map((d) => d.atmosphere), weights),
+      themes: weightedMostFrequent(dnas.map((d) => d.themes), weights),
+      cinematography: weightedMostFrequent(dnas.map((d) => d.cinematography), weights),
     };
     set({ userMovieDNA: dna });
+  },
+
+  importMovies: async (movies) => {
+    const existing = new Set(get().movieLibrary.map((m) => m.tmdbId));
+    const toAdd = movies.filter((m) => !existing.has(m.tmdbId));
+    if (toAdd.length === 0) return { added: 0, skipped: movies.length };
+
+    const withIds: MovieItem[] = toAdd.map((m) => ({ ...m, id: uuidv4() }));
+
+    // Optimistic update
+    set((state) => ({ movieLibrary: [...withIds, ...state.movieLibrary] }));
+    get().recomputeUserDNA();
+
+    // Sync to Supabase in batch
+    const supabase = getSupabaseClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) {
+      const rows = withIds.map((m) => ({
+        id: m.id, user_id: session.user.id, tmdb_id: m.tmdbId, title: m.title,
+        poster_url: m.posterUrl, year: m.year, overview: m.overview,
+        status: m.status, rating: m.rating ?? null, dna: m.dna ?? null,
+        user_meta: userMetaPayload(m),
+      }));
+      // Try with user_meta; if the column doesn't exist yet, fall back to stripped payload.
+      const { error } = await supabase.from("movies").upsert(rows);
+      if (error && /user_meta/i.test(error.message || "")) {
+        const fallbackRows = rows.map(({ user_meta: _, ...rest }) => rest);
+        await supabase.from("movies").upsert(fallbackRows).then(undefined, () => {});
+      }
+    }
+
+    return { added: withIds.length, skipped: movies.length - withIds.length };
+  },
+
+  bulkAnalyzeDNA: async (ids, limit = 10) => {
+    const library = get().movieLibrary;
+    // Only analyze movies without DNA, sorted by rating desc, capped at limit
+    const targets = ids
+      .map((id) => library.find((m) => m.id === id))
+      .filter((m): m is MovieItem => !!m && !m.dna)
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+      .slice(0, limit);
+
+    for (const movie of targets) {
+      await get().analyzeMovieDNA(movie.id, movie.tmdbId, movie.title);
+      // Small delay to avoid Gemini rate limits
+      await new Promise((r) => setTimeout(r, 600));
+    }
   },
 
   // ── Keşfet kuyruğu (ephemeral — sadece bellek) ───────────────────────────

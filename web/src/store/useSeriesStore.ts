@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -28,6 +28,12 @@ export interface SeriesItem {
   status: "backlog" | "in_progress" | "completed";
   rating?: number;
   dna?: SeriesDNA;
+  /** User's own review text imported from external source (used to personalize DNA prompt) */
+  userReview?: string;
+  /** User's tags imported from external source */
+  userTags?: string[];
+  /** Names of user-curated lists this series appears in */
+  customLists?: string[];
 }
 
 export interface DiscoverSeriesItem {
@@ -60,6 +66,11 @@ interface SeriesState {
   ) => Promise<{ success: boolean; error?: string }>;
   recomputeUserDNA: () => void;
 
+  /** Bulk import from external source (CSV/Trakt) */
+  importSeries: (series: Omit<SeriesItem, "id">[]) => Promise<{ added: number; skipped: number }>;
+  /** Auto-analyze DNA for top N series by rating (default 10) */
+  bulkAnalyzeDNA: (ids: string[], limit?: number) => Promise<void>;
+
   setDiscoverQueue: (queue: DiscoverSeriesItem[]) => void;
   removeFromDiscoverQueue: (tmdbId: number) => void;
   addFromDiscover: (item: DiscoverSeriesItem) => Promise<void>;
@@ -68,6 +79,37 @@ interface SeriesState {
 function averageNumbers(values: number[]): number {
   if (values.length === 0) return 5;
   return Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
+}
+
+function weightedAverageNumbers(values: number[], weights: number[]): number {
+  if (values.length === 0) return 5;
+  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  if (totalWeight === 0) return averageNumbers(values);
+  const weighted = values.reduce((sum, v, i) => sum + v * weights[i], 0);
+  return Math.round((weighted / totalWeight) * 10) / 10;
+}
+
+function weightedMostFrequent(arrays: string[][], weights: number[]): string[] {
+  const freq: Record<string, number> = {};
+  for (let i = 0; i < arrays.length; i++) {
+    const w = weights[i] || 1;
+    for (const val of arrays[i]) {
+      freq[val] = (freq[val] || 0) + w;
+    }
+  }
+  return Object.entries(freq)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([val]) => val);
+}
+
+function ratingWeight(rating?: number): number {
+  if (!rating) return 1;
+  if (rating >= 9) return 4;
+  if (rating >= 8) return 3;
+  if (rating >= 7) return 2;
+  if (rating >= 6) return 1.5;
+  return 1;
 }
 
 function mostFrequent(arrays: string[][]): string[] {
@@ -84,6 +126,7 @@ function mostFrequent(arrays: string[][]): string[] {
 }
 
 function rowToSeries(row: Record<string, unknown>): SeriesItem {
+  const userMeta = (row.user_meta as Record<string, unknown> | null) || null;
   return {
     id: row.id as string,
     tmdbId: row.tmdb_id as number,
@@ -94,7 +137,18 @@ function rowToSeries(row: Record<string, unknown>): SeriesItem {
     status: (row.status as SeriesItem["status"]) ?? "backlog",
     rating: row.rating != null ? (row.rating as number) : undefined,
     dna: row.dna != null ? (row.dna as SeriesDNA) : undefined,
+    userReview: userMeta?.userReview as string | undefined,
+    userTags: userMeta?.userTags as string[] | undefined,
+    customLists: userMeta?.customLists as string[] | undefined,
   };
+}
+
+function userMetaPayload(s: Pick<SeriesItem, "userReview" | "userTags" | "customLists">) {
+  const meta: Record<string, unknown> = {};
+  if (s.userReview) meta.userReview = s.userReview;
+  if (s.userTags && s.userTags.length > 0) meta.userTags = s.userTags;
+  if (s.customLists && s.customLists.length > 0) meta.customLists = s.customLists;
+  return Object.keys(meta).length > 0 ? meta : null;
 }
 
 export const useSeriesStore = create<SeriesState>()(
@@ -221,33 +275,48 @@ export const useSeriesStore = create<SeriesState>()(
 
   analyzeSeriesDNA: async (id, tmdbId, title) => {
     const supabase = getSupabaseClient();
+    const item = get().seriesLibrary.find((m) => m.id === id);
 
-    const { data: cached } = await supabase
-      .from("dna_profiles")
-      .select("dna")
-      .eq("media_type", "series")
-      .eq("external_id", String(tmdbId))
-      .maybeSingle();
+    const userMeta = {
+      userRating: item?.rating,
+      userReview: item?.userReview,
+      userTags: item?.userTags,
+      customLists: item?.customLists,
+    };
+    const hasUserSignal = Boolean(
+      userMeta.userRating || userMeta.userReview ||
+      (userMeta.userTags && userMeta.userTags.length > 0) ||
+      (userMeta.customLists && userMeta.customLists.length > 0)
+    );
 
-    if (cached?.dna) {
-      const dna = cached.dna as SeriesDNA;
-      set((state) => ({
-        seriesLibrary: state.seriesLibrary.map((m) => (m.id === id ? { ...m, dna } : m)),
-      }));
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        supabase.from("series").update({ dna }).eq("id", id).eq("user_id", session.user.id)
-          .then(() => {});
+    if (!hasUserSignal) {
+      const { data: cached } = await supabase
+        .from("dna_profiles")
+        .select("dna")
+        .eq("media_type", "series")
+        .eq("external_id", String(tmdbId))
+        .maybeSingle();
+
+      if (cached?.dna) {
+        const dna = cached.dna as SeriesDNA;
+        set((state) => ({
+          seriesLibrary: state.seriesLibrary.map((m) => (m.id === id ? { ...m, dna } : m)),
+        }));
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          supabase.from("series").update({ dna }).eq("id", id).eq("user_id", session.user.id)
+            .then(() => {});
+        }
+        get().recomputeUserDNA();
+        return { success: true };
       }
-      get().recomputeUserDNA();
-      return { success: true };
     }
 
     try {
       const res = await fetch("/api/series/analyze-dna", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tmdbId, title }),
+        body: JSON.stringify({ tmdbId, title, ...userMeta }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -261,14 +330,19 @@ export const useSeriesStore = create<SeriesState>()(
 
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
-        Promise.all([
-          supabase.from("dna_profiles").upsert({
-            media_type: "series",
-            external_id: String(tmdbId),
-            dna,
-          }),
+        const tasks: Promise<unknown>[] = [
           supabase.from("series").update({ dna }).eq("id", id).eq("user_id", session.user.id),
-        ]).catch(() => {});
+        ];
+        if (!hasUserSignal) {
+          tasks.push(
+            supabase.from("dna_profiles").upsert({
+              media_type: "series",
+              external_id: String(tmdbId),
+              dna,
+            })
+          );
+        }
+        Promise.all(tasks).catch(() => {});
       }
 
       get().recomputeUserDNA();
@@ -280,23 +354,65 @@ export const useSeriesStore = create<SeriesState>()(
 
   recomputeUserDNA: () => {
     const rated = get().seriesLibrary.filter(
-      (m) => m.status === "completed" && (m.rating ?? 0) >= 4 && m.dna
+      (m) => m.status === "completed" && (m.rating ?? 0) >= 6 && m.dna
     );
     if (rated.length === 0) {
       set({ userSeriesDNA: null });
       return;
     }
     const dnas = rated.map((m) => m.dna!);
+    const weights = rated.map((m) => ratingWeight(m.rating));
     const dna: SeriesDNA = {
-      pacing: averageNumbers(dnas.map((d) => d.pacing)),
-      mood: averageNumbers(dnas.map((d) => d.mood)),
-      complexity: averageNumbers(dnas.map((d) => d.complexity)),
-      visuality: averageNumbers(dnas.map((d) => d.visuality)),
-      atmosphere: mostFrequent(dnas.map((d) => d.atmosphere)),
-      themes: mostFrequent(dnas.map((d) => d.themes)),
-      cinematography: mostFrequent(dnas.map((d) => d.cinematography)),
+      pacing: weightedAverageNumbers(dnas.map((d) => d.pacing), weights),
+      mood: weightedAverageNumbers(dnas.map((d) => d.mood), weights),
+      complexity: weightedAverageNumbers(dnas.map((d) => d.complexity), weights),
+      visuality: weightedAverageNumbers(dnas.map((d) => d.visuality), weights),
+      atmosphere: weightedMostFrequent(dnas.map((d) => d.atmosphere), weights),
+      themes: weightedMostFrequent(dnas.map((d) => d.themes), weights),
+      cinematography: weightedMostFrequent(dnas.map((d) => d.cinematography), weights),
     };
     set({ userSeriesDNA: dna });
+  },
+
+  importSeries: async (series) => {
+    const existing = new Set(get().seriesLibrary.map((m) => m.tmdbId));
+    const toAdd = series.filter((s) => !existing.has(s.tmdbId));
+    if (toAdd.length === 0) return { added: 0, skipped: series.length };
+
+    const withIds: SeriesItem[] = toAdd.map((s) => ({ ...s, id: uuidv4() }));
+    set((state) => ({ seriesLibrary: [...withIds, ...state.seriesLibrary] }));
+    get().recomputeUserDNA();
+
+    const supabase = getSupabaseClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) {
+      const rows = withIds.map((s) => ({
+        id: s.id, user_id: session.user.id, tmdb_id: s.tmdbId, title: s.title,
+        poster_url: s.posterUrl, year: s.year, overview: s.overview,
+        status: s.status, rating: s.rating ?? null, dna: s.dna ?? null,
+        user_meta: userMetaPayload(s),
+      }));
+      const { error } = await supabase.from("series").upsert(rows);
+      if (error && /user_meta/i.test(error.message || "")) {
+        const fallbackRows = rows.map(({ user_meta: _, ...rest }) => rest);
+        await supabase.from("series").upsert(fallbackRows).then(undefined, () => {});
+      }
+    }
+    return { added: withIds.length, skipped: series.length - withIds.length };
+  },
+
+  bulkAnalyzeDNA: async (ids, limit = 10) => {
+    const library = get().seriesLibrary;
+    const targets = ids
+      .map((id) => library.find((m) => m.id === id))
+      .filter((m): m is SeriesItem => !!m && !m.dna)
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+      .slice(0, limit);
+
+    for (const s of targets) {
+      await get().analyzeSeriesDNA(s.id, s.tmdbId, s.title);
+      await new Promise((r) => setTimeout(r, 600));
+    }
   },
 
   setDiscoverQueue: (queue) => set({ discoverQueue: queue }),

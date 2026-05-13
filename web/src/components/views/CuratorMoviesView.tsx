@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from "
 import { useMovieStore, MovieItem, DiscoverMovieItem } from "@/store/useMovieStore";
 import MovieDnaRadarChart from "@/components/MovieDnaRadarChart";
 import MasonryGallery from "@/components/MasonryGallery";
+import LetterboxdImportModal from "@/components/LetterboxdImportModal";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -239,7 +240,10 @@ function MovieCard({ item }: { item: MovieItem }) {
   };
 
   return (
-    <div
+    <motion.div
+      whileHover={{ scale: 1.02, y: -2 }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ type: "spring", stiffness: 320, damping: 24 }}
       className="relative h-full w-full rounded-2xl overflow-hidden bg-[#F1F5F9] cursor-pointer group border border-white/20"
       style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
       onClick={() => setExpanded((v) => !v)}
@@ -263,15 +267,25 @@ function MovieCard({ item }: { item: MovieItem }) {
       {/* Rating badge */}
       {item.status === "completed" && item.rating && (
         <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[10px] text-white border border-white/10 font-medium">
-          ★ {item.rating}
+          {item.rating}/10
         </div>
       )}
 
       {/* DNA badge */}
       {item.dna && !expanded && (
-        <div className="absolute top-2 left-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[9px] text-white/90 border border-white/10 font-medium tracking-widest">
-          DNA
-        </div>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3 }}
+          className="absolute top-2 left-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[9px] text-white/90 border border-white/10 font-medium tracking-widest"
+        >
+          <motion.span
+            animate={{ opacity: [0.7, 1, 0.7] }}
+            transition={{ repeat: Infinity, duration: 2.6, ease: "easeInOut" }}
+          >
+            DNA
+          </motion.span>
+        </motion.div>
       )}
 
       {/* Default text when not expanded */}
@@ -344,18 +358,23 @@ function MovieCard({ item }: { item: MovieItem }) {
               )}
 
               {item.status === "completed" && (
-                <div className="flex justify-between items-center bg-black/40 border border-white/10 p-2 rounded-xl mt-1">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      onClick={(e) => { e.stopPropagation(); rateMovie(item.id, star); setExpanded(false); }}
-                      className={`text-[16px] transition-transform hover:scale-110 ${
-                        (item.rating || 0) >= star ? "text-amber-400" : "text-white/20"
-                      }`}
-                    >
-                      ★
-                    </button>
-                  ))}
+                <div className="bg-black/40 border border-white/10 p-2 rounded-xl mt-1">
+                  <p className="text-[8px] text-white/40 text-center mb-1.5 uppercase tracking-wider">Puan Ver</p>
+                  <div className="flex justify-between items-center gap-0.5">
+                    {[1,2,3,4,5,6,7,8,9,10].map((n) => (
+                      <button
+                        key={n}
+                        onClick={(e) => { e.stopPropagation(); rateMovie(item.id, n); setExpanded(false); }}
+                        className={`flex-1 py-1 rounded text-[9px] font-medium transition-all ${
+                          (item.rating || 0) >= n
+                            ? n >= 8 ? "bg-emerald-500 text-white" : n >= 5 ? "bg-amber-400 text-white" : "bg-rose-400 text-white"
+                            : "text-white/30 hover:text-white/60"
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -369,7 +388,7 @@ function MovieCard({ item }: { item: MovieItem }) {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }
 
@@ -443,7 +462,7 @@ function WatchedTab({ onBack }: { onBack: () => void }) {
       ) : (
         <div className="text-center py-8 border border-[#E5E7EB] rounded-2xl bg-white" style={{ boxShadow: "var(--shadow-card)" }}>
           <p className="text-[#6B7280] text-[11px] px-6 leading-relaxed">
-            Kişisel seyir profilinizin (DNA) oluşması için en az bir filme 4 veya 5 yıldız vermeli ve o filmi analiz etmelisiniz.
+            Kişisel seyir profilinizin (DNA) oluşması için en az bir filme 8+ puan vermeli ve o filmi analiz etmelisiniz.
           </p>
         </div>
       )}
@@ -460,7 +479,7 @@ function WatchedTab({ onBack }: { onBack: () => void }) {
 }
 
 // ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
-function ArchiveTab({ onGoToWatched }: { onGoToWatched: () => void }) {
+function ArchiveTab({ onGoToWatched, onImport }: { onGoToWatched: () => void; onImport: () => void }) {
   const { movieLibrary } = useMovieStore();
   const [showSearch, setShowSearch] = useState(false);
   const [filter, setFilter] = useState<"all" | "in_progress" | "backlog">("all");
@@ -562,7 +581,7 @@ function ArchiveTab({ onGoToWatched }: { onGoToWatched: () => void }) {
                   )}
                   {item.rating && (
                     <div className="absolute bottom-1 right-1 bg-black/55 backdrop-blur-sm px-1.5 py-0.5 rounded-md text-[8px] text-white font-semibold">
-                      ★ {item.rating}
+                      {item.rating}/10
                     </div>
                   )}
                   {item.dna && (
@@ -579,8 +598,8 @@ function ArchiveTab({ onGoToWatched }: { onGoToWatched: () => void }) {
         </section>
       )}
 
-      {/* Search bar */}
-      <div className="relative z-20">
+      {/* Search + Import bar */}
+      <div className="relative z-20 flex gap-2">
         <AnimatePresence mode="wait">
           {!showSearch ? (
             <motion.button
@@ -589,7 +608,7 @@ function ArchiveTab({ onGoToWatched }: { onGoToWatched: () => void }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowSearch(true)}
-              className="w-full py-3 rounded-2xl bg-white flex items-center gap-3 px-4 text-[#9CA3AF] hover:text-[#6B7280] transition-colors"
+              className="flex-1 py-3 rounded-2xl bg-white flex items-center gap-3 px-4 text-[#9CA3AF] hover:text-[#6B7280] transition-colors"
               style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.07)" }}
             >
               <span className="material-symbols-outlined text-[18px]">search</span>
@@ -599,6 +618,19 @@ function ArchiveTab({ onGoToWatched }: { onGoToWatched: () => void }) {
             <SearchPanel key="panel" onClose={() => setShowSearch(false)} />
           )}
         </AnimatePresence>
+        {!showSearch && (
+          <motion.button
+            whileHover={{ scale: 1.05, rotate: 2 }}
+            whileTap={{ scale: 0.93 }}
+            transition={{ type: "spring", stiffness: 360, damping: 20 }}
+            onClick={onImport}
+            title="Letterboxd'dan İçe Aktar"
+            className="shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-br from-[#00C030] to-[#40BCF4] flex items-center justify-center text-white"
+            style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.15)" }}
+          >
+            <span className="font-bold text-[14px]">L</span>
+          </motion.button>
+        )}
       </div>
 
       {/* Koleksiyon: filter chips + grid */}
@@ -631,16 +663,26 @@ function ArchiveTab({ onGoToWatched }: { onGoToWatched: () => void }) {
         </section>
       ) : (
         !showSearch && (
-          <div className="flex flex-col items-center gap-4 py-16 text-center">
+          <div className="flex flex-col items-center gap-4 py-12 text-center">
             <div className="w-16 h-16 rounded-3xl bg-[#F1F5F9] flex items-center justify-center">
               <span className="material-symbols-outlined text-[30px] text-[#D1D5DB]">movie</span>
             </div>
             <div>
               <p className="font-sans text-[15px] font-semibold text-[#374151] mb-1">Kütüphaneniz boş</p>
               <p className="font-sans text-[12px] text-[#9CA3AF] max-w-[200px] leading-relaxed mx-auto">
-                Yukarıdan arama yaparak film ekleyin ve koleksiyonunuzu oluşturun.
+                Yukarıdan arama yaparak ekleyin ya da Letterboxd geçmişinizi aktarın.
               </p>
             </div>
+            <motion.button
+              whileHover={{ scale: 1.04, y: -2 }}
+              whileTap={{ scale: 0.96 }}
+              transition={{ type: "spring", stiffness: 320, damping: 22 }}
+              onClick={onImport}
+              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-[#00C030] to-[#40BCF4] text-white text-[12px] font-sans font-semibold shadow-lg"
+            >
+              <span className="font-bold">L</span>
+              Letterboxd'dan İçe Aktar
+            </motion.button>
           </div>
         )
       )}
@@ -801,7 +843,7 @@ function DiscoverTab() {
   const excludeIds = [...movieLibrary.map((m) => m.tmdbId), ...(rejectedMovies || [])];
 
   const favoriteMovies = movieLibrary
-    .filter((m) => m.status === "completed" && (m.rating || 0) >= 4)
+    .filter((m) => m.status === "completed" && (m.rating || 0) >= 7)
     .sort(() => 0.5 - Math.random()) // Randomize the seeds each time
     .slice(0, 3)
     .map((m) => m.title);
@@ -1054,9 +1096,11 @@ function DiscoverTab() {
 // ─── Ana bileşen ──────────────────────────────────────────────────────────────
 export default function CuratorMoviesView() {
   const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched">("archive");
+  const [showImportModal, setShowImportModal] = useState(false);
   const { movieLibrary } = useMovieStore();
 
   return (
+    <>
     <div className="flex flex-col px-5 py-6 gap-6 pb-32">
       {/* iOS segmented tab switcher */}
       <div className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-2xl">
@@ -1097,7 +1141,7 @@ export default function CuratorMoviesView() {
             exit={{ opacity: 0, x: 12 }}
             transition={{ duration: 0.2 }}
           >
-            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} />
+            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} onImport={() => setShowImportModal(true)} />
           </motion.div>
         ) : activeTab === "watched" ? (
           <motion.div
@@ -1122,5 +1166,12 @@ export default function CuratorMoviesView() {
         )}
       </AnimatePresence>
     </div>
+
+    <AnimatePresence>
+      {showImportModal && (
+        <LetterboxdImportModal onClose={() => setShowImportModal(false)} />
+      )}
+    </AnimatePresence>
+    </>
   );
 }

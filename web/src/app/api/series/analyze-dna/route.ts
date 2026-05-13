@@ -6,7 +6,8 @@ import { parseGeminiJSON } from "@/lib/gemini";
 export const maxDuration = 55;
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
-const GEMINI_MODEL = "gemini-2.0-flash";
+const GEMINI_MODEL_PRIMARY = "gemini-2.5-flash-lite";
+const GEMINI_MODEL_FALLBACK = "gemini-2.5-flash";
 
 async function fetchTmdbDetails(tmdbId: number, apiKey: string) {
   const res = await fetch(
@@ -17,8 +18,8 @@ async function fetchTmdbDetails(tmdbId: number, apiKey: string) {
   return res.json();
 }
 
-async function callGeminiJson(apiKey: string, prompt: string, maxOutputTokens = 640) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+async function callGeminiOnce(model: string, apiKey: string, prompt: string, maxOutputTokens: number) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const basePayload = {
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: {
@@ -46,6 +47,7 @@ async function callGeminiJson(apiKey: string, prompt: string, maxOutputTokens = 
     const errData = await res.json().catch(() => ({}));
     const status = res.status;
     const message: string = errData?.error?.message || "";
+    if (status === 404) throw new Error("MODEL_NOT_FOUND");
     if (status === 429) throw new Error("RATE_LIMIT");
     if (message.includes("QUOTA")) throw new Error("QUOTA_EXHAUSTED");
     throw new Error(`GEMINI_${status}`);
@@ -55,7 +57,7 @@ async function callGeminiJson(apiKey: string, prompt: string, maxOutputTokens = 
   const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
   if (text.trim()) return text;
 
-  // Bazı durumlarda JSON mode boş dönebiliyor; düz modda ikinci deneme.
+  // JSON mode boş dönebiliyor; düz modda ikinci deneme.
   const fallbackRes = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -67,6 +69,17 @@ async function callGeminiJson(apiKey: string, prompt: string, maxOutputTokens = 
   const fallbackText: string = fallbackData?.candidates?.[0]?.content?.parts?.[0]?.text || "";
   if (!fallbackText.trim()) throw new Error("GEMINI_EMPTY_RESPONSE");
   return fallbackText;
+}
+
+async function callGeminiJson(apiKey: string, prompt: string, maxOutputTokens = 640) {
+  try {
+    return await callGeminiOnce(GEMINI_MODEL_PRIMARY, apiKey, prompt, maxOutputTokens);
+  } catch (err) {
+    if (err instanceof Error && err.message === "MODEL_NOT_FOUND") {
+      return await callGeminiOnce(GEMINI_MODEL_FALLBACK, apiKey, prompt, maxOutputTokens);
+    }
+    throw err;
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -82,14 +95,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { tmdbId: number; title: string };
+  let body: {
+    tmdbId: number;
+    title: string;
+    userRating?: number;
+    userReview?: string;
+    userTags?: string[];
+    customLists?: string[];
+  };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Geçersiz istek." }, { status: 400 });
   }
 
-  const { tmdbId, title } = body;
+  const { tmdbId, title, userRating, userReview, userTags, customLists } = body;
   if (!tmdbId || !title) {
     return NextResponse.json({ error: "tmdbId ve title gerekli." }, { status: 400 });
   }
@@ -116,13 +136,32 @@ Süre: ${runtime}
     }
   }
 
-  const prompt = `Sen bir sinema eleştirmeni ve dizi analistisin. Aşağıdaki diziin DNA'sını analiz et.
+  // Build optional user signal block (personalizes DNA from the user's own perception)
+  const userSignalParts: string[] = [];
+  if (typeof userRating === "number" && userRating > 0) {
+    userSignalParts.push(`- Kullanıcı puanı: ${userRating}/10 (yüksek puan → atmosphere/themes alanları kullanıcının deneyimine eğilmeli)`);
+  }
+  if (userTags && userTags.length > 0) {
+    userSignalParts.push(`- Kullanıcı etiketleri: ${userTags.slice(0, 8).join(", ")}`);
+  }
+  if (customLists && customLists.length > 0) {
+    userSignalParts.push(`- Kullanıcının özel listelerinde: ${customLists.slice(0, 6).join(" | ")} (bu liste isimleri kullanıcının kürasyon temalarını yansıtır)`);
+  }
+  if (userReview && userReview.trim()) {
+    const trimmed = userReview.trim().slice(0, 600);
+    userSignalParts.push(`- Kullanıcı yorumu (DNA atmosphere/themes alanlarını yönlendirir): "${trimmed}"`);
+  }
+  const userSignalBlock = userSignalParts.length > 0
+    ? `\nKULLANICI SİNYALİ (bu diziyi izleyen kullanıcının kendi değerlendirmesi — DNA'yı kullanıcının nasıl algıladığına göre eğ):\n${userSignalParts.join("\n")}\n`
+    : "";
+
+  const prompt = `Sen bir sinema eleştirmeni ve dizi analistisin. Aşağıdaki dizinin DNA'sını analiz et.
 
 ${tmdbContext}
-
+${userSignalBlock}
 SADECE TEK SATIR GEÇERLİ JSON döndür (başka açıklama ekleme):
 {
-  "pacing": <0-10, diziin temposu: yavaş=1-3, orta=4-6, hızlı=7-10>,
+  "pacing": <0-10, dizinin temposu: yavaş=1-3, orta=4-6, hızlı=7-10>,
   "mood": <0-10, duygusal ton: karanlık=1-3, nötr=4-6, aydınlık=7-10>,
   "complexity": <0-10, anlatı karmaşıklığı: basit=1-3, orta=4-6, çok katmanlı=7-10>,
   "visuality": <0-10, görsel yoğunluk ve sinematografi kalitesi: sıradan=1-3, etkileyici=7-10>,
