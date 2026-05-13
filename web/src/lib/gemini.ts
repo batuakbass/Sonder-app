@@ -1,15 +1,15 @@
 /**
- * Gemini utility — gemini-2.0-flash-lite (hızlı, ücretsiz, thinking yok)
+ * Gemini utility — gemini-2.5-flash-lite (hızlı, ücretsiz, thinking yok)
  * Vercel Hobby plan max 60s timeout ile uyumlu.
  */
 
 type GeminiModel = "flash" | "flash-lite";
 
-// 2.0-flash-lite: çok hızlı, thinking yok, ücretsiz tier ile uyumlu
-// 2.5-flash fallback olarak kullanılıyor ama Vercel'de timeout problemi yaratabiliyor
+// 2.5-flash-lite: çok hızlı, thinking yok, ücretsiz tier ile uyumlu
+// 2.0-flash ve 2.0-flash-lite deprecated — 2.5 serisi stabil
 const MODEL_MAP: Record<GeminiModel, string> = {
-  "flash-lite": "gemini-2.0-flash-lite",
-  "flash": "gemini-2.0-flash",
+  "flash-lite": "gemini-2.5-flash-lite",
+  "flash": "gemini-2.5-flash",
 };
 
 interface GeminiOptions {
@@ -122,7 +122,7 @@ export async function callGemini(
     // Model bulunamadı → flash-lite denendi, flash ile retry
     if (status === 404 && model === "flash-lite") {
       console.warn(`[Gemini] ${modelId} bulunamadı, gemini-2.5-flash deneniyor...`);
-      return callGemini(apiKey, prompt, { ...options, model: "flash" });
+      return callGemini(apiKey, prompt, { ...options, model: "flash", maxRetries: 1 });
     }
 
     // Diğer kalıcı hatalar
