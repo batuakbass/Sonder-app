@@ -38,14 +38,16 @@ function playbackErrorLabel(err: PlaybackError): string | null {
 
 export default function SpotifyPanelView() {
   const {
-    currentRecommendations,
+    recommendationsByContext,
     isLoadingRecommendations,
     recommendationError,
     setRecommendations,
     setLoadingRecommendations,
     setRecommendationError,
     listenHistory,
+    trackLibrary,
   } = useMusicStore();
+  const currentRecommendations = recommendationsByContext["spotify-panel"];
 
   const { spotifyConnected, connect } = useSpotifySession();
   const np = useSpotifyNowPlaying(spotifyConnected);
@@ -90,6 +92,16 @@ export default function SpotifyPanelView() {
       .slice(0, 50);
 
     try {
+      const enrichedHistory = listenHistory.slice(0, 30).map((e) => {
+        const t = trackLibrary[e.trackId];
+        return {
+          trackId: e.trackId,
+          trackTitle: t?.title,
+          trackArtist: t?.artist,
+          reaction: e.reaction,
+        };
+      });
+
       const res = await fetch("/api/music/recommend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -100,7 +112,7 @@ export default function SpotifyPanelView() {
             favoriteArtists: [],
             favoriteMoods: [],
           },
-          listenHistory: listenHistory.slice(0, 20),
+          listenHistory: enrichedHistory,
           excludeTrackIds: excludeIds,
           vibeWindow: activeWindow,
           context: "spotify-panel",
@@ -120,7 +132,7 @@ export default function SpotifyPanelView() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Öneri alınamadı.");
-      setRecommendations(data.recommendation);
+      setRecommendations("spotify-panel", data.recommendation);
     } catch (err) {
       setRecommendationError(err instanceof Error ? err.message : "Bağlantı hatası.");
     } finally {
@@ -357,9 +369,11 @@ export default function SpotifyPanelView() {
               </div>
             )}
 
-            <button
+            <motion.button
               onClick={fetchRecommendations}
               disabled={isLoadingRecommendations}
+              whileTap={{ scale: 0.95 }}
+              whileHover={{ scale: 1.02 }}
               className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-[#111827]/20 transition-colors disabled:opacity-50 relative"
             >
               {isLoadingRecommendations ? (
@@ -374,9 +388,66 @@ export default function SpotifyPanelView() {
                 <span className="material-symbols-outlined text-[13px] icon-filled">auto_awesome</span>
               )}
               {isLoadingRecommendations ? "Öneriler yükleniyor…" : "Bu Vibe'a Göre Öner"}
-            </button>
+            </motion.button>
           </motion.div>
         ) : null}
+      </AnimatePresence>
+
+      {/* ─── Öneri Yükleniyor ─── */}
+      <AnimatePresence>
+        {isLoadingRecommendations && (
+          <motion.div
+            key="rec-loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex flex-col gap-5"
+          >
+            <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
+              <motion.div
+                className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
+                animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
+                transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+              >
+                <motion.span
+                  className="material-symbols-outlined text-[#111827] text-[24px] icon-filled"
+                  animate={{ rotate: 360 }}
+                  transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
+                >
+                  auto_awesome
+                </motion.span>
+              </motion.div>
+              <div className="text-center">
+                <p className="font-sans text-[16px] text-[#111827] mb-1">Vibe'ına göre seçiyorum…</p>
+                <motion.p
+                  className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
+                  animate={{ opacity: [0.5, 1, 0.5] }}
+                  transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
+                >
+                  Spotify dinleme örüntüne uygun şarkılar bulunuyor
+                </motion.p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.08 }}
+                  className="rounded-2xl overflow-hidden bg-[#F1F5F9] border border-[#E5E7EB]"
+                >
+                  <div className="aspect-square bg-[#E5E7EB] animate-pulse" />
+                  <div className="p-3 flex flex-col gap-2">
+                    <div className="h-3 bg-[#E5E7EB] rounded animate-pulse w-4/5" />
+                    <div className="h-2.5 bg-[#E5E7EB] rounded animate-pulse w-3/5" />
+                  </div>
+                  <div className="h-10 border-t border-[#E5E7EB] bg-[#E5E7EB]/50 animate-pulse" />
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* ─── Öneri Listesi ─── */}

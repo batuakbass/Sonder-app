@@ -11,7 +11,7 @@ export default function MusicVibeView() {
   const {
     currentVibe,
     setCurrentVibe,
-    currentRecommendations,
+    recommendationsByContext,
     isLoadingRecommendations,
     recommendationError,
     setRecommendations,
@@ -19,6 +19,7 @@ export default function MusicVibeView() {
     setRecommendationError,
     listenHistory,
   } = useMusicStore();
+  const currentRecommendations = recommendationsByContext["spotify-panel"];
 
   const { spotifyConnected, connect } = useSpotifySession();
   const [vibeLoading, setVibeLoading] = useState(false);
@@ -98,7 +99,7 @@ export default function MusicVibeView() {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Öneri alınamadı.");
-      setRecommendations(data.recommendation);
+      setRecommendations("spotify-panel", data.recommendation);
     } catch (err) {
       setRecommendationError(
         err instanceof Error ? err.message : "Bağlantı hatası."

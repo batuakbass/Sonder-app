@@ -5,6 +5,8 @@ import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 // Vercel Hobby plan: default 10s timeout → 55s'ye çıkar (max 60s)
 export const maxDuration = 55;
 
+type RecommendContext = "discover" | "spotify-panel";
+
 interface RecommendRequestBody {
   tasteProfile: {
     favoriteGenres: string[];
@@ -12,8 +14,10 @@ interface RecommendRequestBody {
     favoriteArtists: Array<{ name: string }>;
     favoriteMoods: string[];
   };
-  listenHistory: Array<{
+  listenHistory?: Array<{
     trackId: string;
+    trackTitle?: string;
+    trackArtist?: string;
     reaction: string;
   }>;
   mood?: string;
@@ -23,7 +27,28 @@ interface RecommendRequestBody {
     mood: string;
     topTracks: Array<{ title: string; artist: string }>;
   };
+  // Faz 2 — yeni alanlar
+  context?: RecommendContext;
+  vibeWindow?: "day" | "week" | "month" | "all";
+  nowPlaying?: { title: string; artist: string };
+  recentTracks?: Array<{ title: string; artist: string; album?: string }>;
 }
+
+// Mood -> tonal anchor: Gemini'ye somut ses karakteri rehberi
+const MOOD_ANCHORS: Record<string, string> = {
+  sakin: "yumuşak vokaller, akustik enstrümanlar, 60-90 BPM, hafif lo-fi/ambient/folk dokular",
+  enerjik: "yüksek tempo (120+ BPM), elektronik veya rock dinamiği, güçlü drop'lar, dans edilebilir ritim",
+  huzunlu: "minör tonal, melankolik vokal, yavaş tempo, indie/sadcore/post-rock dokular",
+  odak: "vokalsiz veya minimal vokal, tekrarlayan motifler, instrumental/lo-fi/ambient/post-classical",
+  mutlu: "majör tonal, parlak prodüksiyon, pozitif lirik, indie pop/funk/disco/afrobeats",
+};
+
+const VIBE_WINDOW_LABEL: Record<string, string> = {
+  day: "son 24 saatte",
+  week: "son 7 günde",
+  month: "son 4 haftada",
+  all: "tüm zamanlarda",
+};
 
 interface GeminiRecommendation {
   artists: string[];
@@ -68,13 +93,25 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { tasteProfile, mood, excludeTrackIds = [], currentVibe } = body;
+  const {
+    tasteProfile,
+    mood,
+    excludeTrackIds = [],
+    currentVibe,
+    listenHistory = [],
+    context = "discover",
+    vibeWindow,
+    nowPlaying,
+    recentTracks = [],
+  } = body;
 
-  // En az bir tür veya sanatçı gerekli (tür tek başına yeterli)
-  // Vibe varsa profil boş olsa bile devam edebilsin
-  if (!currentVibe && tasteProfile.favoriteGenres.length === 0 && tasteProfile.favoriteArtists.length === 0) {
+  // Spotify-panel context'inde vibe veya recentTracks yeterli; discover'da tasteProfile gerekli
+  const hasTasteSignal =
+    tasteProfile.favoriteGenres.length > 0 || tasteProfile.favoriteArtists.length > 0;
+  const hasVibeSignal = !!currentVibe || recentTracks.length > 0 || !!nowPlaying;
+  if (!hasTasteSignal && !hasVibeSignal) {
     return NextResponse.json(
-      { error: "Öneri üretmek için en az 1 müzik türü seçmen gerekiyor." },
+      { error: "Öneri üretmek için en az 1 müzik türü seçmen veya Spotify bağlantısı kurman gerekiyor." },
       { status: 422 }
     );
   }
@@ -83,21 +120,62 @@ export async function POST(request: NextRequest) {
   let geminiResult: GeminiRecommendation;
 
   try {
-    // Vibe varsa, prompt'u vibe odaklı oluştur
-    const vibeBlock = currentVibe
-      ? `\n\nSPOTIFY GÜNCEL VİBE ANALİZİ (ÖNCELİKLİ — önerileri buna göre şekillendir):
-Vibe Özeti: ${currentVibe.summary}
-Vibe Ruh Hali: ${currentVibe.mood}
-Son Dinlenen Parçalar:\n${currentVibe.topTracks.map((t) => `  - ${t.artist} — ${t.title}`).join("\n")}\n`
+    // Listen history özet: liked artist'leri ve disliked artist'leri ayır
+    const likedArtists = new Set<string>();
+    const dislikedArtists = new Set<string>();
+    for (const ev of listenHistory.slice(0, 30)) {
+      if (!ev.trackArtist) continue;
+      if (ev.reaction === "loved" || ev.reaction === "saved") likedArtists.add(ev.trackArtist);
+      else if (ev.reaction === "disliked" || ev.reaction === "skipped") dislikedArtists.add(ev.trackArtist);
+    }
+    const historyBlock =
+      likedArtists.size + dislikedArtists.size > 0
+        ? `\nDİNLEME GEÇMİŞİ:
+- Yakın zamanda beğendikleri: ${Array.from(likedArtists).slice(0, 10).join(", ") || "—"}
+- Atladıkları/beğenmedikleri: ${Array.from(dislikedArtists).slice(0, 10).join(", ") || "—"}`
+        : "";
+
+    // Mood anchor — somut ses karakteri
+    const moodBlock = mood
+      ? `\nKESİN KISIT — RUH HALİ: "${mood}"
+${MOOD_ANCHORS[mood] ? `Beklenen ses karakteri: ${MOOD_ANCHORS[mood]}` : ""}
+Önerdiğin sanatçıların TAMAMI bu ruh haline uymalı; sevdiği türlerle çakışırsa ruh halini önceliklendir.`
       : "";
 
-    const prompt = `Müzik küratörü ve veri analistisin.${currentVibe ? " Kullanıcının Spotify'dan alınan GÜNCEL dinleme verisine ve vibe analizine göre" : " Kullanıcı profiline göre"} 10 GERÇEK sanatçı öner.
-${vibeBlock}
+    // Vibe blok (panel context'inde baskın; discover'da yardımcı)
+    const vibeBlock = currentVibe
+      ? `\n${context === "spotify-panel" ? "SPOTIFY VİBE ANALİZİ (BASKIN SİNYAL)" : "VİBE BAĞLAMI (YARDIMCI)"}:
+Vibe Özeti: ${currentVibe.summary}
+Vibe Ruh Hali: ${currentVibe.mood}${vibeWindow ? ` (${VIBE_WINDOW_LABEL[vibeWindow] || ""})` : ""}
+Öne Çıkan Parçalar:\n${currentVibe.topTracks.map((t) => `  - ${t.artist} — ${t.title}`).join("\n")}`
+      : "";
+
+    // Spotify canlı veriler (sadece spotify-panel)
+    const liveBlock =
+      context === "spotify-panel" && (nowPlaying || recentTracks.length > 0)
+        ? `\nSPOTIFY CANLI VERİ:
+${nowPlaying ? `Şu an çalıyor: ${nowPlaying.artist} — ${nowPlaying.title}` : ""}
+${recentTracks.length > 0 ? `Son dinledikleri:\n${recentTracks.slice(0, 8).map((t) => `  - ${t.artist} — ${t.title}`).join("\n")}` : ""}`
+        : "";
+
+    // Context'e göre ana talimat
+    const headerByContext =
+      context === "spotify-panel"
+        ? `Müzik küratörüsün. Kullanıcının Spotify dinleme verisindeki canlı örüntülere göre 10 GERÇEK sanatçı öner. Vibe ve son dinlediklerine stilistik olarak yakın ama tekrarsız olmalı.`
+        : `Müzik küratörüsün. Kullanıcının zevk profiline${mood ? " ve seçtiği ruh haline" : ""} göre 10 GERÇEK sanatçı öner.`;
+
+    const prompt = `${headerByContext}
+${moodBlock}${vibeBlock}${liveBlock}${historyBlock}
+
+PROFİL:
 SEVDİĞİ TÜRLER: ${tasteProfile.favoriteGenres.join(", ") || "Belirtilmemiş"}
 SEVMEDİĞİ TÜRLER: ${tasteProfile.dislikedGenres.join(", ") || "Yok"}
 FAVORİ SANATÇILAR: ${tasteProfile.favoriteArtists.map((a) => a.name).join(", ") || "Belirtilmemiş"}
-${mood ? `RUH HALİ: ${mood}` : ""}
-${currentVibe ? "\nÖNEMLİ: Öneriler kullanıcının GÜNCEL vibe'ına ve son dinlediklerine benzer tarzda olmalı. Favori sanatçı listesini aynen tekrarlama, onlara benzer ama farklı sanatçılar öner." : ""}
+
+KURALLAR:
+- Favori sanatçı listesini aynen tekrarlama; onlara benzer ama farklı sanatçılar öner.
+- Beğenmediği/atladığı sanatçıların stilinden uzak dur.
+${mood ? "- Mood kısıtını her sanatçı için kontrol et." : ""}
 
 Sadece JSON döndür:
 {"artists":["Sanatçı1","Sanatçı2","Sanatçı3","Sanatçı4","Sanatçı5","Sanatçı6","Sanatçı7","Sanatçı8","Sanatçı9","Sanatçı10"],"reason":"Önerilerin Türkçe ve yaratıcı bir özeti."}`;
@@ -193,7 +271,7 @@ Sadece JSON döndür:
 
   // ─── Adım 4: MusicTrack formatına dönüştür ve döndür ───
   const today = new Date().toISOString().split("T")[0];
-  const cacheKey = `${today}-${mood || "genel"}`;
+  const cacheKey = `${context}-${vibeWindow || ""}-${mood || "genel"}-${today}`;
 
   const recommendation = {
     id: `rec-${Date.now()}`,

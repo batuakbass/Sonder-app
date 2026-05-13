@@ -21,7 +21,7 @@ const MOOD_CONFIG: Record<MusicMood, { label: string; icon: string; color: strin
 export default function MusicDiscoveryView() {
   const {
     tasteProfile,
-    currentRecommendations,
+    recommendationsByContext,
     isLoadingRecommendations,
     recommendationError,
     activeMood,
@@ -30,13 +30,14 @@ export default function MusicDiscoveryView() {
     setLoadingRecommendations,
     setRecommendationError,
     listenHistory,
+    trackLibrary,
     invalidateRecommendations,
     resetProfile,
-    currentVibe,
   } = useMusicStore();
 
+  const currentRecommendations = recommendationsByContext.discover;
   const today = new Date().toISOString().split("T")[0];
-  const cacheKey = `${today}-${activeMood || "genel"}`;
+  const cacheKey = `discover--${activeMood || "genel"}-${today}`;
   const cacheValid =
     currentRecommendations &&
     currentRecommendations.cacheKey === cacheKey &&
@@ -55,6 +56,16 @@ export default function MusicDiscoveryView() {
       .slice(0, 50);
 
     try {
+      const enrichedHistory = listenHistory.slice(0, 30).map((e) => {
+        const t = trackLibrary[e.trackId];
+        return {
+          trackId: e.trackId,
+          trackTitle: t?.title,
+          trackArtist: t?.artist,
+          reaction: e.reaction,
+        };
+      });
+
       const res = await fetch("/api/music/recommend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -65,24 +76,15 @@ export default function MusicDiscoveryView() {
             favoriteArtists: tasteProfile.favoriteArtists.map((a) => ({ name: a.name })),
             favoriteMoods: tasteProfile.favoriteMoods,
           },
-          listenHistory: listenHistory.slice(0, 20),
+          listenHistory: enrichedHistory,
           mood: activeMood || undefined,
           excludeTrackIds: excludeIds,
-          currentVibe: currentVibe
-            ? {
-                summary: currentVibe.summary,
-                mood: currentVibe.mood,
-                topTracks: currentVibe.topTracks.slice(0, 10).map((t) => ({
-                  title: t.title,
-                  artist: t.artist,
-                })),
-              }
-            : undefined,
+          context: "discover",
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Öneri alınamadı.");
-      setRecommendations(data.recommendation);
+      setRecommendations("discover", data.recommendation);
     } catch (err) {
       setRecommendationError(err instanceof Error ? err.message : "Bağlantı hatası.");
     } finally {
@@ -92,7 +94,7 @@ export default function MusicDiscoveryView() {
 
   const handleMoodSelect = (mood: MusicMood) => {
     setActiveMood(activeMood === mood ? null : mood);
-    invalidateRecommendations();
+    invalidateRecommendations("discover");
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -157,9 +159,10 @@ export default function MusicDiscoveryView() {
             <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280]">
               {activeMood ? `${MOOD_CONFIG[activeMood].label} Modu Önerileri` : "Bugünün Önerileri"}
             </p>
-            <button
+            <motion.button
               onClick={fetchRecommendations}
               disabled={isLoadingRecommendations}
+              whileTap={{ scale: 0.92 }}
               className="flex items-center gap-1.5 text-[#6B7280] hover:text-[#111827] transition-colors disabled:opacity-40"
             >
               <motion.span
@@ -167,12 +170,12 @@ export default function MusicDiscoveryView() {
                 animate={isLoadingRecommendations ? { rotate: 360 } : {}}
                 transition={isLoadingRecommendations ? { repeat: Infinity, duration: 1, ease: "linear" } : {}}
               >
-                {cacheValid ? "refresh" : "auto_awesome"}
+                {isLoadingRecommendations ? "progress_activity" : cacheValid ? "refresh" : "auto_awesome"}
               </motion.span>
               <span className="font-sans text-[10px] tracking-widest uppercase">
-                {cacheValid ? "Yenile" : "Öner"}
+                {isLoadingRecommendations ? "Yükleniyor" : cacheValid ? "Yenile" : "Öner"}
               </span>
-            </button>
+            </motion.button>
           </div>
 
           {/* Loading Animasyonu */}
@@ -263,13 +266,22 @@ export default function MusicDiscoveryView() {
                   Ruh halini seç ve zevk profiline özel şarkılar keşfet.
                 </p>
               </div>
-              <button
+              <motion.button
                 onClick={fetchRecommendations}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#111827] text-white font-sans text-[12px] tracking-[0.15em] uppercase font-semibold shadow-[0_4px_20px_rgba(17,24,39,0.15)] hover:scale-[1.02] active:scale-[0.98] transition-all"
+                disabled={isLoadingRecommendations}
+                whileTap={{ scale: 0.96 }}
+                whileHover={{ scale: 1.02 }}
+                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#111827] text-white font-sans text-[12px] tracking-[0.15em] uppercase font-semibold shadow-[0_4px_20px_rgba(17,24,39,0.15)] disabled:opacity-50 transition-shadow"
               >
-                <span className="material-symbols-outlined text-[18px] icon-filled">auto_awesome</span>
-                Öneri Oluştur
-              </button>
+                <motion.span
+                  className="material-symbols-outlined text-[18px] icon-filled"
+                  animate={isLoadingRecommendations ? { rotate: 360 } : {}}
+                  transition={isLoadingRecommendations ? { repeat: Infinity, duration: 1, ease: "linear" } : {}}
+                >
+                  {isLoadingRecommendations ? "progress_activity" : "auto_awesome"}
+                </motion.span>
+                {isLoadingRecommendations ? "Yükleniyor…" : "Öneri Oluştur"}
+              </motion.button>
             </motion.div>
           )}
 

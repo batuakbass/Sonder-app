@@ -60,6 +60,8 @@ export interface ListenEvent {
   context: "discovery" | "mood" | "focus" | "search" | "collection" | "spotify-panel";
 }
 
+export type RecommendationContext = "discover" | "spotify-panel";
+
 export interface MusicTasteProfile {
   favoriteGenres: string[];
   dislikedGenres: string[];
@@ -192,13 +194,14 @@ interface MusicState {
   addListenEvent: (event: Omit<ListenEvent, "timestamp">) => void;
 
   // Öneriler (session-only — persist edilmez)
-  currentRecommendations: MusicRecommendation | null;
+  // Her view kendi slot'una yazar; aralarinda paylasilmaz.
+  recommendationsByContext: Record<RecommendationContext, MusicRecommendation | null>;
   isLoadingRecommendations: boolean;
   recommendationError: string | null;
-  setRecommendations: (rec: MusicRecommendation) => void;
+  setRecommendations: (context: RecommendationContext, rec: MusicRecommendation) => void;
   setLoadingRecommendations: (val: boolean) => void;
   setRecommendationError: (err: string | null) => void;
-  invalidateRecommendations: () => void;
+  invalidateRecommendations: (context?: RecommendationContext) => void;
 
   // DNA Analiz Durumu (session-only)
   analyzingTrackId: string | null;
@@ -432,7 +435,7 @@ export const useMusicStore = create<MusicState>()(
       tasteProfile: fresh,
       musicCollection: [],
       listenHistory: [],
-      currentRecommendations: null,
+      recommendationsByContext: { discover: null, "spotify-panel": null },
       activeMood: null,
       activeTrack: null,
       isPlaying: false,
@@ -620,13 +623,23 @@ export const useMusicStore = create<MusicState>()(
   },
 
   // ── Öneriler (session-only) ──
-  currentRecommendations: null,
+  recommendationsByContext: { discover: null, "spotify-panel": null },
   isLoadingRecommendations: false,
   recommendationError: null,
-  setRecommendations: (rec) => set({ currentRecommendations: rec, recommendationError: null }),
+  setRecommendations: (context, rec) =>
+    set((state) => ({
+      recommendationsByContext: { ...state.recommendationsByContext, [context]: rec },
+      recommendationError: null,
+    })),
   setLoadingRecommendations: (val) => set({ isLoadingRecommendations: val }),
   setRecommendationError: (err) => set({ recommendationError: err, isLoadingRecommendations: false }),
-  invalidateRecommendations: () => set({ currentRecommendations: null }),
+  invalidateRecommendations: (context) =>
+    set((state) => {
+      if (!context) return { recommendationsByContext: { discover: null, "spotify-panel": null } };
+      return {
+        recommendationsByContext: { ...state.recommendationsByContext, [context]: null },
+      };
+    }),
 
   // ── DNA Analiz Durumu (session-only) ──
   analyzingTrackId: null,
