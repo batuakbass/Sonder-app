@@ -60,32 +60,45 @@ export async function GET(req: NextRequest) {
   if (!accessToken) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
 
   const rawWindow = req.nextUrl.searchParams.get("window");
-  const window: VibeWindow =
+  const requested: VibeWindow =
     rawWindow === "day" || rawWindow === "week" || rawWindow === "all" ? rawWindow : "month";
 
-  let tracks: Track[] = [];
   const now = Date.now();
+  // Talep edilen pencereden başlayıp boşsa kademeli olarak daha geniş pencerelere düş.
+  // Böylece "yeni bağlanmış / 24 saatte hiç dinlememiş" kullanıcı boş ekran görmüyor.
+  const fallbackChain: VibeWindow[] =
+    requested === "day"   ? ["day", "week", "month", "all"] :
+    requested === "week"  ? ["week", "month", "all"] :
+    requested === "month" ? ["month", "all"] :
+                            ["all"];
 
-  if (window === "day") {
-    tracks = await fetchRecentTracks(accessToken, now - 24 * 60 * 60 * 1000);
-  } else if (window === "week") {
-    tracks = await fetchRecentTracks(accessToken, now - 7 * 24 * 60 * 60 * 1000);
-    if (tracks.length < 5) {
-      // Spotify yalnızca son 50 dinlemeyi tutuyor — boş ise short_term'e düş
+  let tracks: Track[] = [];
+  let usedWindow: VibeWindow = requested;
+  for (const w of fallbackChain) {
+    if (w === "day") {
+      tracks = await fetchRecentTracks(accessToken, now - 24 * 60 * 60 * 1000);
+    } else if (w === "week") {
+      tracks = await fetchRecentTracks(accessToken, now - 7 * 24 * 60 * 60 * 1000);
+      if (tracks.length < 5) tracks = await fetchTopTracks(accessToken, "short_term");
+    } else if (w === "month") {
       tracks = await fetchTopTracks(accessToken, "short_term");
+    } else {
+      tracks = await fetchTopTracks(accessToken, "long_term");
     }
-  } else if (window === "month") {
-    tracks = await fetchTopTracks(accessToken, "short_term");
-  } else {
-    tracks = await fetchTopTracks(accessToken, "long_term");
+    if (tracks.length > 0) {
+      usedWindow = w;
+      break;
+    }
   }
 
   if (tracks.length === 0) {
     return NextResponse.json(
-      { error: "no_tracks", window, tracks: [], vibe: null },
+      { error: "no_tracks", window: requested, tracks: [], vibe: null },
       { status: 404 }
     );
   }
+
+  const window = usedWindow;
 
   const apiKey = process.env.GEMINI_API_KEY!;
   const top = tracks.slice(0, 15);
@@ -124,6 +137,8 @@ Aşağıdaki JSON formatında yanıt ver, başka hiçbir şey yazma:
 
   return NextResponse.json({
     window,
+    requestedWindow: requested,
+    fellBack: usedWindow !== requested,
     tracks: top,
     vibe,
   });
