@@ -7,7 +7,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 export function useSpotifySession() {
   const { spotifyConnected, spotifyUser, setSpotifyConnected, clearSpotifyConnection } =
     useMusicStore();
-  const { user, signInWithSpotify, signOut: authSignOut } = useAuthStore();
+  const { user, signOut: authSignOut } = useAuthStore();
   const checkedRef = useRef<string | null>(null);
   const [checking, setChecking] = useState(true);
 
@@ -46,12 +46,20 @@ export function useSpotifySession() {
     }
   }, [user, setSpotifyConnected, clearSpotifyConnection]);
 
+  const connect = () => {
+    // Native Spotify OAuth — Supabase'den bağımsız.
+    // Sadece müzik API erişimi için cookie tabanlı token saklar.
+    // Kullanıcı Google ile giriş yapmış olabilir veya anonim olabilir, fark etmez.
+    if (typeof window !== "undefined") {
+      window.location.href = "/api/auth/spotify";
+    }
+  };
+
   const disconnect = async () => {
     const provider =
       (user?.app_metadata as { provider?: string } | undefined)?.provider ?? null;
-    // Spotify-tabanlı session: hem Supabase'i hem eski cookie'leri kapat.
-    // Google session'ında Spotify opsiyonel — sadece Spotify cookie'lerini sil,
-    // ana oturum açık kalsın.
+    // Legacy: eski Spotify-Supabase user'ları için Supabase sign-out.
+    // Yeni sistemde Spotify artık identity provider değil, sadece müzik bağlantısı.
     if (provider === "spotify") {
       await authSignOut();
     }
@@ -64,7 +72,7 @@ export function useSpotifySession() {
     spotifyConnected,
     spotifyUser,
     checking,
-    connect: signInWithSpotify,
+    connect,
     disconnect,
   };
 }

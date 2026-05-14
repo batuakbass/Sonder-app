@@ -8,8 +8,8 @@ export async function GET(req: NextRequest) {
 
   const storedState = req.cookies.get("spotify_oauth_state")?.value;
 
-  // 127.0.0.1'de cookie set edildiği için aynı host'ta kalmalı
-  const appBase = "http://127.0.0.1:3000";
+  // Hem localhost hem production'da doğru host'a yönlen.
+  const appBase = req.nextUrl.origin;
 
   if (error) {
     return NextResponse.redirect(`${appBase}/?spotify_error=access_denied`);

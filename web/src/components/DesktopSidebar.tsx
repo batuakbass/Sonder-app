@@ -213,7 +213,7 @@ export default function DesktopSidebar() {
           </button>
         )}
 
-        {user && provider !== "spotify" && (
+        {user && (
           <button
             onClick={signOut}
             className="flex items-center justify-center gap-2 py-2 rounded-lg font-sans text-[10px] tracking-widest uppercase transition-all duration-200 bg-[#F1F5F9] text-[#6B7280] hover:text-[#111827] hover:bg-[#E5E7EB]"
