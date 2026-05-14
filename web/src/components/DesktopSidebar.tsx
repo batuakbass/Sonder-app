@@ -4,6 +4,7 @@ import { useStore } from "@/store/useStore";
 import type { Language } from "@/store/locales";
 import { motion } from "framer-motion";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
+import { useAuthStore } from "@/store/useAuthStore";
 
 type Module = "ledger" | "focus" | "vault" | "curator";
 
@@ -66,6 +67,23 @@ export default function DesktopSidebar() {
   } = useStore();
 
   const { spotifyConnected, connect, disconnect, checking } = useSpotifySession();
+  const user = useAuthStore((s) => s.user);
+  const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle);
+  const signOut = useAuthStore((s) => s.signOut);
+
+  const provider =
+    (user?.app_metadata as { provider?: string } | undefined)?.provider ?? null;
+  const userMeta = user?.user_metadata ?? {};
+  const displayName: string =
+    (userMeta.full_name as string) ||
+    (userMeta.name as string) ||
+    (user?.email as string) ||
+    "Batuhan";
+  const avatarUrl: string =
+    (userMeta.avatar_url as string) ||
+    `https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(
+      user?.id ?? "kozmos"
+    )}&backgroundColor=F8F9FA`;
 
   const fab = fabConfig[activeModule];
 
@@ -168,7 +186,17 @@ export default function DesktopSidebar() {
         className="px-3 pb-5 pt-4 flex flex-col gap-4"
         style={{ borderTop: "1px solid oklch(95% 0.004 248)" }}
       >
-        {/* Spotify Bağlantısı */}
+        {/* Hesap & Bağlantılar */}
+        {!user && (
+          <button
+            onClick={signInWithGoogle}
+            className="flex items-center justify-center gap-2 py-2 rounded-lg font-sans text-[10px] tracking-widest uppercase transition-all duration-200 bg-white text-[#111827] border border-[#E5E7EB] hover:bg-[#F1F5F9]"
+          >
+            <span className="material-symbols-outlined text-[14px]">login</span>
+            Google ile Giriş
+          </button>
+        )}
+
         {!checking && (
           <button
             onClick={spotifyConnected ? disconnect : connect}
@@ -182,6 +210,16 @@ export default function DesktopSidebar() {
               {spotifyConnected ? "link_off" : "library_music"}
             </span>
             {spotifyConnected ? "Spotify'ı Ayır" : "Spotify Bağla"}
+          </button>
+        )}
+
+        {user && provider !== "spotify" && (
+          <button
+            onClick={signOut}
+            className="flex items-center justify-center gap-2 py-2 rounded-lg font-sans text-[10px] tracking-widest uppercase transition-all duration-200 bg-[#F1F5F9] text-[#6B7280] hover:text-[#111827] hover:bg-[#E5E7EB]"
+          >
+            <span className="material-symbols-outlined text-[14px]">logout</span>
+            Çıkış
           </button>
         )}
 
@@ -217,7 +255,7 @@ export default function DesktopSidebar() {
             style={{ border: "1.5px solid oklch(91% 0.006 248)" }}
           >
             <img
-              src="https://api.dicebear.com/7.x/notionists/svg?seed=kozmos&backgroundColor=F8F9FA"
+              src={avatarUrl}
               alt="Avatar"
               className="w-full h-full object-cover"
             />
@@ -227,13 +265,19 @@ export default function DesktopSidebar() {
               className="font-sans text-[12px] font-medium leading-none truncate"
               style={{ color: "oklch(18% 0.012 256)" }}
             >
-              Batuhan
+              {displayName}
             </p>
             <p
-              className="font-sans text-[9px] tracking-wide mt-0.5"
+              className="font-sans text-[9px] tracking-wide mt-0.5 truncate"
               style={{ color: "oklch(62% 0.007 256)" }}
             >
-              LifeOS v2
+              {user
+                ? provider === "spotify"
+                  ? "Spotify ile bağlı"
+                  : provider === "google"
+                    ? "Google ile bağlı"
+                    : "LifeOS v2"
+                : "Misafir"}
             </p>
           </div>
         </div>

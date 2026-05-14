@@ -29,11 +29,16 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (!user) return;
-    loadMovies(user.id);
-    loadSeries(user.id);
-    loadBooks(user.id);
-    loadStore(user.id);
-    loadMusic(user.id);
+    // Sıralı yerine paralel — 5 ayrı Supabase query waterfall yerine yan yana.
+    Promise.all([
+      loadMovies(user.id),
+      loadSeries(user.id),
+      loadBooks(user.id),
+      loadStore(user.id),
+      loadMusic(user.id),
+    ]).catch((err) => {
+      console.error("[AuthProvider] Store load hatası:", err);
+    });
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <>{children}</>;

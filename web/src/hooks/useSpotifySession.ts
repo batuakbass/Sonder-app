@@ -8,15 +8,20 @@ export function useSpotifySession() {
   const { spotifyConnected, spotifyUser, setSpotifyConnected, clearSpotifyConnection } =
     useMusicStore();
   const { user, signInWithSpotify, signOut: authSignOut } = useAuthStore();
-  const checkedRef = useRef(false);
+  const checkedRef = useRef<string | null>(null);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    if (checkedRef.current) return;
-    checkedRef.current = true;
+    const provider =
+      (user?.app_metadata as { provider?: string } | undefined)?.provider ?? null;
+    // Kullanıcı kimliği veya provider değiştiğinde tekrar kontrol et.
+    const cacheKey = `${user?.id ?? "anon"}:${provider ?? "none"}`;
+    if (checkedRef.current === cacheKey) return;
+    checkedRef.current = cacheKey;
+    setChecking(true);
 
-    if (user) {
-      // Supabase session mevcut — user_metadata'dan Spotify profilini al
+    if (user && provider === "spotify") {
+      // Supabase session Spotify üzerinden açıldı — user_metadata'dan Spotify profilini al
       const meta = user.user_metadata ?? {};
       setSpotifyConnected({
         id: meta.provider_id ?? user.id,
@@ -25,7 +30,8 @@ export function useSpotifySession() {
       });
       setChecking(false);
     } else {
-      // Supabase session yoksa eski cookie tabanlı auth'u kontrol et (fallback)
+      // Google ile giriş yapan veya Supabase session'ı olmayan kullanıcı:
+      // Spotify opsiyonel olarak eski cookie tabanlı auth üzerinden bağlanmış olabilir.
       fetch("/api/auth/spotify/me")
         .then((res) => res.json())
         .then((data) => {
@@ -41,10 +47,17 @@ export function useSpotifySession() {
   }, [user, setSpotifyConnected, clearSpotifyConnection]);
 
   const disconnect = async () => {
-    // Hem Supabase'den hem eski Spotify cookie'lerinden çıkış yap
-    await authSignOut();
+    const provider =
+      (user?.app_metadata as { provider?: string } | undefined)?.provider ?? null;
+    // Spotify-tabanlı session: hem Supabase'i hem eski cookie'leri kapat.
+    // Google session'ında Spotify opsiyonel — sadece Spotify cookie'lerini sil,
+    // ana oturum açık kalsın.
+    if (provider === "spotify") {
+      await authSignOut();
+    }
     await fetch("/api/auth/spotify/me", { method: "DELETE" }).catch(() => {});
     clearSpotifyConnection();
+    checkedRef.current = null;
   };
 
   return {

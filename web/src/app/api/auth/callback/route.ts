@@ -50,7 +50,11 @@ export async function GET(request: NextRequest) {
   // ── Spotify cookie köprüsü ────────────────────────────────────────────────
   // Supabase OAuth session'ından Spotify token'larını çıkar ve mevcut
   // /api/spotify/* rotalarının okuduğu httpOnly cookie formatına yaz.
-  if (session.provider_token) {
+  // SADECE Spotify provider için — Google vb. diğer OAuth provider'lar atlanır.
+  const provider =
+    (session.user.app_metadata as { provider?: string } | null)?.provider ?? "";
+
+  if (provider === "spotify" && session.provider_token) {
     const meta = session.user.user_metadata ?? {};
     const cookieBase = {
       httpOnly: true,
