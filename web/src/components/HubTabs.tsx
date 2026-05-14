@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 
 type Tab = { key: string; label: string };
 
@@ -20,7 +20,7 @@ export default function HubTabs({ tabs, activeTab, onTabChange }: HubTabsProps) 
       {tabs.map((tab) => {
         const isActive = activeTab === tab.key;
         return (
-          <motion.button
+          <m.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 500, damping: 30 }}
@@ -31,7 +31,7 @@ export default function HubTabs({ tabs, activeTab, onTabChange }: HubTabsProps) 
             }`}
           >
             {tab.label}
-          </motion.button>
+          </m.button>
         );
       })}
     </div>

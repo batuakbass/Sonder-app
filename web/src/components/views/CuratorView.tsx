@@ -1,11 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import HubTabs from "@/components/HubTabs";
 import { useStore } from "@/store/useStore";
-import CuratorMoviesView from "./CuratorMoviesView";
-import CuratorSeriesView from "./CuratorSeriesView";
-import CuratorBooksView from "./CuratorBooksView";
 import CuratorMusicView from "./CuratorMusicView";
+
+const CuratorMoviesView = dynamic(() => import("./CuratorMoviesView"), { ssr: false });
+const CuratorSeriesView = dynamic(() => import("./CuratorSeriesView"), { ssr: false });
+const CuratorBooksView = dynamic(() => import("./CuratorBooksView"), { ssr: false });
 
 export default function CuratorView() {
   const { activeCuratorTab, setActiveCuratorTab } = useStore();

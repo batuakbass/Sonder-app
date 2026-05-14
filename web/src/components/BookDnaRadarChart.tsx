@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import type { BookDNA } from "@/store/useBookStore";
 
 interface BookDnaRadarChartProps {
@@ -104,7 +104,7 @@ export default function BookDnaRadarChart({
         ))}
 
         {animated ? (
-          <motion.path
+          <m.path
             d={dataPath}
             fill="rgba(17,24,39,0.08)"
             stroke="#111827"
@@ -127,7 +127,7 @@ export default function BookDnaRadarChart({
 
         {dataPoints.map((pt, i) =>
           animated ? (
-            <motion.circle
+            <m.circle
               key={i}
               cx={pt.x} cy={pt.y} r={3}
               fill="#111827"

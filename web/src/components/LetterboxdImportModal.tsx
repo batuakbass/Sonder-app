@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { parseLetterboxdZip, LetterboxdImportResult } from "@/lib/letterboxdParser";
 import { useMovieStore } from "@/store/useMovieStore";
 
@@ -147,7 +147,7 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
   const newWatchedCount = parseResult?.watched.filter((w) => !existingTmdbIds.has(0)).length ?? 0;
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -155,7 +155,7 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
       onClick={onClose}
     >
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-      <motion.div
+      <m.div
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -203,7 +203,7 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
           <AnimatePresence mode="wait">
             {/* UPLOAD STEP */}
             {step === "upload" && (
-              <motion.div key="upload" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
+              <m.div key="upload" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
                 <div
                   onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                   onDragLeave={() => setDragOver(false)}
@@ -236,12 +236,12 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                 {error && (
                   <p className="mt-3 text-[11px] text-rose-500 font-sans">{error}</p>
                 )}
-              </motion.div>
+              </m.div>
             )}
 
             {/* PREVIEW STEP */}
             {step === "preview" && parseResult && (
-              <motion.div key="preview" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
+              <m.div key="preview" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
                 <div className="grid grid-cols-2 gap-2 mb-4">
                   <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
                     <p className="font-sans text-[22px] font-bold text-[#111827]">{parseResult.stats.totalWatched}</p>
@@ -294,25 +294,25 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                 >
                   İçe Aktarmayı Başlat
                 </button>
-              </motion.div>
+              </m.div>
             )}
 
             {/* RESOLVING STEP */}
             {step === "resolving" && (
-              <motion.div key="resolving" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
+              <m.div key="resolving" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
                 className="flex flex-col items-center gap-4 py-8"
               >
-                <motion.div
+                <m.div
                   className="w-16 h-16 rounded-full bg-[#F1F5F9] border border-[#E5E7EB] flex items-center justify-center"
                   animate={{ scale: [1, 1.08, 1] }}
                   transition={{ repeat: Infinity, duration: 2 }}
                 >
-                  <motion.span
+                  <m.span
                     className="material-symbols-outlined text-[28px] text-[#111827]"
                     animate={{ rotate: 360 }}
                     transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
-                  >sync</motion.span>
-                </motion.div>
+                  >sync</m.span>
+                </m.div>
                 <div className="text-center">
                   <p className="font-sans text-[14px] font-medium text-[#111827]">TMDB Eşleştiriliyor</p>
                   <p className="font-sans text-[11px] text-[#6B7280] mt-1">
@@ -320,17 +320,17 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                   </p>
                 </div>
                 <div className="w-full bg-[#E5E7EB] rounded-full h-1.5">
-                  <motion.div
+                  <m.div
                     className="bg-[#111827] h-full rounded-full"
                     animate={{ width: `${resolveProgress.total > 0 ? (resolveProgress.current / resolveProgress.total) * 100 : 0}%` }}
                   />
                 </div>
-              </motion.div>
+              </m.div>
             )}
 
             {/* DONE STEP */}
             {step === "done" && importResult && (
-              <motion.div key="done" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
+              <m.div key="done" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
                 <div className="flex flex-col items-center gap-3 py-4 mb-4">
                   <div className="w-14 h-14 rounded-full bg-emerald-500/10 flex items-center justify-center">
                     <span className="material-symbols-outlined text-[28px] text-emerald-500">check_circle</span>
@@ -371,7 +371,7 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                       <p className="font-sans text-[10px] text-[#9CA3AF]">{dnaProgress.current}/{dnaProgress.total}</p>
                     </div>
                     <div className="w-full bg-[#E5E7EB] rounded-full h-1.5">
-                      <motion.div
+                      <m.div
                         className="bg-gradient-to-r from-emerald-500 to-[#111827] h-full rounded-full"
                         animate={{ width: `${dnaProgress.total > 0 ? (dnaProgress.current / dnaProgress.total) * 100 : 0}%` }}
                       />
@@ -391,11 +391,11 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                 >
                   Kapat
                 </button>
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </div>
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }

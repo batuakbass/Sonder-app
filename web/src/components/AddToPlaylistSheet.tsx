@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import {
   useSpotifyPlaylists,
   type AddTrackInput,
@@ -76,7 +76,7 @@ export default function AddToPlaylistSheet({
       {open && (
         <>
           {/* Backdrop */}
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -84,7 +84,7 @@ export default function AddToPlaylistSheet({
             className="fixed inset-0 bg-black/40 z-40 backdrop-blur-[1px]"
           />
           {/* Sheet */}
-          <motion.div
+          <m.div
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
@@ -224,13 +224,13 @@ export default function AddToPlaylistSheet({
                   {/* Mevcut playlist'ler */}
                   {isLoading && playlists.length === 0 ? (
                     <div className="py-8 flex flex-col items-center gap-2 text-center">
-                      <motion.span
+                      <m.span
                         className="material-symbols-outlined text-[#6B7280] text-[20px]"
                         animate={{ rotate: 360 }}
                         transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                       >
                         progress_activity
-                      </motion.span>
+                      </m.span>
                       <p className="font-sans text-[11px] text-[#6B7280]">
                         Playlist'lerin yükleniyor…
                       </p>
@@ -269,13 +269,13 @@ export default function AddToPlaylistSheet({
                             </p>
                           </div>
                           {status.kind === "saving" && (
-                            <motion.span
+                            <m.span
                               className="material-symbols-outlined text-[#6B7280] text-[16px]"
                               animate={{ rotate: 360 }}
                               transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                             >
                               progress_activity
-                            </motion.span>
+                            </m.span>
                           )}
                         </button>
                       ))}
@@ -284,7 +284,7 @@ export default function AddToPlaylistSheet({
                 </div>
               )}
             </div>
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>

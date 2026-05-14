@@ -2,7 +2,7 @@
 
 import { useStore } from "@/store/useStore";
 import { formatMoney } from "@/store/utils";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 
 export default function GoalsView() {
   const { goals, cashBalance, reorderGoals, claimTopGoal, setIsGoalModalOpen, t } = useStore();
@@ -60,7 +60,7 @@ export default function GoalsView() {
 
               {/* Minimal Progress Bar */}
               <div className="w-full h-[2px] bg-[#F1F5F9] overflow-hidden mt-2">
-                <motion.div
+                <m.div
                   initial={{ width: 0 }}
                   animate={{ width: `${topGoalProgress}%` }}
                   transition={{ duration: 1, ease: "easeOut" }}

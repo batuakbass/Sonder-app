@@ -1,19 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import MiniAudioPlayer from "@/components/MiniAudioPlayer";
 import AddToPlaylistSheet from "@/components/AddToPlaylistSheet";
-import {
-  Heart,
-  MusicNotes,
-  Disc,
-  ThumbsDown,
-  SpotifyLogo,
-  X
-} from "@phosphor-icons/react";
+function SpotifyIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
+    </svg>
+  );
+}
 
 interface MusicTrackCardProps {
   track: MusicTrack;
@@ -80,7 +79,7 @@ export default function MusicTrackCard({
   // ── Compact variant — koleksiyon listesi için ──
   if (variant === "compact") {
     return (
-      <motion.div
+      <m.div
         layout
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
@@ -98,7 +97,7 @@ export default function MusicTrackCard({
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
-              <MusicNotes weight="regular" className="text-black/30 text-[24px]" />
+              <span className="material-symbols-outlined text-black/30 text-[24px]">music_note</span>
             </div>
           )}
           <div className="absolute inset-0 border border-black/[0.06] rounded-[12px] pointer-events-none" />
@@ -119,9 +118,9 @@ export default function MusicTrackCard({
           onClick={(e) => { e.stopPropagation(); handleLove(); }}
           className="w-10 h-10 flex items-center justify-center rounded-full text-[#86868b] hover:bg-black/[0.05] hover:text-[#1d1d1f] transition-colors mr-1"
         >
-          <Heart weight={inCollection ? "fill" : "regular"} className={`text-[20px] ${inCollection ? "text-[#1d1d1f]" : ""}`} />
+          <span className={`material-symbols-outlined text-[20px] ${inCollection ? "icon-filled text-[#1d1d1f]" : ""}`}>favorite</span>
         </button>
-      </motion.div>
+      </m.div>
     );
   }
 
@@ -142,7 +141,7 @@ export default function MusicTrackCard({
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-[#f5f5f7]">
-            <Disc weight="thin" className="text-black/10 text-[80px]" />
+            <span className="material-symbols-outlined text-black/10 text-[80px]">album</span>
           </div>
         )}
       </div>
@@ -150,21 +149,21 @@ export default function MusicTrackCard({
       {/* Koleksiyonda rozeti */}
       <AnimatePresence>
         {inCollection && (
-          <motion.div
+          <m.div
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
             className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/70 backdrop-blur-2xl saturate-150 flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.08)] border border-white/40 z-10 pointer-events-none"
           >
-            <Heart weight="fill" className="text-[#1d1d1f] text-[18px]" />
-          </motion.div>
+            <span className="material-symbols-outlined icon-filled text-[#1d1d1f] text-[18px]">favorite</span>
+          </m.div>
         )}
       </AnimatePresence>
 
       {/* Default Content (Not expanded) */}
       <AnimatePresence>
         {!showActions && (
-          <motion.div 
+          <m.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
@@ -190,14 +189,14 @@ export default function MusicTrackCard({
                 </div>
               </div>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       {/* Expanded Actions Overlay */}
       <AnimatePresence>
         {showActions && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
@@ -210,7 +209,7 @@ export default function MusicTrackCard({
                onClick={(e) => { e.stopPropagation(); setShowActions(false); }}
                className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-[#1d1d1f] transition-colors"
             >
-                <X weight="bold" className="text-[14px]" />
+                <span className="material-symbols-outlined text-[14px]">close</span>
             </button>
 
             <div className="pt-2 pr-10">
@@ -239,7 +238,7 @@ export default function MusicTrackCard({
                   onClick={() => addListenEvent({ trackId: track.id, reaction: "saved", context })}
                   className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#1DB954]/10 hover:bg-[#1DB954]/20 text-[#1d1d1f] rounded-2xl transition-colors font-semibold text-[14px] tracking-tight"
                 >
-                  <SpotifyLogo weight="fill" className="text-[20px] text-[#1DB954]" />
+                  <SpotifyIcon className="w-5 h-5 text-[#1DB954]" />
                   Spotify'da Aç
                 </a>
               )}
@@ -249,7 +248,7 @@ export default function MusicTrackCard({
                   onClick={handleDislike}
                   className="flex-1 flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-[#86868b] hover:text-[#1d1d1f] shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
                 >
-                  <ThumbsDown weight={reaction === "disliked" ? "fill" : "regular"} className={`text-[18px] ${reaction === "disliked" ? "text-rose-500" : ""}`} />
+                  <span className={`material-symbols-outlined text-[18px] ${reaction === "disliked" ? "icon-filled text-rose-500" : ""}`}>thumb_down</span>
                   Geç
                 </button>
 
@@ -261,7 +260,7 @@ export default function MusicTrackCard({
                       : "bg-[#1d1d1f] hover:bg-black text-white"
                   }`}
                 >
-                  <Heart weight={inCollection ? "fill" : "regular"} className={`text-[18px] ${inCollection ? "text-white" : ""}`} />
+                  <span className={`material-symbols-outlined text-[18px] ${inCollection ? "icon-filled text-white" : ""}`}>favorite</span>
                   {inCollection ? "Kayıtlı" : "Beğen"}
                 </button>
               </div>
@@ -288,7 +287,7 @@ export default function MusicTrackCard({
                 </button>
               )}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 

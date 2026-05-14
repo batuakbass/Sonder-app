@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from "framer-motion";
+import { m, AnimatePresence, useMotionValue, useTransform, PanInfo } from "framer-motion";
 import { useBookStore, BookItem, DiscoverBookItem } from "@/store/useBookStore";
 import BookDnaRadarChart from "@/components/BookDnaRadarChart";
 import MasonryGallery from "@/components/MasonryGallery";
@@ -155,7 +155,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
@@ -225,7 +225,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
           <div className="text-center text-xs text-[#6B7280] py-2">Sonuç bulunamadı.</div>
         )}
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -277,7 +277,7 @@ function BookCard({ item }: { item: BookItem }) {
 
       <AnimatePresence>
         {expanded && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -353,7 +353,7 @@ function BookCard({ item }: { item: BookItem }) {
                 Kaldır
               </button>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -552,7 +552,7 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
       <div className="relative z-20">
         <AnimatePresence mode="wait">
           {!showSearch ? (
-            <motion.button
+            <m.button
               key="open"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -563,7 +563,7 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
             >
               <span className="material-symbols-outlined text-[18px]">search</span>
               <span className="font-sans text-[13px]">Kitap ara ve kütüphaneye ekle...</span>
-            </motion.button>
+            </m.button>
           ) : (
             <SearchPanel key="panel" onClose={() => setShowSearch(false)} />
           )}
@@ -646,7 +646,7 @@ function DiscoverGridCard({ item }: { item: DiscoverBookItem }) {
 
       <AnimatePresence>
         {showReason && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
@@ -676,7 +676,7 @@ function DiscoverGridCard({ item }: { item: DiscoverBookItem }) {
                 Geç
               </button>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -713,7 +713,7 @@ function SwipeCard({
   };
 
   return (
-    <motion.div
+    <m.div
       drag="x"
       dragConstraints={{ left: 0, right: 0 }}
       style={{ x, rotate, aspectRatio: "2/3", touchAction: "pan-y" }}
@@ -734,19 +734,19 @@ function SwipeCard({
         </div>
       )}
 
-      <motion.div
+      <m.div
         style={{ opacity: acceptOpacity }}
         className="absolute top-6 left-6 border-2 border-emerald-400 rounded-lg px-3 py-1 rotate-[-15deg]"
       >
         <span className="font-sans text-emerald-400 text-lg font-bold">EKLE</span>
-      </motion.div>
+      </m.div>
 
-      <motion.div
+      <m.div
         style={{ opacity: rejectOpacity }}
         className="absolute top-6 right-6 border-2 border-rose-400 rounded-lg px-3 py-1 rotate-[15deg]"
       >
         <span className="font-sans text-rose-400 text-lg font-bold">GEÇ</span>
-      </motion.div>
+      </m.div>
 
       <div className="absolute bottom-0 left-0 w-full p-5 bg-gradient-to-t from-[#111827]/80 via-[#111827]/40 to-transparent">
         <h3 className="font-sans text-[18px] text-[#111827] leading-tight">{item.title}</h3>
@@ -755,7 +755,7 @@ function SwipeCard({
           {item.reason}
         </p>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -846,40 +846,40 @@ function DiscoverTab() {
       {/* Loading Animasyonu */}
       <AnimatePresence>
         {loading && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="flex flex-col gap-5"
           >
             <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
-              <motion.div
+              <m.div
                 className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
                 animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
                 transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
               >
-                <motion.span
+                <m.span
                   className="material-symbols-outlined text-[#111827] text-[24px]"
                   animate={{ rotate: 360 }}
                   transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
                 >
                   auto_awesome
-                </motion.span>
-              </motion.div>
+                </m.span>
+              </m.div>
               <div className="text-center">
                 <p className="font-sans text-[16px] text-[#111827] mb-1">DNA'nı analiz ediyorum…</p>
-                <motion.p
+                <m.p
                   className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
                   animate={{ opacity: [0.5, 1, 0.5] }}
                   transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
                 >
                   {userBookDNA ? "Okuma zevkine göre kişisel kitaplar seçiliyor" : "Edebiyat dünyasından seçimler yapılıyor"}
-                </motion.p>
+                </m.p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <motion.div
+                <m.div
                   key={i}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -891,10 +891,10 @@ function DiscoverTab() {
                     <div className="h-2.5 bg-[#E5E7EB] rounded animate-pulse w-4/5" />
                     <div className="h-2 bg-[#E5E7EB] rounded animate-pulse w-3/5" />
                   </div>
-                </motion.div>
+                </m.div>
               ))}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -920,7 +920,7 @@ function DiscoverTab() {
 
       <AnimatePresence mode="wait">
         {discoverQueue.length > 0 && viewMode === "grid" && (
-          <motion.div
+          <m.div
             key="grid"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -942,11 +942,11 @@ function DiscoverTab() {
               colorShiftOnHover={false}
               renderItem={(mItem) => <DiscoverGridCard item={mItem.originalItem as DiscoverBookItem} />}
             />
-          </motion.div>
+          </m.div>
         )}
 
         {discoverQueue.length > 0 && viewMode === "swipe" && (
-          <motion.div
+          <m.div
             key="swipe"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -957,7 +957,7 @@ function DiscoverTab() {
               <>
                 <div className="w-full">
                   <AnimatePresence mode="wait">
-                    <motion.div
+                    <m.div
                       key={currentSwipeItem.googleBooksId}
                       initial={{ opacity: 0, scale: 0.92 }}
                       animate={{ opacity: 1, scale: 1 }}
@@ -969,7 +969,7 @@ function DiscoverTab() {
                         onAccept={() => addFromDiscover(currentSwipeItem)}
                         onReject={() => removeFromDiscoverQueue(currentSwipeItem.googleBooksId)}
                       />
-                    </motion.div>
+                    </m.div>
                   </AnimatePresence>
                 </div>
 
@@ -1004,7 +1004,7 @@ function DiscoverTab() {
                 </button>
               </div>
             )}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>
@@ -1046,7 +1046,7 @@ export default function CuratorBooksView() {
 
       <AnimatePresence mode="wait">
         {activeTab === "archive" ? (
-          <motion.div
+          <m.div
             key="archive"
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -1054,9 +1054,9 @@ export default function CuratorBooksView() {
             transition={{ duration: 0.2 }}
           >
             <ArchiveTab onGoToRead={() => setActiveTab("read")} />
-          </motion.div>
+          </m.div>
         ) : activeTab === "read" ? (
-          <motion.div
+          <m.div
             key="read"
             initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -1064,9 +1064,9 @@ export default function CuratorBooksView() {
             transition={{ duration: 0.2 }}
           >
             <ReadTab onBack={() => setActiveTab("archive")} />
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div
+          <m.div
             key="discover"
             initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -1074,7 +1074,7 @@ export default function CuratorBooksView() {
             transition={{ duration: 0.2 }}
           >
             <DiscoverTab />
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

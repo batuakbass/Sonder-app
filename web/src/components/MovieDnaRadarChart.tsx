@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import type { MovieDNA } from "@/store/useMovieStore";
 
 interface MovieDnaRadarChartProps {
@@ -107,7 +107,7 @@ export default function MovieDnaRadarChart({
 
         {/* DNA data area */}
         {animated ? (
-          <motion.path
+          <m.path
             d={dataPath}
             fill="rgba(17,24,39,0.08)"
             stroke="#111827"
@@ -131,7 +131,7 @@ export default function MovieDnaRadarChart({
         {/* Data points */}
         {dataPoints.map((pt, i) =>
           animated ? (
-            <motion.circle
+            <m.circle
               key={i}
               cx={pt.x} cy={pt.y} r={3}
               fill="#111827"

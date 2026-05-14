@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useStore, FocusTask } from "@/store/useStore";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 
 const TreeSVG = ({ progress }: { progress: number }) => {
   let stage = 1;
@@ -14,34 +14,34 @@ const TreeSVG = ({ progress }: { progress: number }) => {
     <div className="relative w-48 h-48 flex items-end justify-center mb-6">
       <AnimatePresence mode="wait">
         {stage === 1 && (
-          <motion.svg key="stage1" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} className="w-10 h-10 text-[#6B7280] mb-4" viewBox="0 0 24 24" fill="currentColor">
+          <m.svg key="stage1" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} className="w-10 h-10 text-[#6B7280] mb-4" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 22 L12 18 C12 18, 10 16, 12 14 C14 16, 12 18, 12 18 Z" />
             <circle cx="12" cy="12" r="2" />
-          </motion.svg>
+          </m.svg>
         )}
         {stage === 2 && (
-          <motion.svg key="stage2" initial={{ opacity: 0, scale: 0.8, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} className="w-20 h-20 text-[#9CA3AF] mb-4" viewBox="0 0 24 24" fill="none">
+          <m.svg key="stage2" initial={{ opacity: 0, scale: 0.8, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} className="w-20 h-20 text-[#9CA3AF] mb-4" viewBox="0 0 24 24" fill="none">
             <path d="M12 22 L12 12 M12 12 C10 12, 7 10, 7 8 M12 12 C14 12, 17 10, 17 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
             <circle cx="7" cy="7" r="2" fill="currentColor" />
             <circle cx="17" cy="7" r="2" fill="currentColor" />
             <circle cx="12" cy="5" r="2" fill="currentColor" />
-          </motion.svg>
+          </m.svg>
         )}
         {stage === 3 && (
-          <motion.svg key="stage3" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} className="w-32 h-32 text-[#E8C896] mb-2" viewBox="0 0 24 24" fill="none">
+          <m.svg key="stage3" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} className="w-32 h-32 text-[#E8C896] mb-2" viewBox="0 0 24 24" fill="none">
             <path d="M12 22 L12 8 M12 15 L7 11 M12 13 L17 9 M12 8 L8 4 M12 8 L16 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
             <path d="M7 11 C4 9 4 5 7 5 C10 5 10 9 7 11 Z" fill="currentColor" opacity="0.6" />
             <path d="M17 9 C14 7 14 3 17 3 C20 3 20 7 17 9 Z" fill="currentColor" opacity="0.6" />
             <path d="M12 5 C9 5 9 1 12 1 C15 1 15 5 12 5 Z" fill="currentColor" opacity="0.8" />
-          </motion.svg>
+          </m.svg>
         )}
         {stage === 4 && (
-          <motion.svg key="stage4" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="w-48 h-48 text-[#111827]" viewBox="0 0 24 24" fill="none">
+          <m.svg key="stage4" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="w-48 h-48 text-[#111827]" viewBox="0 0 24 24" fill="none">
             <path d="M12 22 L12 8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
             <path d="M12 18 C7 18 3 13 6 8 C8 5 16 5 18 8 C21 13 17 18 12 18 Z" fill="currentColor" opacity="0.9"/>
             <path d="M12 12 C9 12 6 9 8 5 C10 2 14 2 16 5 C18 9 15 12 12 12 Z" fill="currentColor" opacity="0.6"/>
             <path d="M12 7 C10 7 8 5 9 3 C10 1 14 1 15 3 C16 5 14 7 12 7 Z" fill="currentColor" opacity="0.4"/>
-          </motion.svg>
+          </m.svg>
         )}
       </AnimatePresence>
     </div>
@@ -163,7 +163,7 @@ export default function FocusView() {
     };
 
     return (
-      <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col h-full bg-[#F8F9FA] page-enter pb-32">
+      <m.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col h-full bg-[#F8F9FA] page-enter pb-32">
         <div className="flex justify-between items-center px-5 pt-8 pb-3 border-b border-[#E5E7EB] sticky top-0 bg-[#F8F9FA]/95 backdrop-blur-xl z-20">
           <button onClick={() => setShowStats(false)} className="text-[#6B7280] flex items-center gap-1 hover:text-[#111827] transition-colors">
             <span className="material-symbols-outlined text-[20px]">arrow_back</span>
@@ -229,7 +229,7 @@ export default function FocusView() {
             </div>
           </section>
         </div>
-      </motion.div>
+      </m.div>
     );
   }
 
@@ -328,11 +328,11 @@ export default function FocusView() {
             </div>
             <AnimatePresence>
               {showCustomTime && (
-                <motion.form initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} onSubmit={setCustomDuration} className="flex items-center gap-2 mt-2">
+                <m.form initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} onSubmit={setCustomDuration} className="flex items-center gap-2 mt-2">
                   <input type="number" value={customMins} onChange={(e) => setCustomMins(e.target.value)} min="1" max="300" className="w-20 bg-[#F1F5F9] border border-[#E5E7EB] rounded-lg px-3 py-2 text-center text-[15px] font-sans text-[#111827] focus:outline-none" />
                   <span className="font-sans text-[12px] text-[#6B7280]">dk</span>
                   <button type="submit" className="ml-2 bg-[#111827] text-white px-4 py-2 rounded-lg font-sans text-[11px] uppercase tracking-widest font-semibold">Uygula</button>
-                </motion.form>
+                </m.form>
               )}
             </AnimatePresence>
           </div>

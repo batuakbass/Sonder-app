@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from "@/store/useStore";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 
 type Module = "ledger" | "focus" | "vault" | "curator";
 
@@ -41,7 +41,7 @@ export default function BottomNav() {
   const fab = fabConfig[activeModule];
 
   return (
-    <motion.nav
+    <m.nav
       className="md:hidden absolute bottom-0 left-0 w-full z-50 backdrop-blur-xl"
       style={{
         backgroundColor: "oklch(99.5% 0.003 248 / 0.92)",
@@ -54,7 +54,7 @@ export default function BottomNav() {
         {moduleConfig.slice(0, 2).map((mod) => {
           const isActive = activeModule === mod.key;
           return (
-            <motion.button
+            <m.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               transition={{ type: "spring", stiffness: 400, damping: 25 }}
@@ -65,7 +65,7 @@ export default function BottomNav() {
             >
               {/* Üst aktif çizgi */}
               {isActive && (
-                <motion.div
+                <m.div
                   layoutId="bottom-nav-active"
                   className="absolute -top-3 w-5 h-[2px] rounded-full"
                   style={{ backgroundColor: "#111827" }}
@@ -83,12 +83,12 @@ export default function BottomNav() {
               >
                 {t[mod.localeKey]}
               </span>
-            </motion.button>
+            </m.button>
           );
         })}
 
         {/* Merkez FAB */}
-        <motion.button
+        <m.button
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           transition={{ type: "spring", stiffness: 400, damping: 25 }}
@@ -106,13 +106,13 @@ export default function BottomNav() {
               {fab.icon}
             </span>
           </div>
-        </motion.button>
+        </m.button>
 
         {/* Son iki sekme */}
         {moduleConfig.slice(2, 4).map((mod) => {
           const isActive = activeModule === mod.key;
           return (
-            <motion.button
+            <m.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               transition={{ type: "spring", stiffness: 400, damping: 25 }}
@@ -123,7 +123,7 @@ export default function BottomNav() {
             >
               {/* Üst aktif çizgi */}
               {isActive && (
-                <motion.div
+                <m.div
                   layoutId="bottom-nav-active"
                   className="absolute -top-3 w-5 h-[2px] rounded-full"
                   style={{ backgroundColor: "#111827" }}
@@ -141,10 +141,10 @@ export default function BottomNav() {
               >
                 {t[mod.localeKey]}
               </span>
-            </motion.button>
+            </m.button>
           );
         })}
       </div>
-    </motion.nav>
+    </m.nav>
   );
 }

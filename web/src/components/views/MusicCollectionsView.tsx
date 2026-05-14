@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import {
   useMusicStore,
   MusicCollection,
@@ -86,7 +86,7 @@ export default function MusicCollectionsView() {
       <div className="px-5 pt-5 flex flex-col gap-3">
         {/* Boş state */}
         {collections.length === 0 && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             className="py-14 flex flex-col items-center gap-4 text-center"
@@ -107,13 +107,13 @@ export default function MusicCollectionsView() {
               <span className="material-symbols-outlined text-[16px]">add</span>
               İlk Koleksiyonu Oluştur
             </button>
-          </motion.div>
+          </m.div>
         )}
 
         {/* Koleksiyon Listesi (Masonry) */}
         <AnimatePresence>
           {collections.length > 0 && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -181,7 +181,7 @@ export default function MusicCollectionsView() {
                   );
                 }}
               />
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>
@@ -190,14 +190,14 @@ export default function MusicCollectionsView() {
       <AnimatePresence>
         {showCreateModal && (
           <>
-            <motion.div
+            <m.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowCreateModal(false)}
               className="fixed inset-0 bg-[#F8F9FA]/70 backdrop-blur-sm z-40"
             />
-            <motion.div
+            <m.div
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
@@ -253,7 +253,7 @@ export default function MusicCollectionsView() {
 
                   {/* Özel bağlam adı */}
                   {newContext === "custom" && (
-                    <motion.input
+                    <m.input
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: "auto" }}
                       type="text"
@@ -294,7 +294,7 @@ export default function MusicCollectionsView() {
                   Oluştur
                 </button>
               </div>
-            </motion.div>
+            </m.div>
           </>
         )}
       </AnimatePresence>

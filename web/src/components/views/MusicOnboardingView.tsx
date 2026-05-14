@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicArtist } from "@/store/useMusicStore";
 
 // Hazır tür listesi — onboarding için
@@ -120,7 +120,7 @@ export default function MusicOnboardingView() {
         </div>
 
         <AnimatePresence mode="wait">
-          <motion.div
+          <m.div
             key={step}
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -136,7 +136,7 @@ export default function MusicOnboardingView() {
             <p className="font-sans text-[13px] text-[#6B7280] mt-1 leading-relaxed">
               {stepMeta[step].subtitle}
             </p>
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
 
@@ -144,7 +144,7 @@ export default function MusicOnboardingView() {
       <AnimatePresence mode="wait">
         {/* ── Adım 1: Tür Seçimi ── */}
         {step === 1 && (
-          <motion.div
+          <m.div
             key="step1"
             initial={{ opacity: 0, x: 30 }}
             animate={{ opacity: 1, x: 0 }}
@@ -156,7 +156,7 @@ export default function MusicOnboardingView() {
               {MUSIC_GENRES.map((genre, i) => {
                 const isSelected = tasteProfile.favoriteGenres.includes(genre);
                 return (
-                  <motion.button
+                  <m.button
                     key={genre}
                     initial={{ opacity: 0, scale: 0.85 }}
                     animate={{ opacity: 1, scale: 1 }}
@@ -171,7 +171,7 @@ export default function MusicOnboardingView() {
                     `}
                   >
                     {genre}
-                  </motion.button>
+                  </m.button>
                 );
               })}
             </div>
@@ -199,12 +199,12 @@ export default function MusicOnboardingView() {
                 <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
               </button>
             </div>
-          </motion.div>
+          </m.div>
         )}
 
         {/* ── Adım 2: Sanatçı Arama ── */}
         {step === 2 && (
-          <motion.div
+          <m.div
             key="step2"
             initial={{ opacity: 0, x: 30 }}
             animate={{ opacity: 1, x: 0 }}
@@ -236,7 +236,7 @@ export default function MusicOnboardingView() {
               {/* Arama Sonuçları Dropdown */}
               <AnimatePresence>
                 {artistResults.length > 0 && (
-                  <motion.div
+                  <m.div
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 4 }}
@@ -283,7 +283,7 @@ export default function MusicOnboardingView() {
                         </button>
                       );
                     })}
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
 
@@ -301,7 +301,7 @@ export default function MusicOnboardingView() {
                   Eklenenler ({tasteProfile.favoriteArtists.length})
                 </p>
                 {tasteProfile.favoriteArtists.map((artist) => (
-                  <motion.div
+                  <m.div
                     key={artist.id}
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
@@ -333,7 +333,7 @@ export default function MusicOnboardingView() {
                     >
                       <span className="material-symbols-outlined text-[16px]">close</span>
                     </button>
-                  </motion.div>
+                  </m.div>
                 ))}
               </div>
             )}
@@ -382,12 +382,12 @@ export default function MusicOnboardingView() {
                 </button>
               </div>
             </div>
-          </motion.div>
+          </m.div>
         )}
 
         {/* ── Adım 3: Onay ve Tamamlama ── */}
         {step === 3 && (
-          <motion.div
+          <m.div
             key="step3"
             initial={{ opacity: 0, x: 30 }}
             animate={{ opacity: 1, x: 0 }}
@@ -444,13 +444,13 @@ export default function MusicOnboardingView() {
             </div>
 
             {/* Başlat Butonu */}
-            <motion.button
+            <m.button
               onClick={handleFinish}
               whileTap={{ scale: 0.97 }}
               className="w-full py-4 rounded-2xl bg-[#111827] text-white font-sans text-[13px] tracking-[0.2em] uppercase font-semibold shadow-[0_8px_32px_rgba(17,24,39,0.12)] hover:shadow-[0_12px_40px_rgba(17,24,39,0.15)] transition-shadow"
             >
               Keşfetmeye Başla
-            </motion.button>
+            </m.button>
 
             {/* Geri */}
             <button
@@ -460,7 +460,7 @@ export default function MusicOnboardingView() {
               <span className="material-symbols-outlined text-[18px]">arrow_back</span>
               <span className="font-sans text-[12px] tracking-widest uppercase">Geri</span>
             </button>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

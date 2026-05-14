@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import MusicTrackCard from "@/components/MusicTrackCard";
@@ -136,23 +136,23 @@ export default function MusicVibeView() {
       {/* ─── Current Vibe Kartı ─── */}
       <AnimatePresence>
         {vibeLoading ? (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
             className="bg-[#F1F5F9] border border-[#E5E7EB] rounded-2xl px-5 py-4 flex items-center gap-3"
           >
-            <motion.div
+            <m.div
               className="w-8 h-8 rounded-lg bg-[#111827]/10 flex items-center justify-center"
               animate={{ opacity: [0.5, 1, 0.5] }}
               transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut" }}
             >
               <span className="material-symbols-outlined text-[#111827] text-[16px] icon-filled">graphic_eq</span>
-            </motion.div>
+            </m.div>
             <p className="font-sans text-[11px] text-[#6B7280]">Spotify verisi analiz ediliyor…</p>
-          </motion.div>
+          </m.div>
         ) : currentVibe ? (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             className="bg-[#F1F5F9] border border-[#111827]/20 rounded-2xl px-4 py-4 flex flex-col gap-3 relative overflow-hidden"
@@ -207,56 +207,56 @@ export default function MusicVibeView() {
               className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-[#111827]/20 transition-colors disabled:opacity-50"
             >
               {isLoadingRecommendations ? (
-                <motion.span
+                <m.span
                   className="material-symbols-outlined text-[13px] icon-filled"
                   animate={{ rotate: 360 }}
                   transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                 >
                   progress_activity
-                </motion.span>
+                </m.span>
               ) : (
                 <span className="material-symbols-outlined text-[13px] icon-filled">auto_awesome</span>
               )}
               {isLoadingRecommendations ? "Öneriler yükleniyor…" : "Bu Vibe'a Göre Öner"}
             </button>
-          </motion.div>
+          </m.div>
         ) : null}
       </AnimatePresence>
 
       {/* Yükleniyor — Zengin Bekleme Ekranı */}
       {isLoadingRecommendations && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-5">
+        <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-5">
           {/* AI Status Kartı */}
           <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-5 flex flex-col items-center gap-4">
-            <motion.div
+            <m.div
               className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
               animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
               transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
             >
-              <motion.span
+              <m.span
                 className="material-symbols-outlined text-[#111827] text-[24px] icon-filled"
                 animate={{ rotate: 360 }}
                 transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
               >
                 auto_awesome
-              </motion.span>
-            </motion.div>
+              </m.span>
+            </m.div>
             <div className="text-center">
               <p className="font-sans text-[16px] text-[#111827] mb-1">Vibe analiz ediliyor…</p>
-              <motion.p
+              <m.p
                 className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
                 animate={{ opacity: [0.5, 1, 0.5] }}
                 transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
               >
                 Son dinlediklerine göre şarkılar seçiliyor
-              </motion.p>
+              </m.p>
             </div>
           </div>
 
           {/* Skeleton Grid */}
           <div className="grid grid-cols-2 gap-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <motion.div
+              <m.div
                 key={i}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -269,10 +269,10 @@ export default function MusicVibeView() {
                   <div className="h-2.5 bg-[#F1F5F9] rounded animate-pulse w-3/5" />
                 </div>
                 <div className="h-10 border-t border-[#E5E7EB] bg-[#F1F5F9]/50 animate-pulse" />
-              </motion.div>
+              </m.div>
             ))}
           </div>
-        </motion.div>
+        </m.div>
       )}
 
       {/* Hata */}
@@ -295,7 +295,7 @@ export default function MusicVibeView() {
 
       {/* Öneri Listesi */}
       {currentRecommendations && !isLoadingRecommendations && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           className="flex flex-col gap-4"
@@ -326,7 +326,7 @@ export default function MusicVibeView() {
               renderItem={(mItem) => <MusicTrackCard track={mItem.originalItem as MusicTrack} context="discovery" />}
             />
           </div>
-        </motion.div>
+        </m.div>
       )}
     </div>
   );

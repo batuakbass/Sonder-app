@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
 import MusicTrackCard from "@/components/MusicTrackCard";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
@@ -119,13 +119,13 @@ export default function MusicPromptView() {
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#111827] text-white font-sans text-[11px] tracking-[0.12em] uppercase font-semibold disabled:opacity-40 hover:scale-[1.02] active:scale-[0.98] transition-all shadow-[0_4px_20px_rgba(17,24,39,0.15)]"
             >
               {loading ? (
-                <motion.span
+                <m.span
                   className="material-symbols-outlined text-[16px]"
                   animate={{ rotate: 360 }}
                   transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                 >
                   refresh
-                </motion.span>
+                </m.span>
               ) : (
                 <span className="material-symbols-outlined text-[16px] icon-filled">
                   auto_awesome
@@ -139,7 +139,7 @@ export default function MusicPromptView() {
 
       {/* Örnek Promptlar — horizontal scroll chips */}
       {!result && !loading && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           className="mt-5"
@@ -149,7 +149,7 @@ export default function MusicPromptView() {
           </p>
           <div className="flex gap-2 overflow-x-auto no-scrollbar px-5 pb-1">
             {EXAMPLE_PROMPTS.map((ex, i) => (
-              <motion.button
+              <m.button
                 key={i}
                 onClick={() => setPrompt(ex)}
                 whileTap={{ scale: 0.96 }}
@@ -158,16 +158,16 @@ export default function MusicPromptView() {
                 <span className="font-sans text-[11px] text-[#6B7280] hover:text-[#111827] transition-colors whitespace-nowrap">
                   {ex}
                 </span>
-              </motion.button>
+              </m.button>
             ))}
           </div>
-        </motion.div>
+        </m.div>
       )}
 
       {/* Loading Skeleton */}
       <AnimatePresence>
         {loading && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -196,14 +196,14 @@ export default function MusicPromptView() {
                 </div>
               ))}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       {/* Hata */}
       <AnimatePresence>
         {error && !loading && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
@@ -211,14 +211,14 @@ export default function MusicPromptView() {
           >
             <span className="material-symbols-outlined text-rose-500/60 text-[18px]">error_outline</span>
             <p className="font-sans text-[12px] text-[#6B7280]">{error}</p>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       {/* Sonuçlar */}
       <AnimatePresence>
         {result && !loading && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
@@ -251,13 +251,13 @@ export default function MusicPromptView() {
                   className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#1DB954]/10 border border-[#1DB954]/25 text-[#1DB954] hover:bg-[#1DB954]/20 transition-colors font-sans text-[10px] tracking-[0.12em] uppercase disabled:opacity-50"
                 >
                   {savingSpotify ? (
-                    <motion.span
+                    <m.span
                       className="material-symbols-outlined text-[16px]"
                       animate={{ rotate: 360 }}
                       transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                     >
                       refresh
-                    </motion.span>
+                    </m.span>
                   ) : (
                     <span className="material-symbols-outlined text-[16px]">queue_music</span>
                   )}
@@ -282,7 +282,7 @@ export default function MusicPromptView() {
             <div className="grid grid-cols-2 gap-3">
               <AnimatePresence>
                 {result.tracks.map((track, i) => (
-                  <motion.div
+                  <m.div
                     key={track.id}
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -291,11 +291,11 @@ export default function MusicPromptView() {
                     <div className="aspect-square w-full">
                       <MusicTrackCard track={track} context="discovery" />
                     </div>
-                  </motion.div>
+                  </m.div>
                 ))}
               </AnimatePresence>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  motion,
+  m,
   MotionValue,
   useMotionValue,
   useSpring,
@@ -69,7 +69,7 @@ function DockItem({
   const size = useSpring(targetSize, spring);
 
   return (
-    <motion.div
+    <m.div
       ref={ref}
       style={{
         width: size,
@@ -90,7 +90,7 @@ function DockItem({
           ? cloneElement(child as React.ReactElement<{ isHovered?: MotionValue<number> }>, { isHovered })
           : child
       )}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -114,7 +114,7 @@ function DockLabel({ children, className = "", isHovered }: DockLabelProps) {
   return (
     <AnimatePresence>
       {isVisible && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 0 }}
           animate={{ opacity: 1, y: -10 }}
           exit={{ opacity: 0, y: 0 }}
@@ -124,7 +124,7 @@ function DockLabel({ children, className = "", isHovered }: DockLabelProps) {
           style={{ x: "-50%" }}
         >
           {children}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );
@@ -158,8 +158,8 @@ export function MagnificationDock({
   const height = useSpring(heightRow, spring);
 
   return (
-    <motion.div style={{ height, scrollbarWidth: "none" }} className="flex max-w-full items-center justify-center">
-      <motion.div
+    <m.div style={{ height, scrollbarWidth: "none" }} className="flex max-w-full items-center justify-center">
+      <m.div
         onMouseMove={({ pageX }) => {
           isHovered.set(1);
           mouseX.set(pageX);
@@ -188,8 +188,8 @@ export function MagnificationDock({
             <DockLabel>{item.label}</DockLabel>
           </DockItem>
         ))}
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
 

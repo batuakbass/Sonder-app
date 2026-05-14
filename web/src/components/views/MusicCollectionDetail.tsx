@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
 import DnaRadarChart from "@/components/DnaRadarChart";
 import MusicTrackCard from "@/components/MusicTrackCard";
@@ -171,7 +171,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
       <AnimatePresence mode="wait">
         {/* ── Parçalar Sekmesi ── */}
         {activeTab === "tracks" && (
-          <motion.div
+          <m.div
             key="tracks"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -216,7 +216,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
 
               <AnimatePresence>
                 {searchResults.length > 0 && (
-                  <motion.div
+                  <m.div
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
@@ -247,7 +247,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                         </button>
                       );
                     })}
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
             </div>
@@ -255,34 +255,34 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
             {/* DNA Analiz Yükleme Banneri */}
             <AnimatePresence>
               {analyzingId && (
-                <motion.div
+                <m.div
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   className="bg-[#F1F5F9] border border-[#111827]/20 rounded-2xl px-5 py-4 flex flex-col items-center gap-3"
                 >
-                  <motion.div
+                  <m.div
                     className="w-12 h-12 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
                     animate={{ scale: [1, 1.07, 1], opacity: [0.7, 1, 0.7] }}
                     transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut" }}
                   >
-                    <motion.span
+                    <m.span
                       className="material-symbols-outlined text-[#111827] text-[22px] icon-filled"
                       animate={{ rotate: 360 }}
                       transition={{ repeat: Infinity, duration: 2.5, ease: "linear" }}
                     >
                       fingerprint
-                    </motion.span>
-                  </motion.div>
+                    </m.span>
+                  </m.div>
                   <div className="text-center">
                     <p className="font-sans text-[15px] text-[#111827]">DNA analiz ediliyor…</p>
-                    <motion.p
+                    <m.p
                       className="font-sans text-[10px] text-[#6B7280] mt-1"
                       animate={{ opacity: [0.5, 1, 0.5] }}
                       transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
                     >
                       Şarkının müzikal parmak izi çıkarılıyor
-                    </motion.p>
+                    </m.p>
                   </div>
                   {/* Skeleton satırı */}
                   <div className="w-full flex flex-col gap-2 mt-1">
@@ -296,7 +296,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                       </div>
                     ))}
                   </div>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
 
@@ -317,7 +317,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
             ) : (
               <div className="flex flex-col">
                 {tracks.map((track) => (
-                  <motion.div key={track.id} layout className="flex items-center gap-3 py-3.5 border-b border-[#E5E7EB]">
+                  <m.div key={track.id} layout className="flex items-center gap-3 py-3.5 border-b border-[#E5E7EB]">
                     <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 bg-[#F1F5F9] border border-[#E5E7EB]">
                       {track.albumArtUrl
                         ? <img src={track.albumArtUrl} alt={track.title} className="w-full h-full object-cover" />
@@ -333,11 +333,11 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                         </span>
                       ) : analyzingId === track.id ? (
                         <span className="flex items-center gap-1 mt-0.5">
-                          <motion.span
+                          <m.span
                             className="material-symbols-outlined text-[11px] text-[#111827]/60"
                             animate={{ rotate: 360 }}
                             transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                          >refresh</motion.span>
+                          >refresh</m.span>
                           <span className="font-sans text-[9px] text-[#111827]/60">DNA analiz ediliyor…</span>
                         </span>
                       ) : (
@@ -365,16 +365,16 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                         <span className="material-symbols-outlined text-[16px]">remove_circle_outline</span>
                       </button>
                     </div>
-                  </motion.div>
+                  </m.div>
                 ))}
               </div>
             )}
-          </motion.div>
+          </m.div>
         )}
 
         {/* ── DNA ile Bul Sekmesi ── */}
         {activeTab === "find" && (
-          <motion.div
+          <m.div
             key="find"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -406,13 +406,13 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                   disabled={isMatching || matchCountdown !== null}
                   className="flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[12px] tracking-widest uppercase hover:bg-[#111827]/15 transition-colors disabled:opacity-50"
                 >
-                  <motion.span
+                  <m.span
                     className="material-symbols-outlined text-[18px] icon-filled"
                     animate={isMatching ? { rotate: 360 } : {}}
                     transition={isMatching ? { repeat: Infinity, duration: 1, ease: "linear" } : {}}
                   >
                     {isMatching ? "progress_activity" : (matchCountdown !== null ? "timer" : "auto_awesome")}
-                  </motion.span>
+                  </m.span>
                   {isMatching ? "Eşleştiriliyor..." : (matchCountdown !== null ? `Bekleniyor (${matchCountdown}s)` : "DNA ile Şarkı Bul")}
                 </button>
 
@@ -433,7 +433,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                 {/* Yükleniyor — Zengin Bekleme Ekranı */}
                 <AnimatePresence>
                   {isMatching && (
-                    <motion.div
+                    <m.div
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
@@ -441,35 +441,35 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                     >
                       {/* AI Status Kartı */}
                       <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-5 flex flex-col items-center gap-4">
-                        <motion.div
+                        <m.div
                           className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
                           animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
                           transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
                         >
-                          <motion.span
+                          <m.span
                             className="material-symbols-outlined text-[#111827] text-[24px] icon-filled"
                             animate={{ rotate: 360 }}
                             transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
                           >
                             fingerprint
-                          </motion.span>
-                        </motion.div>
+                          </m.span>
+                        </m.div>
                         <div className="text-center">
                           <p className="font-sans text-[16px] text-[#111827] mb-1">DNA eşleştiriliyor…</p>
-                          <motion.p
+                          <m.p
                             className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
                             animate={{ opacity: [0.5, 1, 0.5] }}
                             transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
                           >
                             Koleksiyonun müzikal parmak izine göre sanatçılar aranıyor
-                          </motion.p>
+                          </m.p>
                         </div>
                       </div>
 
                       {/* Skeleton Grid */}
                       <div className="grid grid-cols-2 gap-3">
                         {[1, 2, 3, 4, 5, 6].map((i) => (
-                          <motion.div
+                          <m.div
                             key={i}
                             initial={{ opacity: 0, y: 12 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -482,10 +482,10 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                               <div className="h-2.5 bg-[#F1F5F9] rounded animate-pulse w-3/5" />
                             </div>
                             <div className="h-10 border-t border-[#E5E7EB] bg-[#F1F5F9]/50 animate-pulse" />
-                          </motion.div>
+                          </m.div>
                         ))}
                       </div>
-                    </motion.div>
+                    </m.div>
                   )}
                 </AnimatePresence>
 
@@ -522,7 +522,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                 <div className="grid grid-cols-2 gap-3">
                   <AnimatePresence>
                     {matchResults.map((track, i) => (
-                      <motion.div
+                      <m.div
                         key={track.id}
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -543,13 +543,13 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                             Koleksiyona Ekle
                           </button>
                         )}
-                      </motion.div>
+                      </m.div>
                     ))}
                   </AnimatePresence>
                 </div>
               </>
             )}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -557,9 +557,9 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
       <AnimatePresence>
         {showDelete && (
           <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               onClick={() => setShowDelete(false)} className="fixed inset-0 bg-[#F8F9FA]/70 z-40" />
-            <motion.div
+            <m.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[414px] z-50 bg-[#F1F5F9] border-t border-[#E5E7EB] rounded-t-3xl px-5 pt-6 pb-10"
@@ -579,7 +579,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                   Sil
                 </button>
               </div>
-            </motion.div>
+            </m.div>
           </>
         )}
       </AnimatePresence>

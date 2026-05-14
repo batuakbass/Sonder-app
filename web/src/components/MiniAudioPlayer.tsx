@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
-import { Play, Pause, Spinner } from "@phosphor-icons/react";
 
 interface MiniAudioPlayerProps {
   track: MusicTrack;
@@ -104,23 +103,26 @@ export default function MiniAudioPlayer({ track }: MiniAudioPlayerProps) {
       >
         <AnimatePresence mode="wait">
           {isLoading && isThisTrackActive ? (
-            <motion.div
+            <m.div
               key="loading"
               initial={{ opacity: 0, scale: 0.7 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.7 }}
             >
-               <Spinner className="text-[16px] animate-spin" />
-            </motion.div>
+               <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+            </m.div>
           ) : (
-            <motion.div
+            <m.div
               key={isActive ? "pause" : "play"}
               initial={{ opacity: 0, scale: 0.7 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.7 }}
             >
-              {isActive ? <Pause weight="fill" className="text-[16px]" /> : <Play weight="fill" className="text-[16px]" />}
-            </motion.div>
+              {isActive
+                ? <span className="material-symbols-outlined icon-filled text-[16px]">pause</span>
+                : <span className="material-symbols-outlined icon-filled text-[16px]">play_arrow</span>
+              }
+            </m.div>
           )}
         </AnimatePresence>
         <span className="font-sans text-[11px] font-semibold tracking-wide uppercase">
@@ -136,13 +138,13 @@ export default function MiniAudioPlayer({ track }: MiniAudioPlayerProps) {
 
         {/* Aktif dalga animasyonu */}
         {isActive && (
-          <motion.div
+          <m.div
             className="flex items-center gap-[3px] ml-auto"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
           >
             {[0, 1, 2].map((i) => (
-              <motion.div
+              <m.div
                 key={i}
                 className="w-[2.5px] bg-white rounded-full"
                 animate={{
@@ -156,14 +158,14 @@ export default function MiniAudioPlayer({ track }: MiniAudioPlayerProps) {
                 }}
               />
             ))}
-          </motion.div>
+          </m.div>
         )}
       </button>
 
       {/* Progress Bar — sadece aktif parçada göster */}
       <AnimatePresence>
         {isThisTrackActive && duration > 0 && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
@@ -173,7 +175,7 @@ export default function MiniAudioPlayer({ track }: MiniAudioPlayerProps) {
               {formatTime(currentTime)}
             </span>
             <div className="flex-1 h-[3px] bg-black/[0.06] rounded-full overflow-hidden relative">
-              <motion.div
+              <m.div
                 className="absolute top-0 left-0 h-full bg-[#1d1d1f] rounded-full"
                 style={{ width: `${progress}%` }}
                 transition={{ duration: 0.1 }}
@@ -182,7 +184,7 @@ export default function MiniAudioPlayer({ track }: MiniAudioPlayerProps) {
             <span className="font-sans text-[10px] text-[#86868b] font-medium tabular-nums w-6 text-right">
               {formatTime(duration)}
             </span>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

@@ -6,7 +6,7 @@ import { useStore } from "@/store/useStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import type { Language } from "@/store/locales";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 
 export default function TopHeader() {
   const { t, language, setLanguage } = useStore();
@@ -36,7 +36,7 @@ export default function TopHeader() {
 
   return (
     <div className="md:hidden w-full px-4 pt-4 sticky top-0 z-40">
-      <motion.header
+      <m.header
         className="flex justify-between items-center w-full px-4 py-3 rounded-2xl backdrop-blur-2xl shadow-[0_8px_32px_rgba(17,24,39,0.08)]"
         style={{
           backgroundColor: "rgba(255, 255, 255, 0.65)",
@@ -188,7 +188,7 @@ export default function TopHeader() {
           </>
         )}
       </div>
-      </motion.header>
+      </m.header>
     </div>
   );
 }

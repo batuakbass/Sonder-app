@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import { useSpotifyNowPlaying, type PlaybackError } from "@/hooks/useSpotifyNowPlaying";
@@ -172,7 +172,7 @@ export default function SpotifyPanelView() {
   return (
     <div className="flex flex-col px-5 pt-5 pb-32 gap-5 h-full">
       {/* ─── Now Playing Kartı ─── */}
-      <motion.div
+      <m.div
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         className="bg-white border border-[#111827]/10 rounded-2xl overflow-hidden shadow-[0_2px_14px_rgba(17,24,39,0.04)]"
@@ -239,7 +239,7 @@ export default function SpotifyPanelView() {
         {/* Progress bar */}
         {np.nowPlaying && (
           <div className="h-[3px] bg-[#F1F5F9] overflow-hidden">
-            <motion.div
+            <m.div
               className="h-full bg-[#1DB954]"
               style={{ width: `${progressPct}%` }}
               transition={{ duration: 0.3 }}
@@ -252,7 +252,7 @@ export default function SpotifyPanelView() {
             <p className="font-sans text-[10px] text-amber-800">{playbackErr}</p>
           </div>
         )}
-      </motion.div>
+      </m.div>
 
       {/* ─── Vibe Window Sekmeleri ─── */}
       <div>
@@ -279,24 +279,24 @@ export default function SpotifyPanelView() {
       {/* ─── Vibe Kartı ─── */}
       <AnimatePresence mode="wait">
         {vibeLoading ? (
-          <motion.div
+          <m.div
             key="vibe-loading"
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
             className="bg-[#F1F5F9] border border-[#E5E7EB] rounded-2xl px-5 py-6 flex items-center justify-center gap-3"
           >
-            <motion.span
+            <m.span
               className="material-symbols-outlined text-[#6B7280] text-[18px]"
               animate={{ rotate: 360 }}
               transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }}
             >
               progress_activity
-            </motion.span>
+            </m.span>
             <p className="font-sans text-[11px] text-[#6B7280]">Vibe analiz ediliyor…</p>
-          </motion.div>
+          </m.div>
         ) : vibeError ? (
-          <motion.div
+          <m.div
             key="vibe-error"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -309,9 +309,9 @@ export default function SpotifyPanelView() {
             >
               Tekrar Dene
             </button>
-          </motion.div>
+          </m.div>
         ) : windowData?.vibe ? (
-          <motion.div
+          <m.div
             key={`vibe-${activeWindow}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -369,7 +369,7 @@ export default function SpotifyPanelView() {
               </div>
             )}
 
-            <motion.button
+            <m.button
               onClick={fetchRecommendations}
               disabled={isLoadingRecommendations}
               whileTap={{ scale: 0.95 }}
@@ -377,26 +377,26 @@ export default function SpotifyPanelView() {
               className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-[#111827]/20 transition-colors disabled:opacity-50 relative"
             >
               {isLoadingRecommendations ? (
-                <motion.span
+                <m.span
                   className="material-symbols-outlined text-[13px] icon-filled"
                   animate={{ rotate: 360 }}
                   transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                 >
                   progress_activity
-                </motion.span>
+                </m.span>
               ) : (
                 <span className="material-symbols-outlined text-[13px] icon-filled">auto_awesome</span>
               )}
               {isLoadingRecommendations ? "Öneriler yükleniyor…" : "Bu Vibe'a Göre Öner"}
-            </motion.button>
-          </motion.div>
+            </m.button>
+          </m.div>
         ) : null}
       </AnimatePresence>
 
       {/* ─── Öneri Yükleniyor ─── */}
       <AnimatePresence>
         {isLoadingRecommendations && (
-          <motion.div
+          <m.div
             key="rec-loading"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -404,33 +404,33 @@ export default function SpotifyPanelView() {
             className="flex flex-col gap-5"
           >
             <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
-              <motion.div
+              <m.div
                 className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
                 animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
                 transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
               >
-                <motion.span
+                <m.span
                   className="material-symbols-outlined text-[#111827] text-[24px] icon-filled"
                   animate={{ rotate: 360 }}
                   transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
                 >
                   auto_awesome
-                </motion.span>
-              </motion.div>
+                </m.span>
+              </m.div>
               <div className="text-center">
                 <p className="font-sans text-[16px] text-[#111827] mb-1">Vibe'ına göre seçiyorum…</p>
-                <motion.p
+                <m.p
                   className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
                   animate={{ opacity: [0.5, 1, 0.5] }}
                   transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
                 >
                   Spotify dinleme örüntüne uygun şarkılar bulunuyor
-                </motion.p>
+                </m.p>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <motion.div
+                <m.div
                   key={i}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -443,10 +443,10 @@ export default function SpotifyPanelView() {
                     <div className="h-2.5 bg-[#E5E7EB] rounded animate-pulse w-3/5" />
                   </div>
                   <div className="h-10 border-t border-[#E5E7EB] bg-[#E5E7EB]/50 animate-pulse" />
-                </motion.div>
+                </m.div>
               ))}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -465,7 +465,7 @@ export default function SpotifyPanelView() {
       )}
 
       {currentRecommendations && !isLoadingRecommendations && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-4">
+        <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-4">
           <div className="px-4 py-3.5 bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl flex gap-3">
             <span className="material-symbols-outlined text-[#111827] text-[15px] icon-filled mt-0.5 flex-shrink-0">auto_awesome</span>
             <p className="font-sans text-[11px] text-[#6B7280] leading-relaxed">
@@ -491,7 +491,7 @@ export default function SpotifyPanelView() {
               )}
             />
           </div>
-        </motion.div>
+        </m.div>
       )}
     </div>
   );

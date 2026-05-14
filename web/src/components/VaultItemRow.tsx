@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useMotionValue } from "framer-motion";
+import { m, useMotionValue } from "framer-motion";
 import { Note, useStore } from "@/store/useStore";
 
 interface Props {
@@ -36,7 +36,7 @@ export default function VaultItemRow({ item, onClick }: Props) {
         <span className="material-symbols-outlined text-red-500 opacity-60">delete</span>
       </div>
 
-      <motion.div
+      <m.div
         ref={containerRef}
         drag="x"
         dragConstraints={{ left: 0, right: 0 }}
@@ -88,7 +88,7 @@ export default function VaultItemRow({ item, onClick }: Props) {
         {item.isPinned && (
           <span className="material-symbols-outlined text-[#111827] text-[14px] icon-filled ml-2 flex-shrink-0">push_pin</span>
         )}
-      </motion.div>
+      </m.div>
     </div>
   );
 }

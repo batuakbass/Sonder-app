@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import dynamic from "next/dynamic";
+import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore } from "@/store/useMusicStore";
-import MusicOnboardingView from "@/components/views/MusicOnboardingView";
-import MusicDiscoveryView from "@/components/views/MusicDiscoveryView";
-import MusicCollectionsView from "@/components/views/MusicCollectionsView";
-import MusicPromptView from "@/components/views/MusicPromptView";
-import SpotifyPanelView from "@/components/views/SpotifyPanelView";
+
+const MusicOnboardingView = dynamic(() => import("@/components/views/MusicOnboardingView"), { ssr: false });
+const MusicDiscoveryView = dynamic(() => import("@/components/views/MusicDiscoveryView"), { ssr: false });
+const MusicCollectionsView = dynamic(() => import("@/components/views/MusicCollectionsView"), { ssr: false });
+const MusicPromptView = dynamic(() => import("@/components/views/MusicPromptView"), { ssr: false });
+const SpotifyPanelView = dynamic(() => import("@/components/views/SpotifyPanelView"), { ssr: false });
 
 type MusicTab = "discover" | "vibe" | "prompt" | "collections";
 
@@ -52,7 +54,7 @@ export default function CuratorMusicView() {
                 {tab.label}
               </span>
               {activeTab === tab.key && (
-                <motion.div
+                <m.div
                   layoutId="tab-indicator"
                   className="absolute bottom-0 left-4 right-4 h-[2px] rounded-full"
                   style={{ backgroundColor: "oklch(18% 0.012 256)" }}
@@ -66,7 +68,7 @@ export default function CuratorMusicView() {
 
       <AnimatePresence mode="wait">
         {activeTab === "discover" && (
-          <motion.div
+          <m.div
             key="discover"
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -77,10 +79,10 @@ export default function CuratorMusicView() {
             {tasteProfile.onboardingCompleted
               ? <MusicDiscoveryView />
               : <MusicOnboardingView />}
-          </motion.div>
+          </m.div>
         )}
         {activeTab === "vibe" && (
-          <motion.div
+          <m.div
             key="vibe"
             initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -89,10 +91,10 @@ export default function CuratorMusicView() {
             className="flex-1"
           >
             <SpotifyPanelView />
-          </motion.div>
+          </m.div>
         )}
         {activeTab === "prompt" && (
-          <motion.div
+          <m.div
             key="prompt"
             initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -101,10 +103,10 @@ export default function CuratorMusicView() {
             className="flex-1"
           >
             <MusicPromptView />
-          </motion.div>
+          </m.div>
         )}
         {activeTab === "collections" && (
-          <motion.div
+          <m.div
             key="collections"
             initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -113,7 +115,7 @@ export default function CuratorMusicView() {
             className="flex-1"
           >
             <MusicCollectionsView />
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

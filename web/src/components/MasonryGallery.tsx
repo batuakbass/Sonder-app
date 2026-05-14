@@ -1,11 +1,7 @@
 "use client";
 
-/**
- * MasonryGallery - A high-performance, GSAP-powered Masonry layout component.
- */
-
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { gsap } from 'gsap';
+import { m, type Easing } from 'framer-motion';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -79,7 +75,7 @@ interface GridItem extends MasonryItem {
 
 export interface MasonryGalleryProps {
   items: MasonryItem[];
-  ease?: string;
+  ease?: Easing;
   duration?: number;
   stagger?: number;
   animateFrom?: 'bottom' | 'top' | 'left' | 'right' | 'center' | 'random';
@@ -94,7 +90,7 @@ export interface MasonryGalleryProps {
 
 export const MasonryGallery: React.FC<MasonryGalleryProps> = ({
   items,
-  ease = 'power3.out',
+  ease = 'easeOut' as Easing,
   duration = 0.6,
   stagger = 0.05,
   animateFrom = 'bottom',
@@ -114,26 +110,23 @@ export const MasonryGallery: React.FC<MasonryGalleryProps> = ({
 
   const [containerRef, { width }] = useMeasure<HTMLDivElement>();
   const [imagesReady, setImagesReady] = useState(false);
-  const hasMounted = useRef(false);
+  const seenIds = useRef(new Set<string>());
 
-  const getInitialPosition = (item: GridItem) => {
-    const containerRect = containerRef.current?.getBoundingClientRect();
-    if (!containerRect) return { x: item.x, y: item.y };
-
-    let direction = animateFrom;
+  const getEntryPosition = (item: GridItem): { x: number; y: number } => {
+    let direction: string = animateFrom;
     if (animateFrom === 'random') {
       const dirs = ['top', 'bottom', 'left', 'right'];
-      direction = dirs[Math.floor(Math.random() * dirs.length)] as any;
+      direction = dirs[Math.floor(Math.random() * dirs.length)];
     }
-
+    const containerRect = containerRef.current?.getBoundingClientRect();
     switch (direction) {
       case 'top': return { x: item.x, y: -200 };
-      case 'bottom': return { x: item.x, y: window.innerHeight + 200 };
+      case 'bottom': return { x: item.x, y: (typeof window !== 'undefined' ? window.innerHeight : 800) + 200 };
       case 'left': return { x: -200, y: item.y };
-      case 'right': return { x: window.innerWidth + 200, y: item.y };
+      case 'right': return { x: (typeof window !== 'undefined' ? window.innerWidth : 1200) + 200, y: item.y };
       case 'center': return {
-        x: containerRect.width / 2 - item.w / 2,
-        y: containerRect.height / 2 - item.h / 2
+        x: containerRect ? containerRect.width / 2 - item.w / 2 : item.x,
+        y: containerRect ? containerRect.height / 2 - item.h / 2 : item.y,
       };
       default: return { x: item.x, y: item.y + 100 };
     }
@@ -147,14 +140,14 @@ export const MasonryGallery: React.FC<MasonryGalleryProps> = ({
     if (!width || items.length === 0) return { grid: [] as GridItem[], containerHeight: 0 };
 
     const colHeights = new Array(columns).fill(0);
-    const gap = 16; 
+    const gap = 16;
     const totalGaps = (columns - 1) * gap;
     const columnWidth = (width - totalGaps) / columns;
 
     const gridItems = items.map(child => {
       const col = colHeights.indexOf(Math.min(...colHeights));
       const x = col * (columnWidth + gap);
-      const height = (child.height / 400) * columnWidth; 
+      const height = (child.height / 400) * columnWidth;
       const y = colHeights[col];
       colHeights[col] += height + gap;
       return { ...child, x, y, w: columnWidth, h: height };
@@ -163,120 +156,73 @@ export const MasonryGallery: React.FC<MasonryGalleryProps> = ({
     return { grid: gridItems, containerHeight: Math.max(...colHeights) };
   }, [columns, items, width]);
 
-  useLayoutEffect(() => {
-    if (!imagesReady || !grid.length) return;
-
-    grid.forEach((item, index) => {
-      const element = document.querySelector(`[data-key="${item.id}"]`);
-      if (!element) return;
-
-      const animProps = { x: item.x, y: item.y, width: item.w, height: item.h };
-
-      if (!hasMounted.current) {
-        const start = getInitialPosition(item);
-        gsap.fromTo(
-          element,
-          {
-            opacity: 0,
-            x: start.x,
-            y: start.y,
-            width: item.w,
-            height: item.h,
-            ...(blurToFocus && { filter: 'blur(20px)' })
-          },
-          {
-            opacity: 1,
-            ...animProps,
-            ...(blurToFocus && { filter: 'blur(0px)' }),
-            duration: 1.2,
-            ease: 'power3.out',
-            delay: index * stagger
-          }
-        );
-      } else {
-        gsap.to(element, {
-          ...animProps,
-          duration,
-          ease,
-          overwrite: 'auto'
-        });
-      }
-    });
-
-    if (grid.length > 0) hasMounted.current = true;
-  }, [grid, imagesReady, stagger, animateFrom, blurToFocus, duration, ease]);
-
-  const handleMouseEnter = (id: string, element: HTMLElement) => {
-    if (scaleOnHover) {
-      gsap.to(element, {
-        scale: hoverScale,
-        duration: 0.4,
-        ease: 'power2.out'
-      });
-    }
-    if (colorShiftOnHover) {
-      const overlay = element.querySelector('.color-overlay');
-      if (overlay) gsap.to(overlay, { opacity: 0.3, duration: 0.4 });
-    }
-  };
-
-  const handleMouseLeave = (id: string, element: HTMLElement) => {
-    if (scaleOnHover) {
-      gsap.to(element, {
-        scale: 1,
-        duration: 0.4,
-        ease: 'power2.out'
-      });
-    }
-    if (colorShiftOnHover) {
-      const overlay = element.querySelector('.color-overlay');
-      if (overlay) gsap.to(overlay, { opacity: 0, duration: 0.4 });
-    }
-  };
-
   return (
     <div
       ref={containerRef}
       className={cn('relative w-full', className)}
       style={{ height: containerHeight, minHeight: '400px' }}
     >
-      {grid.map(item => (
-        <div
-          key={item.id}
-          data-key={item.id}
-          className={cn(
-            'absolute overflow-hidden cursor-pointer rounded-2xl transition-shadow shadow-md hover:shadow-2xl hover:shadow-[#111827]/10',
-            itemClassName
-          )}
-          style={{
-            willChange: 'transform, width, height, opacity, filter',
-            border: '1px solid rgba(255,255,255,0.4)',
-          }}
-          onClick={() => {
-            if (!renderItem && item.url) window.open(item.url, '_blank', 'noopener');
-          }}
-          onMouseEnter={e => handleMouseEnter(item.id, e.currentTarget)}
-          onMouseLeave={e => handleMouseLeave(item.id, e.currentTarget)}
-        >
-          {renderItem ? renderItem(item) : (
-            <>
-              <div
-                className="w-full h-full bg-cover bg-center bg-no-repeat"
-                style={{ backgroundImage: `url(${item.img})` }}
-              >
-                {colorShiftOnHover && (
-                  <div className="color-overlay absolute inset-0 bg-gradient-to-tr from-black/40 to-black/10 opacity-0 pointer-events-none transition-opacity" />
-                )}
-              </div>
-              {item.title && (
-                <div className="absolute bottom-0 left-0 right-0 p-4 pt-12 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 hover:opacity-100 transition-opacity duration-300">
-                  <p className="text-white text-[11px] font-bold uppercase tracking-[0.1em]">{item.title}</p>
+      {imagesReady && grid.map((item, index) => {
+        const isNew = !seenIds.current.has(item.id);
+        if (isNew) seenIds.current.add(item.id);
+        const entry = isNew ? getEntryPosition(item) : null;
+
+        return (
+          <m.div
+            key={item.id}
+            initial={isNew ? {
+              x: entry!.x,
+              y: entry!.y,
+              width: item.w,
+              height: item.h,
+              opacity: 0,
+              ...(blurToFocus ? { filter: 'blur(20px)' } : {}),
+            } : false}
+            animate={{
+              x: item.x,
+              y: item.y,
+              width: item.w,
+              height: item.h,
+              opacity: 1,
+              ...(blurToFocus ? { filter: 'blur(0px)' } : {}),
+            }}
+            transition={isNew
+              ? { duration: 1.2, delay: index * stagger, ease: 'easeOut' }
+              : { duration, ease }
+            }
+            whileHover={scaleOnHover ? { scale: hoverScale } : undefined}
+            className={cn(
+              'absolute overflow-hidden cursor-pointer rounded-2xl transition-shadow shadow-md hover:shadow-2xl hover:shadow-[#111827]/10 group',
+              itemClassName
+            )}
+            style={{
+              willChange: 'transform, width, height, opacity, filter',
+              border: '1px solid rgba(255,255,255,0.4)',
+            }}
+            onClick={() => {
+              if (!renderItem && item.url) window.open(item.url, '_blank', 'noopener');
+            }}
+          >
+            {renderItem ? renderItem(item) : (
+              <>
+                <div
+                  className="w-full h-full bg-cover bg-center bg-no-repeat"
+                  style={{ backgroundImage: `url(${item.img})` }}
+                >
+                  {colorShiftOnHover && (
+                    <div className="absolute inset-0 bg-gradient-to-tr from-black/40 to-black/10 opacity-0 group-hover:opacity-30 pointer-events-none transition-opacity" />
+                  )}
                 </div>
-              )}
-            </>
-          )}
-        </div>
-      ))}
+                {item.title && (
+                  <div className="absolute bottom-0 left-0 right-0 p-4 pt-12 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 hover:opacity-100 transition-opacity duration-300">
+                    <p className="text-white text-[11px] font-bold uppercase tracking-[0.1em]">{item.title}</p>
+                  </div>
+                )}
+              </>
+            )}
+          </m.div>
+        );
+      })}
     </div>
   );
 };

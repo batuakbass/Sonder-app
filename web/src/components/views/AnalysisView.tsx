@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useStore } from "@/store/useStore";
 import { formatMoney } from "@/store/utils";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 
 export default function AnalysisView() {
   const { monthlyLimit, updateMonthlyLimit, transactions, t } = useStore();
@@ -77,7 +77,7 @@ export default function AnalysisView() {
                 strokeWidth={strokeWidth}
               />
               {/* Progress Circle */}
-              <motion.circle
+              <m.circle
                 cx="120" cy="120" r={radius}
                 fill="transparent"
                 stroke="url(#goldGradient)"

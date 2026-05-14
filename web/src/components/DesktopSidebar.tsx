@@ -2,7 +2,7 @@
 
 import { useStore } from "@/store/useStore";
 import type { Language } from "@/store/locales";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import { useAuthStore } from "@/store/useAuthStore";
 
@@ -39,7 +39,7 @@ function SidebarItem({
   onClick: () => void; 
 }) {
   return (
-    <motion.button
+    <m.button
       whileHover={{ scale: 1.06, x: 4 }}
       whileTap={{ scale: 0.97 }}
       transition={{ type: "spring", stiffness: 400, damping: 20 }}
@@ -55,7 +55,7 @@ function SidebarItem({
         {mod.icon}
       </span>
       <span className="font-sans text-[13px] font-medium tracking-wide">{mod.label}</span>
-    </motion.button>
+    </m.button>
   );
 }
 
