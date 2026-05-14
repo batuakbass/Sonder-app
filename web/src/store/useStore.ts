@@ -82,6 +82,8 @@ interface AppState {
   userId: string | null;
   isHydrated: boolean;
   loadFromSupabase: (userId: string) => Promise<void>;
+  /** Farklı kullanıcıya geçişte user-scoped state'i temizler (dil dahil UI tercihleri korunur). */
+  resetForNewUser: () => void;
 
   // i18n
   language: Language;
@@ -205,6 +207,24 @@ export const useStore = create<AppState>()(
   // Supabase sync
   userId: null,
   isHydrated: false,
+
+  resetForNewUser: () => {
+    // Sadece user-scoped veriler. UI tercihleri (language, activeModule vb.) korunur.
+    set({
+      userId: null,
+      isHydrated: false,
+      cashBalance: 0,
+      monthlyLimit: 0,
+      transactions: [],
+      goals: [],
+      investments: [],
+      notes: [],
+      vaultCategories: [],
+      focusSessions: [],
+      focusTasks: [],
+      curatorItems: [],
+    });
+  },
 
   loadFromSupabase: async (userId: string) => {
     const sb = getSupabaseClient();

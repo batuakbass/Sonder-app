@@ -53,6 +53,7 @@ interface SeriesState {
   isHydrated: boolean;
 
   loadFromSupabase: (userId: string) => Promise<void>;
+  resetForNewUser: () => void;
 
   addSeries: (series: Omit<SeriesItem, "id">) => Promise<void>;
   removeSeries: (id: string) => Promise<void>;
@@ -159,6 +160,16 @@ export const useSeriesStore = create<SeriesState>()(
   discoverQueue: [],
   rejectedSeries: [],
   isHydrated: false,
+
+  resetForNewUser: () => {
+    set({
+      seriesLibrary: [],
+      userSeriesDNA: null,
+      discoverQueue: [],
+      rejectedSeries: [],
+      isHydrated: false,
+    });
+  },
 
   loadFromSupabase: async (userId) => {
     const supabase = getSupabaseClient();

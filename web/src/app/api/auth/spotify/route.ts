@@ -1,16 +1,33 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function GET() {
+/**
+ * Spotify OAuth başlatıcı.
+ *
+ * redirect_uri request origin'inden dinamik üretilir — böylece prod/dev fark
+ * etmez ve SPOTIFY_REDIRECT_URI env hatası riski ortadan kalkar.
+ *
+ * KOŞUL: Spotify Developer Dashboard → App Settings → Redirect URIs'te
+ *        hem production hem `http://127.0.0.1:3000/api/auth/spotify/callback`
+ *        kayıtlı olmalı.
+ */
+export async function GET(req: NextRequest) {
   const clientId = process.env.SPOTIFY_CLIENT_ID!;
-  const redirectUri = process.env.SPOTIFY_REDIRECT_URI!;
+  const origin = new URL(req.url).origin;
+  const redirectUri = `${origin}/api/auth/spotify/callback`;
 
   const scopes = [
     "user-top-read",
     "user-read-recently-played",
     "playlist-modify-private",
     "playlist-modify-public",
+    "playlist-read-private",
+    "playlist-read-collaborative",
     "user-read-private",
     "user-read-email",
+    "user-read-playback-state",
+    "user-read-currently-playing",
+    "user-library-modify",
+    "user-modify-playback-state",
   ].join(" ");
 
   const state = Math.random().toString(36).substring(2, 15);

@@ -71,8 +71,6 @@ export default function DesktopSidebar() {
   const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle);
   const signOut = useAuthStore((s) => s.signOut);
 
-  const provider =
-    (user?.app_metadata as { provider?: string } | undefined)?.provider ?? null;
   const userMeta = user?.user_metadata ?? {};
   const displayName: string =
     (userMeta.full_name as string) ||
@@ -271,13 +269,7 @@ export default function DesktopSidebar() {
               className="font-sans text-[9px] tracking-wide mt-0.5 truncate"
               style={{ color: "oklch(62% 0.007 256)" }}
             >
-              {user
-                ? provider === "spotify"
-                  ? "Spotify ile bağlı"
-                  : provider === "google"
-                    ? "Google ile bağlı"
-                    : "LifeOS v2"
-                : "Misafir"}
+              {user ? "Google ile bağlı" : "Misafir — yerel mod"}
             </p>
           </div>
         </div>

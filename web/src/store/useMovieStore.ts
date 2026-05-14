@@ -53,6 +53,8 @@ interface MovieState {
   isHydrated: boolean;
 
   loadFromSupabase: (userId: string) => Promise<void>;
+  /** Farklı kullanıcıya geçişte (User A → User B) state'i temizler. Persist storage da silinir. */
+  resetForNewUser: () => void;
 
   addMovie: (movie: Omit<MovieItem, "id">) => Promise<void>;
   removeMovie: (id: string) => Promise<void>;
@@ -167,6 +169,17 @@ export const useMovieStore = create<MovieState>()(
   discoverQueue: [],
   rejectedMovies: [],
   isHydrated: false,
+
+  // ── Farklı kullanıcıya geçiş: önceki user'ın verisi sızmasın ─────────────
+  resetForNewUser: () => {
+    set({
+      movieLibrary: [],
+      userMovieDNA: null,
+      discoverQueue: [],
+      rejectedMovies: [],
+      isHydrated: false,
+    });
+  },
 
   // ── Supabase'den yükle (merge: lokal-only öğeleri kaybetme) ────────────────
   loadFromSupabase: async (userId) => {

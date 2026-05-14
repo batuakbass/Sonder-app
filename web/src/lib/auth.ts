@@ -1,6 +1,43 @@
 import { NextRequest } from "next/server";
-import { createServerClient } from "@supabase/ssr";
-import type { User } from "@supabase/supabase-js";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+
+/**
+ * Spotify gibi entegrasyonlar için: gerçek Supabase user'ı dön ya da null.
+ * `requireAuth`'tan farklı olarak guest sentetik user üretmez.
+ *
+ * `setCookie` parametresi callback route'larında token refresh sırasında
+ * cookie güncellenebilsin diye verilir (response cookie writer).
+ */
+export async function getSupabaseUser(
+  request: NextRequest,
+  setCookie?: (name: string, value: string, options: CookieOptions) => void
+): Promise<{ user: User | null; supabase: SupabaseClient }> {
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          if (!setCookie) return;
+          cookiesToSet.forEach(({ name, value, options }) =>
+            setCookie(name, value, options)
+          );
+        },
+      },
+    }
+  );
+
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    return { user: user ?? null, supabase };
+  } catch {
+    return { user: null, supabase };
+  }
+}
 
 /**
  * API rotalarında Supabase session kontrolü.

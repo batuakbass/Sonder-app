@@ -48,6 +48,7 @@ interface BookState {
   isHydrated: boolean;
 
   loadFromSupabase: (userId: string) => Promise<void>;
+  resetForNewUser: () => void;
 
   addBook: (book: Omit<BookItem, "id">) => Promise<void>;
   removeBook: (id: string) => Promise<void>;
@@ -107,6 +108,15 @@ export const useBookStore = create<BookState>()(
   userBookDNA: null,
   discoverQueue: [],
   isHydrated: false,
+
+  resetForNewUser: () => {
+    set({
+      bookLibrary: [],
+      userBookDNA: null,
+      discoverQueue: [],
+      isHydrated: false,
+    });
+  },
 
   loadFromSupabase: async (userId) => {
     const supabase = getSupabaseClient();

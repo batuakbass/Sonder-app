@@ -137,6 +137,8 @@ interface MusicState {
   userId: string | null;
   isHydrated: boolean;
   loadFromSupabase: (userId: string) => Promise<void>;
+  /** Farklı kullanıcıya geçişte user-scoped müzik verisini temizler. Spotify cookie state'i ayrı katmanda yaşadığı için ona dokunulmaz — useSpotifySession yeniden probe eder. */
+  resetForNewUser: () => void;
 
   // Spotify
   spotifyConnected: boolean;
@@ -290,6 +292,22 @@ export const useMusicStore = create<MusicState>()(
   // Supabase sync
   userId: null,
   isHydrated: false,
+
+  resetForNewUser: () => {
+    // User-scoped müzik verisini temizle. Spotify connection state'i (spotifyConnected,
+    // spotifyUser) cookie tabanlı ve kullanıcıdan bağımsız — useSpotifySession yeniden probe eder.
+    set({
+      userId: null,
+      isHydrated: false,
+      tasteProfile: { ...defaultProfile, profileCreatedAt: new Date().toISOString(), lastUpdatedAt: new Date().toISOString() },
+      trackLibrary: {},
+      musicCollection: [],
+      collections: [],
+      listenHistory: [],
+      activeCollectionId: null,
+      currentVibe: null,
+    });
+  },
 
   loadFromSupabase: async (userId: string) => {
     const sb = getSupabaseClient();

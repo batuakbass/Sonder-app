@@ -10,7 +10,6 @@ interface AuthState {
   isLoading: boolean;
 
   initialize: () => Promise<() => void>;
-  signInWithSpotify: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -47,34 +46,6 @@ export const useAuthStore = create<AuthState>()((set) => ({
 
     // Cleanup fonksiyonunu döndür (AuthProvider unmount'ta çağırır)
     return () => subscription.unsubscribe();
-  },
-
-  signInWithSpotify: async () => {
-    const supabase = getSupabaseClient();
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-
-    await supabase.auth.signInWithOAuth({
-      provider: "spotify",
-      options: {
-        redirectTo: `${origin}/api/auth/callback`,
-        scopes: [
-          "user-top-read",
-          "user-read-recently-played",
-          "playlist-modify-private",
-          "playlist-modify-public",
-          "playlist-read-private",
-          "playlist-read-collaborative",
-          "user-read-private",
-          "user-read-email",
-          "user-read-playback-state",
-          "user-read-currently-playing",
-
-          "user-library-modify",
-          "user-modify-playback-state",
-        ].join(" "),
-      },
-    });
   },
 
   signInWithGoogle: async () => {
