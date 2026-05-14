@@ -168,40 +168,63 @@ export const useMovieStore = create<MovieState>()(
   rejectedMovies: [],
   isHydrated: false,
 
-  // ── Supabase'den yükle ─────────────────────────────────────────────────────
+  // ── Supabase'den yükle (merge: lokal-only öğeleri kaybetme) ────────────────
   loadFromSupabase: async (userId) => {
     const supabase = getSupabaseClient();
+    // Postgrest default 1000 satır ile sınırlı — explicit yüksek limit
     const { data, error } = await supabase
       .from("movies")
       .select("*")
       .eq("user_id", userId)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(5000);
 
     if (error) {
-      console.error("[useMovieStore] loadFromSupabase hatası:", error.message);
+      console.error("[useMovieStore] loadFromSupabase hatası:", error.message, error);
       set({ isHydrated: true });
       return;
     }
 
-    if (!data?.length) {
-      // Supabase boş — local veriyi koru, varsa Supabase'e yükle
-      set({ isHydrated: true });
-      const local = get().movieLibrary;
-      if (local.length > 0) {
-        local.forEach((m) => {
-          supabase.from("movies").upsert({
-            id: m.id, user_id: userId, tmdb_id: m.tmdbId, title: m.title,
-            poster_url: m.posterUrl, year: m.year, overview: m.overview,
-            status: m.status, rating: m.rating ?? null, dna: m.dna ?? null,
-          }).then(undefined, () => {});
-        });
-      }
-      return;
-    }
+    const remote: MovieItem[] = (data ?? []).map(rowToMovie);
+    const local = get().movieLibrary;
+    const remoteIds = new Set(remote.map((m) => m.tmdbId));
 
-    const movies = data.map(rowToMovie);
-    set({ movieLibrary: movies, isHydrated: true });
+    // Local'de olup remote'da olmayan: henüz upload edilmemiş, koru ve upload et
+    const localOnly = local.filter((m) => !remoteIds.has(m.tmdbId));
+
+    // Merge: remote öncelikli (cross-device source of truth) + lokal-only
+    const merged = [...remote, ...localOnly];
+    set({ movieLibrary: merged, isHydrated: true });
     get().recomputeUserDNA();
+
+    if (localOnly.length > 0) {
+      // Lokal-only'leri chunk'lar halinde upload et
+      const rows = localOnly.map((m) => ({
+        id: m.id, user_id: userId, tmdb_id: m.tmdbId, title: m.title,
+        poster_url: m.posterUrl, year: m.year, overview: m.overview,
+        status: m.status, rating: m.rating ?? null, dna: m.dna ?? null,
+        user_meta: userMetaPayload(m),
+      }));
+      const CHUNK = 50;
+      let userMetaMissing = false;
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const slice = rows.slice(i, i + CHUNK);
+        const payload = userMetaMissing
+          ? slice.map(({ user_meta: _, ...rest }) => rest)
+          : slice;
+        const { error: upErr } = await supabase.from("movies").upsert(payload);
+        if (upErr) {
+          if (/user_meta/i.test(upErr.message || "") && !userMetaMissing) {
+            userMetaMissing = true;
+            const fallback = slice.map(({ user_meta: _, ...rest }) => rest);
+            const { error: e2 } = await supabase.from("movies").upsert(fallback);
+            if (e2) console.error("[useMovieStore] localOnly upload (fallback):", e2.message);
+          } else {
+            console.error("[useMovieStore] localOnly upload hata:", upErr.message);
+          }
+        }
+      }
+    }
   },
 
   // ── CRUD ──────────────────────────────────────────────────────────────────
@@ -410,21 +433,39 @@ export const useMovieStore = create<MovieState>()(
     set((state) => ({ movieLibrary: [...withIds, ...state.movieLibrary] }));
     get().recomputeUserDNA();
 
-    // Sync to Supabase in batch
+    // Sync to Supabase in chunks (büyük batch'ler zaman aşımına uğruyor,
+    // ve tek bir geçersiz satır tüm batch'i reddediyor).
     const supabase = getSupabaseClient();
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
+      const userId = session.user.id;
       const rows = withIds.map((m) => ({
-        id: m.id, user_id: session.user.id, tmdb_id: m.tmdbId, title: m.title,
+        id: m.id, user_id: userId, tmdb_id: m.tmdbId, title: m.title,
         poster_url: m.posterUrl, year: m.year, overview: m.overview,
         status: m.status, rating: m.rating ?? null, dna: m.dna ?? null,
         user_meta: userMetaPayload(m),
       }));
-      // Try with user_meta; if the column doesn't exist yet, fall back to stripped payload.
-      const { error } = await supabase.from("movies").upsert(rows);
-      if (error && /user_meta/i.test(error.message || "")) {
-        const fallbackRows = rows.map(({ user_meta: _, ...rest }) => rest);
-        await supabase.from("movies").upsert(fallbackRows).then(undefined, () => {});
+
+      const CHUNK = 50;
+      let userMetaMissing = false;
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const slice = rows.slice(i, i + CHUNK);
+        const payload = userMetaMissing
+          ? slice.map(({ user_meta: _, ...rest }) => rest)
+          : slice;
+        const { error } = await supabase.from("movies").upsert(payload);
+        if (error) {
+          if (/user_meta/i.test(error.message || "") && !userMetaMissing) {
+            userMetaMissing = true;
+            const fallback = slice.map(({ user_meta: _, ...rest }) => rest);
+            const { error: err2 } = await supabase.from("movies").upsert(fallback);
+            if (err2) {
+              console.error("[useMovieStore] importMovies upsert hata (fallback):", err2.message, err2);
+            }
+          } else {
+            console.error("[useMovieStore] importMovies upsert hata:", error.message, error);
+          }
+        }
       }
     }
 

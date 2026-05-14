@@ -166,32 +166,51 @@ export const useSeriesStore = create<SeriesState>()(
       .from("series")
       .select("*")
       .eq("user_id", userId)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(5000);
 
     if (error) {
-      console.error("[useSeriesStore] loadFromSupabase hatası:", error.message);
+      console.error("[useSeriesStore] loadFromSupabase hatası:", error.message, error);
       set({ isHydrated: true });
       return;
     }
 
-    if (!data?.length) {
-      set({ isHydrated: true });
-      const local = get().seriesLibrary;
-      if (local.length > 0) {
-        local.forEach((s) => {
-          supabase.from("series").upsert({
-            id: s.id, user_id: userId, tmdb_id: s.tmdbId, title: s.title,
-            poster_url: s.posterUrl, year: s.year, overview: s.overview,
-            status: s.status, rating: s.rating ?? null, dna: s.dna ?? null,
-          }).then(undefined, () => {});
-        });
-      }
-      return;
-    }
+    const remote: SeriesItem[] = (data ?? []).map(rowToSeries);
+    const local = get().seriesLibrary;
+    const remoteIds = new Set(remote.map((s) => s.tmdbId));
+    const localOnly = local.filter((s) => !remoteIds.has(s.tmdbId));
 
-    const series = data.map(rowToSeries);
-    set({ seriesLibrary: series, isHydrated: true });
+    const merged = [...remote, ...localOnly];
+    set({ seriesLibrary: merged, isHydrated: true });
     get().recomputeUserDNA();
+
+    if (localOnly.length > 0) {
+      const rows = localOnly.map((s) => ({
+        id: s.id, user_id: userId, tmdb_id: s.tmdbId, title: s.title,
+        poster_url: s.posterUrl, year: s.year, overview: s.overview,
+        status: s.status, rating: s.rating ?? null, dna: s.dna ?? null,
+        user_meta: userMetaPayload(s),
+      }));
+      const CHUNK = 50;
+      let userMetaMissing = false;
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const slice = rows.slice(i, i + CHUNK);
+        const payload = userMetaMissing
+          ? slice.map(({ user_meta: _, ...rest }) => rest)
+          : slice;
+        const { error: upErr } = await supabase.from("series").upsert(payload);
+        if (upErr) {
+          if (/user_meta/i.test(upErr.message || "") && !userMetaMissing) {
+            userMetaMissing = true;
+            const fallback = slice.map(({ user_meta: _, ...rest }) => rest);
+            const { error: e2 } = await supabase.from("series").upsert(fallback);
+            if (e2) console.error("[useSeriesStore] localOnly upload (fallback):", e2.message);
+          } else {
+            console.error("[useSeriesStore] localOnly upload hata:", upErr.message);
+          }
+        }
+      }
+    }
   },
 
   addSeries: async (series) => {
@@ -386,16 +405,34 @@ export const useSeriesStore = create<SeriesState>()(
     const supabase = getSupabaseClient();
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
+      const userId = session.user.id;
       const rows = withIds.map((s) => ({
-        id: s.id, user_id: session.user.id, tmdb_id: s.tmdbId, title: s.title,
+        id: s.id, user_id: userId, tmdb_id: s.tmdbId, title: s.title,
         poster_url: s.posterUrl, year: s.year, overview: s.overview,
         status: s.status, rating: s.rating ?? null, dna: s.dna ?? null,
         user_meta: userMetaPayload(s),
       }));
-      const { error } = await supabase.from("series").upsert(rows);
-      if (error && /user_meta/i.test(error.message || "")) {
-        const fallbackRows = rows.map(({ user_meta: _, ...rest }) => rest);
-        await supabase.from("series").upsert(fallbackRows).then(undefined, () => {});
+
+      const CHUNK = 50;
+      let userMetaMissing = false;
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const slice = rows.slice(i, i + CHUNK);
+        const payload = userMetaMissing
+          ? slice.map(({ user_meta: _, ...rest }) => rest)
+          : slice;
+        const { error } = await supabase.from("series").upsert(payload);
+        if (error) {
+          if (/user_meta/i.test(error.message || "") && !userMetaMissing) {
+            userMetaMissing = true;
+            const fallback = slice.map(({ user_meta: _, ...rest }) => rest);
+            const { error: err2 } = await supabase.from("series").upsert(fallback);
+            if (err2) {
+              console.error("[useSeriesStore] importSeries upsert hata (fallback):", err2.message, err2);
+            }
+          } else {
+            console.error("[useSeriesStore] importSeries upsert hata:", error.message, error);
+          }
+        }
       }
     }
     return { added: withIds.length, skipped: series.length - withIds.length };
