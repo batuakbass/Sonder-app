@@ -19,9 +19,25 @@ CREATE INDEX IF NOT EXISTS idx_person_sig_type ON person_signatures (person_type
 CREATE INDEX IF NOT EXISTS idx_person_sig_name ON person_signatures (name);
 
 -- Embedding HNSW indeks (pgvector extension migration 0007'de etkin)
-CREATE INDEX IF NOT EXISTS idx_person_sig_embedding
-  ON person_signatures USING hnsw (embedding vector_cosine_ops)
-  WHERE embedding IS NOT NULL;
+-- HNSW pgvector 0.5+ gerekir; eski versiyonlarda veya partial WHERE
+-- desteklenmediği durumlarda sessizce atla. Tablo + RLS her durumda kurulsun.
+DO $$
+BEGIN
+  BEGIN
+    EXECUTE 'CREATE INDEX IF NOT EXISTS idx_person_sig_embedding
+             ON person_signatures USING hnsw (embedding vector_cosine_ops)
+             WHERE embedding IS NOT NULL';
+  EXCEPTION WHEN OTHERS THEN
+    -- Fallback 1: WHERE clause olmadan dene
+    BEGIN
+      EXECUTE 'CREATE INDEX IF NOT EXISTS idx_person_sig_embedding
+               ON person_signatures USING hnsw (embedding vector_cosine_ops)';
+    EXCEPTION WHEN OTHERS THEN
+      -- HNSW yok ya da hata — sessizce atla, indekssiz çalışır
+      RAISE NOTICE 'HNSW indeks atlandı: %', SQLERRM;
+    END;
+  END;
+END $$;
 
 ALTER TABLE person_signatures ENABLE ROW LEVEL SECURITY;
 
