@@ -63,7 +63,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // 2. Admin email allowlist kontrolü
   const adminEmails: string[] =
-    process.env.ADMIN_EMAILS?.split(",").map((e) => e.trim()).filter(Boolean) ?? [];
+    process.env.ADMIN_EMAILS?.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean) ?? [];
 
   if (adminEmails.length === 0) {
     return NextResponse.json(
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const userEmail = (user as { email?: string }).email ?? "";
+  const userEmail = ((user as { email?: string }).email ?? "").toLowerCase();
   if (!adminEmails.includes(userEmail)) {
     return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 403 });
   }

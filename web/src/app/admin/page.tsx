@@ -37,9 +37,10 @@ async function getAdminUser(): Promise<{ email: string } | null> {
     if (!user?.email) return null;
 
     const adminEmails =
-      process.env.ADMIN_EMAILS?.split(",").map((e) => e.trim()).filter(Boolean) ?? [];
+      process.env.ADMIN_EMAILS?.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean) ?? [];
 
-    if (adminEmails.length === 0 || !adminEmails.includes(user.email)) {
+    if (adminEmails.length === 0 || !adminEmails.includes(user.email.toLowerCase())) {
+      console.warn("[admin] erişim reddedildi:", { userEmail: user.email, allowed: adminEmails });
       return null;
     }
 

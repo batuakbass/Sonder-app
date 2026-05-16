@@ -38,9 +38,9 @@ async function checkAdminAccess(): Promise<boolean> {
     if (!user?.email) return false;
 
     const adminEmails =
-      process.env.ADMIN_EMAILS?.split(",").map((e) => e.trim()).filter(Boolean) ?? [];
+      process.env.ADMIN_EMAILS?.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean) ?? [];
 
-    return adminEmails.length > 0 && adminEmails.includes(user.email);
+    return adminEmails.length > 0 && adminEmails.includes(user.email.toLowerCase());
   } catch {
     return false;
   }

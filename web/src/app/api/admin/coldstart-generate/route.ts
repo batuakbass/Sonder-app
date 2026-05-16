@@ -54,11 +54,9 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
 
   // Sadece admin email'leri (env'den whitelist)
-  const adminEmails = (process.env.ADMIN_EMAILS || "").split(",").map(e => e.trim()).filter(Boolean);
-  // user.email muhtemelen yoksa sadece tek admin user_id'sine güveniyoruz; basit guard:
-  // FAZ 6'da daha sağlam admin kontrol gelir.
+  const adminEmails = (process.env.ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
   if (adminEmails.length > 0) {
-    const userEmail = (user as { email?: string }).email || "";
+    const userEmail = ((user as { email?: string }).email || "").toLowerCase();
     if (!adminEmails.includes(userEmail)) {
       return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
     }
