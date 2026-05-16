@@ -1,0 +1,355 @@
+// TMDB (The Movie Database) API wrapper — movie and TV series discovery endpoints.
+// API key is read from environment variables at call time to support serverless environments.
+// All functions cache responses for 24 hours via Next.js fetch revalidation.
+
+import { acquireSlot } from "./throttle";
+
+const BASE_URL = "https://api.themoviedb.org/3";
+
+export interface TmdbItem {
+  id: number;
+  title: string;           // movie title or series name (normalized from "name" for TV)
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  release_date?: string;   // movies
+  first_air_date?: string; // series
+  vote_average: number;
+  vote_count: number;
+  genre_ids: number[];
+  original_language: string;
+}
+
+export interface TmdbKeyword {
+  id: number;
+  name: string;
+}
+
+interface TmdbRawItem {
+  id: number;
+  title?: string;
+  name?: string;
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  release_date?: string;
+  first_air_date?: string;
+  vote_average: number;
+  vote_count: number;
+  genre_ids: number[];
+  original_language: string;
+}
+
+function normalizeTmdbItem(raw: TmdbRawItem): TmdbItem {
+  return {
+    ...raw,
+    title: raw.title ?? raw.name ?? "",
+  };
+}
+
+function buildUrl(path: string, apiKey: string, extra?: Record<string, string>): string {
+  const params = new URLSearchParams({
+    api_key: apiKey,
+    language: "en-US",
+    ...extra,
+  });
+  return `${BASE_URL}${path}?${params.toString()}`;
+}
+
+async function fetchTmdbPage(url: string): Promise<TmdbRawItem[]> {
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(8000),
+    next: { revalidate: 86400 },
+  });
+
+  if (!res.ok) return [];
+
+  const data = (await res.json()) as unknown;
+
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("results" in data) ||
+    !Array.isArray((data as Record<string, unknown>).results)
+  ) {
+    return [];
+  }
+
+  return (data as { results: TmdbRawItem[] }).results;
+}
+
+// GET /movie/{id}/recommendations — TMDB'nin algoritmik benzer film önerileri
+export async function getMovieRecommendations(tmdbId: number, page: number = 1): Promise<TmdbItem[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return [];
+    const url = buildUrl(`/movie/${tmdbId}/recommendations`, apiKey, { page: String(page) });
+    const items = await fetchTmdbPage(url);
+    return items.map(normalizeTmdbItem);
+  } catch {
+    return [];
+  }
+}
+
+// GET /movie/{id}/similar — daha geniş "similar" listesi
+export async function getMovieSimilar(tmdbId: number, page: number = 1): Promise<TmdbItem[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return [];
+    const url = buildUrl(`/movie/${tmdbId}/similar`, apiKey, { page: String(page) });
+    const items = await fetchTmdbPage(url);
+    return items.map(normalizeTmdbItem);
+  } catch {
+    return [];
+  }
+}
+
+// GET /tv/{id}/recommendations — dizi için algoritmik öneriler
+export async function getSeriesRecommendations(tmdbId: number, page: number = 1): Promise<TmdbItem[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return [];
+    const url = buildUrl(`/tv/${tmdbId}/recommendations`, apiKey, { page: String(page) });
+    const items = await fetchTmdbPage(url);
+    return items.map(normalizeTmdbItem);
+  } catch {
+    return [];
+  }
+}
+
+// GET /tv/{id}/similar — dizi için geniş "similar" listesi
+export async function getSeriesSimilar(tmdbId: number, page: number = 1): Promise<TmdbItem[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return [];
+    const url = buildUrl(`/tv/${tmdbId}/similar`, apiKey, { page: String(page) });
+    const items = await fetchTmdbPage(url);
+    return items.map(normalizeTmdbItem);
+  } catch {
+    return [];
+  }
+}
+
+// GET /movie/{id}/keywords — human-tagged keywords (atmosphere/themes için bedava sinyal)
+export async function getMovieKeywords(tmdbId: number): Promise<TmdbKeyword[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return [];
+    const url = buildUrl(`/movie/${tmdbId}/keywords`, apiKey);
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      next: { revalidate: 86400 },
+    });
+
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as unknown;
+
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("keywords" in data) ||
+      !Array.isArray((data as Record<string, unknown>).keywords)
+    ) {
+      return [];
+    }
+
+    return (data as { keywords: TmdbKeyword[] }).keywords;
+  } catch {
+    return [];
+  }
+}
+
+// GET /tv/{id}/keywords — dizi için human-tagged keywords
+export async function getSeriesKeywords(tmdbId: number): Promise<TmdbKeyword[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return [];
+    const url = buildUrl(`/tv/${tmdbId}/keywords`, apiKey);
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      next: { revalidate: 86400 },
+    });
+
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as unknown;
+
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("results" in data) ||
+      !Array.isArray((data as Record<string, unknown>).results)
+    ) {
+      return [];
+    }
+
+    return (data as { results: TmdbKeyword[] }).results;
+  } catch {
+    return [];
+  }
+}
+
+export interface TmdbCastMember {
+  id: number;
+  name: string;
+}
+
+export interface TmdbMovieCredits {
+  director?: { id: number; name: string };
+  cast: TmdbCastMember[];
+}
+
+export interface TmdbPersonMovieCredit {
+  tmdbId: number;
+  title: string;
+  /** "Director", "Producer" vb. — yoksa cast rolü demektir */
+  job?: string;
+}
+
+interface TmdbCreditsRaw {
+  cast?: Array<{ id: number; name: string; order?: number }>;
+  crew?: Array<{ id: number; name: string; job: string; department?: string }>;
+}
+
+interface TmdbPersonCreditsRaw {
+  cast?: Array<{ id: number; title?: string; name?: string }>;
+  crew?: Array<{ id: number; title?: string; name?: string; job: string }>;
+}
+
+// GET /movie/{id}/credits → director + top 5 cast (frequency analysis için)
+export async function getMovieCredits(tmdbId: number): Promise<TmdbMovieCredits> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return { cast: [] };
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return { cast: [] };
+
+    const url = buildUrl(`/movie/${tmdbId}/credits`, apiKey);
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      next: { revalidate: 86400 },
+    });
+    if (!res.ok) return { cast: [] };
+
+    const data = (await res.json()) as TmdbCreditsRaw;
+    const director = (data.crew ?? []).find((c) => c.job === "Director");
+    const cast: TmdbCastMember[] = (data.cast ?? [])
+      .slice()
+      .sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
+      .slice(0, 5)
+      .map((c) => ({ id: c.id, name: c.name }));
+
+    return {
+      director: director ? { id: director.id, name: director.name } : undefined,
+      cast,
+    };
+  } catch {
+    return { cast: [] };
+  }
+}
+
+// GET /person/{id}/movie_credits → bir kişinin (yönetmen/oyuncu) tüm filmleri
+export async function getPersonMovieCredits(personId: number): Promise<TmdbPersonMovieCredit[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return [];
+
+    const url = buildUrl(`/person/${personId}/movie_credits`, apiKey);
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      next: { revalidate: 86400 },
+    });
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as TmdbPersonCreditsRaw;
+    const seen = new Set<number>();
+    const result: TmdbPersonMovieCredit[] = [];
+
+    for (const crewItem of data.crew ?? []) {
+      if (!crewItem.id || seen.has(crewItem.id)) continue;
+      seen.add(crewItem.id);
+      result.push({
+        tmdbId: crewItem.id,
+        title: crewItem.title ?? crewItem.name ?? "",
+        job: crewItem.job,
+      });
+    }
+    for (const castItem of data.cast ?? []) {
+      if (!castItem.id || seen.has(castItem.id)) continue;
+      seen.add(castItem.id);
+      result.push({
+        tmdbId: castItem.id,
+        title: castItem.title ?? castItem.name ?? "",
+      });
+    }
+
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+// GET /search/movie or /search/tv
+export async function searchTmdb(
+  kind: "movie" | "tv",
+  query: string,
+  year?: number
+): Promise<TmdbItem[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return [];
+    const extra: Record<string, string> = { query };
+    if (year !== undefined) {
+      extra[kind === "movie" ? "year" : "first_air_date_year"] = String(year);
+    }
+
+    const url = buildUrl(`/search/${kind}`, apiKey, extra);
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      next: { revalidate: 86400 },
+    });
+
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as unknown;
+
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("results" in data) ||
+      !Array.isArray((data as Record<string, unknown>).results)
+    ) {
+      return [];
+    }
+
+    return (data as { results: TmdbRawItem[] }).results.map(normalizeTmdbItem);
+  } catch {
+    return [];
+  }
+}

@@ -1,0 +1,249 @@
+// Spotify Web API wrapper — read-only recommendation and metadata endpoints.
+// Caller is responsible for obtaining and refreshing the access token (see lib/spotify-auth.ts).
+// All functions return safe defaults on error and never throw.
+
+import { acquireSlot } from "./throttle";
+
+const BASE_URL = "https://api.spotify.com/v1";
+
+export interface SpotifyTrack {
+  id: string;
+  name: string;
+  uri: string;
+  preview_url: string | null;
+  duration_ms: number;
+  artists: Array<{ id: string; name: string }>;
+  album: { id: string; name: string; images: Array<{ url: string; width: number; height: number }> };
+  external_urls: { spotify: string };
+}
+
+export interface SpotifyAudioFeatures {
+  id: string;
+  tempo: number;            // BPM
+  energy: number;           // 0-1
+  valence: number;          // 0-1, mutluluk
+  danceability: number;     // 0-1
+  acousticness: number;     // 0-1
+  speechiness: number;      // 0-1
+  loudness: number;         // dB, usually -60 to 0
+  instrumentalness: number; // 0-1
+  mode: number;             // 0=minor, 1=major
+}
+
+export interface SpotifyArtist {
+  id: string;
+  name: string;
+  genres: string[];
+  popularity: number;
+  images: Array<{ url: string; width: number; height: number }>;
+}
+
+function spotifyHeaders(accessToken: string): HeadersInit {
+  return {
+    Authorization: `Bearer ${accessToken}`,
+    Accept: "application/json",
+  };
+}
+
+// GET /v1/recommendations — Spotify'ın kendi öneri motoru
+// Seeds: max 5 toplam (artistIds + trackIds + genres ≤ 5)
+// Targets: opsiyonel mood/audio anchors
+export async function getSpotifyRecommendations(
+  accessToken: string,
+  seeds: {
+    artistIds?: string[];
+    trackIds?: string[];
+    genres?: string[];
+  },
+  targets?: {
+    valence?: number;
+    energy?: number;
+    tempo?: number;
+    danceability?: number;
+    acousticness?: number;
+  },
+  limit: number = 30
+): Promise<SpotifyTrack[]> {
+  const { artistIds = [], trackIds = [], genres = [] } = seeds;
+
+  if (artistIds.length === 0 && trackIds.length === 0 && genres.length === 0) {
+    return [];
+  }
+
+  try {
+    const ok = await acquireSlot("spotify", 3000);
+    if (!ok) return [];
+    const params = new URLSearchParams();
+
+    if (artistIds.length > 0) params.set("seed_artists", artistIds.join(","));
+    if (trackIds.length > 0) params.set("seed_tracks", trackIds.join(","));
+    if (genres.length > 0) params.set("seed_genres", genres.join(","));
+
+    params.set("limit", String(Math.min(limit, 100)));
+
+    if (targets) {
+      if (targets.valence !== undefined) params.set("target_valence", String(targets.valence));
+      if (targets.energy !== undefined) params.set("target_energy", String(targets.energy));
+      if (targets.tempo !== undefined) params.set("target_tempo", String(targets.tempo));
+      if (targets.danceability !== undefined) params.set("target_danceability", String(targets.danceability));
+      if (targets.acousticness !== undefined) params.set("target_acousticness", String(targets.acousticness));
+    }
+
+    const res = await fetch(`${BASE_URL}/recommendations?${params.toString()}`, {
+      headers: spotifyHeaders(accessToken),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as unknown;
+
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("tracks" in data) ||
+      !Array.isArray((data as Record<string, unknown>).tracks)
+    ) {
+      return [];
+    }
+
+    return (data as { tracks: SpotifyTrack[] }).tracks;
+  } catch {
+    return [];
+  }
+}
+
+// GET /v1/audio-features?ids=... — Batch (max 100 ID per call)
+// Automatically chunks into groups of 100 and returns a flattened map by track ID.
+export async function getSpotifyAudioFeatures(
+  accessToken: string,
+  trackIds: string[]
+): Promise<Record<string, SpotifyAudioFeatures>> {
+  if (trackIds.length === 0) return {};
+
+  const result: Record<string, SpotifyAudioFeatures> = {};
+  const chunks: string[][] = [];
+
+  for (let i = 0; i < trackIds.length; i += 100) {
+    chunks.push(trackIds.slice(i, i + 100));
+  }
+
+  for (const chunk of chunks) {
+    try {
+      const ok = await acquireSlot("spotify", 3000);
+      if (!ok) continue;
+      const params = new URLSearchParams({ ids: chunk.join(",") });
+
+      const res = await fetch(`${BASE_URL}/audio-features?${params.toString()}`, {
+        headers: spotifyHeaders(accessToken),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!res.ok) continue;
+
+      const data = (await res.json()) as unknown;
+
+      if (
+        typeof data !== "object" ||
+        data === null ||
+        !("audio_features" in data) ||
+        !Array.isArray((data as Record<string, unknown>).audio_features)
+      ) {
+        continue;
+      }
+
+      const features = (data as { audio_features: Array<SpotifyAudioFeatures | null> }).audio_features;
+
+      for (const feature of features) {
+        if (feature !== null && typeof feature === "object" && "id" in feature) {
+          result[feature.id] = feature;
+        }
+      }
+    } catch {
+      // Continue processing remaining chunks even if one fails
+    }
+  }
+
+  return result;
+}
+
+// GET /v1/artists/{id}/related-artists
+export async function getRelatedArtists(
+  accessToken: string,
+  artistId: string
+): Promise<SpotifyArtist[]> {
+  try {
+    const ok = await acquireSlot("spotify", 3000);
+    if (!ok) return [];
+    const res = await fetch(`${BASE_URL}/artists/${encodeURIComponent(artistId)}/related-artists`, {
+      headers: spotifyHeaders(accessToken),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as unknown;
+
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("artists" in data) ||
+      !Array.isArray((data as Record<string, unknown>).artists)
+    ) {
+      return [];
+    }
+
+    return (data as { artists: SpotifyArtist[] }).artists;
+  } catch {
+    return [];
+  }
+}
+
+// GET /v1/search?type=artist — name → artist ID lookup, returns best match or null
+export async function searchSpotifyArtist(
+  accessToken: string,
+  artistName: string
+): Promise<SpotifyArtist | null> {
+  try {
+    const ok = await acquireSlot("spotify", 3000);
+    if (!ok) return null;
+    const params = new URLSearchParams({
+      q: artistName,
+      type: "artist",
+      limit: "1",
+    });
+
+    const res = await fetch(`${BASE_URL}/search?${params.toString()}`, {
+      headers: spotifyHeaders(accessToken),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as unknown;
+
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("artists" in data)
+    ) {
+      return null;
+    }
+
+    const artists = (data as Record<string, unknown>).artists;
+
+    if (
+      typeof artists !== "object" ||
+      artists === null ||
+      !("items" in artists) ||
+      !Array.isArray((artists as Record<string, unknown>).items)
+    ) {
+      return null;
+    }
+
+    const items = (artists as { items: SpotifyArtist[] }).items;
+    return items.length > 0 ? items[0] : null;
+  } catch {
+    return null;
+  }
+}

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import type { MovieDNA } from "@/store/useMovieStore";
 import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
+import { getMovieRecommendations, getMovieSimilar, type TmdbItem } from "@/lib/external/tmdb";
+import { checkAndIncrementQuota } from "@/lib/quota/perUser";
 
 export const maxDuration = 55;
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -14,11 +16,14 @@ interface DiscoverResponseMovie {
   year: string;
   overview: string;
   reason: string;
+  source: "gemini" | "tmdb-recs" | "tmdb-similar";
 }
 
 type DiscoverBody = {
   userDNA: MovieDNA | null;
   favoriteMovies: string[];
+  // FAZ 1.6: TMDB recs/similar seed olarak kullanılır (en çok 5 alınır).
+  favoriteTmdbIds?: number[];
   excludeTmdbIds: number[];
 };
 
@@ -28,9 +33,31 @@ async function fetchJson(url: string) {
   return res.json();
 }
 
+function tmdbToMovie(
+  item: TmdbItem,
+  reason: string,
+  source: DiscoverResponseMovie["source"]
+): DiscoverResponseMovie | null {
+  if (!item.poster_path) return null;
+  return {
+    tmdbId: item.id,
+    title: item.title,
+    posterUrl: `${TMDB_IMG}${item.poster_path}`,
+    year: (item.release_date || "")?.split("-")[0] || "",
+    overview: item.overview || "",
+    reason,
+    source,
+  };
+}
+
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
   if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+
+  // FAZ 2.12: Per-user kota check
+  const quota = await checkAndIncrementQuota(user.id);
+  if (!quota.allowed) return NextResponse.json({ error: quota.reason }, { status: 429 });
+
   const tmdbKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
 
@@ -45,8 +72,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Geçersiz istek." }, { status: 400 });
   }
 
-  const { userDNA, favoriteMovies = [], excludeTmdbIds = [] } = body;
+  const { userDNA, favoriteMovies = [], favoriteTmdbIds = [], excludeTmdbIds = [] } = body;
   const excludeSet = new Set(excludeTmdbIds);
+  const seedTmdbIds = favoriteTmdbIds.slice(0, 5);
 
   const dnaContext = userDNA
     ? `
@@ -56,7 +84,7 @@ Sinematografi: ${userDNA.cinematography.join(", ")}
 Tempo: ${userDNA.pacing}/10, Ruh Hali: ${userDNA.mood}/10, Karmaşıklık: ${userDNA.complexity}/10`
     : "Kullanıcının henüz analiz edilmiş DNA profili yok. Sadece sevdiği filmlere dayanarak zevkini tahmin et.";
 
-  const prompt = `Sen uzman bir sinema küratörüsün. Kullanıcıya birbirinden tamamen farklı (ana akım, kült, bağımsız, uluslararası), daha önce önerilmemiş 15 harika FİLM önermelisin.
+  const prompt = `Sen uzman bir sinema küratörüsün. Kullanıcıya birbirinden tamamen farklı (ana akım, kült, bağımsız, uluslararası), daha önce önerilmemiş 12 harika FİLM önermelisin.
 
 KULLANICI PROFİLİ:
 ${dnaContext}
@@ -78,49 +106,102 @@ Format:
 ]
 `;
 
-  try {
-    const rawAiResponse = await callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true });
-    let aiSuggestions = parseGeminiJSON<{title: string, year: string, reason: string}[]>(rawAiResponse) || [];
+  // ─── PARALEL: Gemini + TMDB recommendations + TMDB similar ──────────────
+  const [aiSuggestionsResult, tmdbRecsResult, tmdbSimilarResult] = await Promise.allSettled([
+    callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
+      .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
+      .catch(() => [] as { title: string; year: string; reason: string }[]),
 
-    if (!Array.isArray(aiSuggestions) || aiSuggestions.length === 0) {
-      throw new Error("AI geçerli bir film listesi döndüremedi.");
-    }
+    Promise.all(seedTmdbIds.map((id) => getMovieRecommendations(id, 1)))
+      .then((arrays) => arrays.flat()),
 
-    const recommendations: DiscoverResponseMovie[] = [];
+    Promise.all(seedTmdbIds.map((id) => getMovieSimilar(id, 1)))
+      .then((arrays) => arrays.flat()),
+  ]);
 
-    // Her AI önerisi için TMDB'den metadata çek
-    await Promise.all(
-      aiSuggestions.slice(0, 15).map(async (suggestion) => {
-        const query = encodeURIComponent(suggestion.title);
-        const url = `${TMDB_BASE}/search/movie?api_key=${tmdbKey}&query=${query}&language=tr-TR&include_adult=false`;
-        const data = await fetchJson(url);
-        
-        const tmdbMatch = data?.results?.[0];
-        
-        if (tmdbMatch && tmdbMatch.id && !excludeSet.has(tmdbMatch.id) && tmdbMatch.poster_path) {
-          recommendations.push({
-            tmdbId: tmdbMatch.id,
-            title: tmdbMatch.title || tmdbMatch.original_title || suggestion.title,
-            posterUrl: `${TMDB_IMG}${tmdbMatch.poster_path}`,
-            year: (tmdbMatch.release_date || suggestion.year)?.split("-")[0] || "",
-            overview: tmdbMatch.overview || "",
-            reason: suggestion.reason,
-          });
-        }
-      })
-    );
+  const aiSuggestions = aiSuggestionsResult.status === "fulfilled" ? aiSuggestionsResult.value : [];
+  const tmdbRecsItems = tmdbRecsResult.status === "fulfilled" ? tmdbRecsResult.value : [];
+  const tmdbSimilarItems = tmdbSimilarResult.status === "fulfilled" ? tmdbSimilarResult.value : [];
 
-    if (recommendations.length === 0) {
-      throw new Error("TMDB eşleşmesi bulunamadı.");
-    }
-
-    return NextResponse.json({ recommendations });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Bilinmeyen hata";
-    console.error("[/api/movies/discover] Hata:", message);
+  if (aiSuggestions.length === 0 && tmdbRecsItems.length === 0 && tmdbSimilarItems.length === 0) {
     return NextResponse.json(
-      { error: "Yapay zeka küratörü şu an yoğun. Lütfen tekrar deneyin." },
+      { error: "Yapay zeka küratörü ve TMDB öneri motoru şu an yanıt veremiyor. Lütfen tekrar deneyin." },
       { status: 503 }
     );
   }
+
+  // ─── Gemini suggestions → TMDB search ile metadata zenginleştir ─────────
+  const geminiMovies: DiscoverResponseMovie[] = [];
+  await Promise.all(
+    aiSuggestions.slice(0, 12).map(async (suggestion) => {
+      const query = encodeURIComponent(suggestion.title);
+      const url = `${TMDB_BASE}/search/movie?api_key=${tmdbKey}&query=${query}&language=tr-TR&include_adult=false`;
+      const data = await fetchJson(url);
+      const tmdbMatch = data?.results?.[0];
+      if (tmdbMatch && tmdbMatch.id && !excludeSet.has(tmdbMatch.id) && tmdbMatch.poster_path) {
+        geminiMovies.push({
+          tmdbId: tmdbMatch.id,
+          title: tmdbMatch.title || tmdbMatch.original_title || suggestion.title,
+          posterUrl: `${TMDB_IMG}${tmdbMatch.poster_path}`,
+          year: (tmdbMatch.release_date || suggestion.year)?.split("-")[0] || "",
+          overview: tmdbMatch.overview || "",
+          reason: suggestion.reason,
+          source: "gemini",
+        });
+      }
+    })
+  );
+
+  // TMDB items → DiscoverResponseMovie (her birini 1 kez normalize, dedup ileride)
+  const recsMovies: DiscoverResponseMovie[] = tmdbRecsItems
+    .filter((it) => !excludeSet.has(it.id))
+    .map((it) =>
+      tmdbToMovie(
+        it,
+        "TMDB algoritması: senin favori filmlerini sevenler bu filmi de yüksek puanlamış.",
+        "tmdb-recs"
+      )
+    )
+    .filter((m): m is DiscoverResponseMovie => m !== null);
+
+  const similarMovies: DiscoverResponseMovie[] = tmdbSimilarItems
+    .filter((it) => !excludeSet.has(it.id))
+    .map((it) =>
+      tmdbToMovie(
+        it,
+        "TMDB benzerlik skoru: favorilerinle stilistik olarak yakın bir film.",
+        "tmdb-similar"
+      )
+    )
+    .filter((m): m is DiscoverResponseMovie => m !== null);
+
+  // ─── Dedup union + kaynak karıştırma (TMDB ≥ %40 hedef — FAZ 1 doğrulama) ─
+  // Sıra: 6 Gemini + 3 TMDB-recs + 3 TMDB-similar + kalan Gemini + kalan TMDB
+  const seen = new Set<number>();
+  const final: DiscoverResponseMovie[] = [];
+
+  const interleave = [
+    ...geminiMovies.slice(0, 6),
+    ...recsMovies.slice(0, 3),
+    ...similarMovies.slice(0, 3),
+    ...geminiMovies.slice(6),
+    ...recsMovies.slice(3),
+    ...similarMovies.slice(3),
+  ];
+
+  for (const m of interleave) {
+    if (seen.has(m.tmdbId)) continue;
+    seen.add(m.tmdbId);
+    final.push(m);
+    if (final.length >= 15) break;
+  }
+
+  if (final.length === 0) {
+    return NextResponse.json(
+      { error: "Bu profil için şu an öneri oluşturulamadı." },
+      { status: 503 }
+    );
+  }
+
+  return NextResponse.json({ recommendations: final });
 }

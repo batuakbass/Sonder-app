@@ -45,6 +45,17 @@ export interface DiscoverSeriesItem {
   reason: string;
 }
 
+/** FAZ 2.async batch DNA analiz girdisi (id = SeriesItem.id, store'da bul-güncelle için). */
+export interface BatchAnalyzeSeriesItem {
+  id: string;
+  tmdbId: number;
+  title: string;
+  userRating?: number;
+  userReview?: string;
+  userTags?: string[];
+  customLists?: string[];
+}
+
 interface SeriesState {
   seriesLibrary: SeriesItem[];
   userSeriesDNA: SeriesDNA | null;
@@ -65,6 +76,15 @@ interface SeriesState {
     tmdbId: number,
     title: string
   ) => Promise<{ success: boolean; error?: string }>;
+  /**
+   * FAZ 2.async: Toplu dizi DNA analizi (Inngest job queue üzerinden).
+   * 15'erli batch'ler halinde async endpoint'e gönderir, her batch için ayrı job
+   * enqueue eder ve poll'lar.
+   */
+  analyzeSeriesDnaBatch: (
+    items: BatchAnalyzeSeriesItem[],
+    onProgress?: (processed: number, total: number) => void
+  ) => Promise<{ success: number; failed: number; failedIds: number[] }>;
   recomputeUserDNA: () => void;
 
   /** Bulk import from external source (CSV/Trakt) */
@@ -142,6 +162,34 @@ function rowToSeries(row: Record<string, unknown>): SeriesItem {
     userTags: userMeta?.userTags as string[] | undefined,
     customLists: userMeta?.customLists as string[] | undefined,
   };
+}
+
+/** Worker'ın döndürdüğü ham DNA objesini SeriesDNA'ya güvenli şekilde dönüştürür. */
+function coerceSeriesDNA(raw: unknown): SeriesDNA | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const num = (v: unknown, fallback: number): number =>
+    typeof v === "number" && Number.isFinite(v) ? v : fallback;
+  const arr = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  return {
+    pacing: num(r.pacing, 5),
+    mood: num(r.mood, 5),
+    complexity: num(r.complexity, 5),
+    visuality: num(r.visuality, 5),
+    atmosphere: arr(r.atmosphere),
+    themes: arr(r.themes),
+    cinematography: arr(r.cinematography),
+  };
+}
+
+/** Bir diziyi N boyutlu chunk'lara böler. */
+function chunkArray<T>(arr: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) {
+    out.push(arr.slice(i, i + size));
+  }
+  return out;
 }
 
 function userMetaPayload(s: Pick<SeriesItem, "userReview" | "userTags" | "customLists">) {
@@ -461,6 +509,196 @@ export const useSeriesStore = create<SeriesState>()(
       await get().analyzeSeriesDNA(s.id, s.tmdbId, s.title);
       await new Promise((r) => setTimeout(r, 600));
     }
+  },
+
+  // ── FAZ 2.async: Toplu Dizi DNA (Inngest job queue) ──────────────────────
+  analyzeSeriesDnaBatch: async (items, onProgress) => {
+    if (items.length === 0) return { success: 0, failed: 0, failedIds: [] };
+
+    const BATCH_SIZE = 15;
+    const POLL_INTERVAL_MS = 2000;
+    const TIMEOUT_MS = 5 * 60 * 1000;
+    const groups = chunkArray(items, BATCH_SIZE);
+
+    const supabase = getSupabaseClient();
+    let totalSuccess = 0;
+    let totalFailed = 0;
+    const allFailedIds: number[] = [];
+    let processedSoFar = 0;
+    const totalRequested = items.length;
+
+    interface JobPollResult {
+      dnas?: Record<string, unknown>;
+      failedIds?: number[];
+      processed?: number;
+      requested?: number;
+    }
+
+    for (const group of groups) {
+      let jobId: string | null = null;
+      try {
+        const enqueueRes = await fetch("/api/series/analyze-dna-batch-async", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: group.map((it) => ({
+              tmdbId: it.tmdbId,
+              title: it.title,
+              userRating: it.userRating,
+              userReview: it.userReview,
+              userTags: it.userTags,
+              customLists: it.customLists,
+            })),
+          }),
+        });
+        if (!enqueueRes.ok) {
+          totalFailed += group.length;
+          allFailedIds.push(...group.map((g) => g.tmdbId));
+          processedSoFar += group.length;
+          onProgress?.(processedSoFar, totalRequested);
+          continue;
+        }
+        const enqueueData = (await enqueueRes.json()) as { jobId: string };
+        jobId = enqueueData.jobId;
+      } catch {
+        totalFailed += group.length;
+        allFailedIds.push(...group.map((g) => g.tmdbId));
+        processedSoFar += group.length;
+        onProgress?.(processedSoFar, totalRequested);
+        continue;
+      }
+
+      const started = Date.now();
+      let finalResult: JobPollResult | null = null;
+      let jobFailed = false;
+      try {
+        await new Promise((r) => setTimeout(r, 500));
+
+        // eslint-disable-next-line no-constant-condition
+        while (true) {
+          if (Date.now() - started > TIMEOUT_MS) {
+            jobFailed = true;
+            break;
+          }
+          let pollRes: Response;
+          try {
+            pollRes = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`, {
+              method: "GET",
+              cache: "no-store",
+            });
+          } catch {
+            await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+            continue;
+          }
+          if (!pollRes.ok) {
+            if (pollRes.status === 404 || pollRes.status === 403 || pollRes.status === 401) {
+              jobFailed = true;
+              break;
+            }
+            await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+            continue;
+          }
+          const pollData = (await pollRes.json()) as {
+            status: "queued" | "running" | "completed" | "failed";
+            result: JobPollResult | null;
+          };
+
+          const groupProcessed = pollData.result?.processed ?? 0;
+          onProgress?.(processedSoFar + groupProcessed, totalRequested);
+
+          if (pollData.status === "completed") {
+            finalResult = pollData.result ?? { dnas: {}, failedIds: [], processed: 0, requested: group.length };
+            break;
+          }
+          if (pollData.status === "failed") {
+            jobFailed = true;
+            break;
+          }
+          await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+        }
+      } catch {
+        jobFailed = true;
+      }
+
+      if (jobFailed || !finalResult) {
+        totalFailed += group.length;
+        allFailedIds.push(...group.map((g) => g.tmdbId));
+        processedSoFar += group.length;
+        onProgress?.(processedSoFar, totalRequested);
+        continue;
+      }
+
+      const dnasMap = finalResult.dnas ?? {};
+      const failedIds = new Set(finalResult.failedIds ?? []);
+
+      const updates: { id: string; tmdbId: number; dna: SeriesDNA; hasUserSignal: boolean }[] = [];
+      for (const item of group) {
+        if (failedIds.has(item.tmdbId)) continue;
+        const rawDna = dnasMap[String(item.tmdbId)];
+        const dna = coerceSeriesDNA(rawDna);
+        if (!dna) {
+          failedIds.add(item.tmdbId);
+          continue;
+        }
+        const hasUserSignal = Boolean(
+          item.userRating ||
+          item.userReview ||
+          (item.userTags && item.userTags.length > 0) ||
+          (item.customLists && item.customLists.length > 0)
+        );
+        updates.push({ id: item.id, tmdbId: item.tmdbId, dna, hasUserSignal });
+      }
+
+      if (updates.length > 0) {
+        const updateById = new Map(updates.map((u) => [u.id, u.dna]));
+        set((state) => ({
+          seriesLibrary: state.seriesLibrary.map((m) => {
+            const dna = updateById.get(m.id);
+            return dna ? { ...m, dna } : m;
+          }),
+        }));
+      }
+
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          const tasks: Promise<unknown>[] = [];
+          for (const u of updates) {
+            tasks.push(
+              supabase.from("series").update({ dna: u.dna }).eq("id", u.id).eq("user_id", session.user.id)
+            );
+          }
+          const cacheRows = updates
+            .filter((u) => !u.hasUserSignal)
+            .map((u) => ({
+              media_type: "series",
+              external_id: String(u.tmdbId),
+              dna: u.dna,
+            }));
+          if (cacheRows.length > 0) {
+            tasks.push(supabase.from("dna_profiles").upsert(cacheRows));
+          }
+          await Promise.all(tasks).catch(() => {});
+        }
+      } catch {
+        // Supabase yazma hatası UI'yi bloklamaz.
+      }
+
+      const groupSuccess = updates.length;
+      const groupFailed = group.length - groupSuccess;
+      totalSuccess += groupSuccess;
+      totalFailed += groupFailed;
+      for (const item of group) {
+        if (failedIds.has(item.tmdbId)) allFailedIds.push(item.tmdbId);
+      }
+
+      processedSoFar += group.length;
+      onProgress?.(processedSoFar, totalRequested);
+    }
+
+    get().recomputeUserDNA();
+
+    return { success: totalSuccess, failed: totalFailed, failedIds: allFailedIds };
   },
 
   setDiscoverQueue: (queue) => set({ discoverQueue: queue }),

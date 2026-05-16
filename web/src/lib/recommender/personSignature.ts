@@ -1,0 +1,253 @@
+/**
+ * FAZ 3 — Person-Level Signatures.
+ *
+ * Yönetmen/sanatçı/yazar/oyuncu için DNA imzası hesaplar.
+ * Imzalar deterministik: kullanıcının izlediği/dinlediği eserlerin DNA'larının
+ * rating-ağırlıklı ortalaması + dominant tag'ler.
+ */
+
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
+
+export type PersonType = "director" | "artist" | "author" | "actor";
+
+export interface PersonSignatureDna {
+  pacing?: number;
+  mood?: number;
+  complexity?: number;
+  visuality?: number;
+  intensity?: number;        // FAZ 4 universal boyut
+  /** En çok karşılaşılan tag'ler (frekansa göre) */
+  dominantAtmosphere: string[];
+  dominantThemes: string[];
+  dominantCinematography: string[];
+}
+
+export interface PersonWork {
+  id: string;            // tmdb_id veya benzeri
+  title: string;
+  weight: number;        // user rating veya engagement (1-10)
+}
+
+export interface PersonInfluence {
+  extId: string;         // diğer person'ın ext_id'si
+  type: "influenced_by" | "collaborated" | "member_of";
+  score: number;         // 0-1 güç skoru
+}
+
+export interface PersonSignatureRecord {
+  personType: PersonType;
+  extId: string;
+  name: string;
+  signature: PersonSignatureDna;
+  works: PersonWork[];
+  influences?: PersonInfluence[];
+  sourceCount: number;
+}
+
+interface ItemDnaForAggregation {
+  id: string;
+  title: string;
+  rating: number;          // 1-10 (≥6 sayılır)
+  dna: {
+    pacing?: number;
+    mood?: number;
+    complexity?: number;
+    visuality?: number;
+    atmosphere?: string[];
+    themes?: string[];
+    cinematography?: string[];
+  };
+}
+
+/**
+ * Bir person için, kullanıcının ilgili eserleri ve DNA'larından imza hesapla.
+ * Rating ağırlıklı: 9+ → 4x, 8 → 3x, 7 → 2x, 6 → 1.5x.
+ */
+export function computePersonSignature(
+  personType: PersonType,
+  extId: string,
+  name: string,
+  works: ItemDnaForAggregation[]
+): PersonSignatureRecord {
+  // Sadece rating ≥ 6 olan eserler katılır (kullanıcının "sevdiği")
+  const validWorks = works.filter((w) => w.rating >= 6 && w.dna);
+
+  if (validWorks.length === 0) {
+    return {
+      personType,
+      extId,
+      name,
+      signature: {
+        dominantAtmosphere: [],
+        dominantThemes: [],
+        dominantCinematography: [],
+      },
+      works: [],
+      sourceCount: 0,
+    };
+  }
+
+  const ratingWeight = (r: number): number => {
+    if (r >= 9) return 4;
+    if (r >= 8) return 3;
+    if (r >= 7) return 2;
+    if (r >= 6) return 1.5;
+    return 1;
+  };
+
+  const numericAvg = (key: keyof ItemDnaForAggregation["dna"]): number | undefined => {
+    let sum = 0;
+    let totalW = 0;
+    for (const w of validWorks) {
+      const val = w.dna[key];
+      if (typeof val !== "number") continue;
+      const weight = ratingWeight(w.rating);
+      sum += val * weight;
+      totalW += weight;
+    }
+    return totalW > 0 ? +(sum / totalW).toFixed(2) : undefined;
+  };
+
+  const tagFrequency = (key: "atmosphere" | "themes" | "cinematography"): string[] => {
+    const counts = new Map<string, number>();
+    for (const w of validWorks) {
+      const arr = w.dna[key];
+      if (!Array.isArray(arr)) continue;
+      const weight = ratingWeight(w.rating);
+      for (const tag of arr) {
+        if (typeof tag !== "string" || !tag.trim()) continue;
+        counts.set(tag, (counts.get(tag) || 0) + weight);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([t]) => t);
+  };
+
+  return {
+    personType,
+    extId,
+    name,
+    signature: {
+      pacing: numericAvg("pacing"),
+      mood: numericAvg("mood"),
+      complexity: numericAvg("complexity"),
+      visuality: numericAvg("visuality"),
+      dominantAtmosphere: tagFrequency("atmosphere"),
+      dominantThemes: tagFrequency("themes"),
+      dominantCinematography: tagFrequency("cinematography"),
+    },
+    works: validWorks.map((w) => ({
+      id: w.id,
+      title: w.title,
+      weight: w.rating,
+    })),
+    sourceCount: validWorks.length,
+  };
+}
+
+/** Person signature'ı Supabase'e kaydet. */
+export async function savePersonSignature(record: PersonSignatureRecord): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return false;
+  try {
+    const { error } = await sb.from("person_signatures").upsert({
+      person_type: record.personType,
+      ext_id: record.extId,
+      name: record.name,
+      signature: record.signature,
+      works: record.works,
+      influences: record.influences ?? [],
+      source_count: record.sourceCount,
+      updated_at: new Date().toISOString(),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/** Bir person'ın imzasını oku. */
+export async function getPersonSignature(
+  personType: PersonType,
+  extId: string
+): Promise<PersonSignatureRecord | null> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return null;
+  try {
+    const { data, error } = await sb
+      .from("person_signatures")
+      .select("*")
+      .eq("person_type", personType)
+      .eq("ext_id", extId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return {
+      personType: data.person_type as PersonType,
+      extId: data.ext_id,
+      name: data.name,
+      signature: data.signature as PersonSignatureDna,
+      works: (data.works as PersonWork[]) ?? [],
+      influences: (data.influences as PersonInfluence[]) ?? [],
+      sourceCount: data.source_count ?? 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Bir kullanıcının bir person ile affinity'sini güncelle.
+ * Affinity = kullanıcının bu person'ın eserleriyle ne kadar etkileştiği (rating × count).
+ */
+export async function updateUserPersonAffinity(
+  userId: string,
+  personType: PersonType,
+  extId: string,
+  affinityScore: number,
+  interactionCount: number
+): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return false;
+  try {
+    const { error } = await sb.from("user_person_affinity").upsert({
+      user_id: userId,
+      person_type: personType,
+      ext_id: extId,
+      affinity_score: affinityScore,
+      interaction_count: interactionCount,
+      updated_at: new Date().toISOString(),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/** Kullanıcının top N person'ını affinity'ye göre döner (örn: top 20 yönetmen). */
+export async function getUserTopPersons(
+  userId: string,
+  personType: PersonType,
+  limit: number = 20
+): Promise<Array<{ extId: string; affinityScore: number; interactionCount: number }>> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return [];
+  try {
+    const { data, error } = await sb
+      .from("user_person_affinity")
+      .select("ext_id, affinity_score, interaction_count")
+      .eq("user_id", userId)
+      .eq("person_type", personType)
+      .order("affinity_score", { ascending: false })
+      .limit(limit);
+    if (error || !data) return [];
+    return data.map((d) => ({
+      extId: d.ext_id,
+      affinityScore: d.affinity_score,
+      interactionCount: d.interaction_count,
+    }));
+  } catch {
+    return [];
+  }
+}

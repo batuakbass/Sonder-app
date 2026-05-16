@@ -1,0 +1,349 @@
+/**
+ * FAZ 3.4 — Person signatures recompute worker.
+ *
+ * Bir kullanıcı için ya yönetmen ya da sanatçı imzalarını yeniden hesaplar.
+ *
+ * Director path:
+ *   1. Movies tablosundan rating ≥ 6 + dna != null filmleri çek
+ *   2. Her film için TMDB credits → director'ı bul (cached fetch)
+ *   3. Director bazında grupla → computePersonSignature → savePersonSignature
+ *   4. updateUserPersonAffinity (rating ortalaması, interaction count)
+ *
+ * Artist path:
+ *   1. spotify_connections refresh_token → access_token elde et
+ *   2. /me/top/artists?limit=50 al
+ *   3. Her artist için MusicBrainz mbid bul (searchMbArtist)
+ *   4. Track-level DNA olmadığı için signature boş, sadece affinity güncelle
+ *      (Spotify ranking'i interaction proxy)
+ */
+
+import { inngest } from "../client";
+import type { PersonSignaturesRecomputePayload } from "../types";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { getMovieCredits } from "@/lib/external/tmdb";
+import { searchMbArtist, getInfluenceGraph } from "@/lib/external/musicbrainz";
+import {
+  computePersonSignature,
+  savePersonSignature,
+  updateUserPersonAffinity,
+  type PersonSignatureRecord,
+} from "@/lib/recommender/personSignature";
+
+interface MovieRow {
+  tmdb_id: number;
+  title: string;
+  rating: number;
+  dna: {
+    pacing?: number;
+    mood?: number;
+    complexity?: number;
+    visuality?: number;
+    atmosphere?: string[];
+    themes?: string[];
+    cinematography?: string[];
+  } | null;
+}
+
+interface DirectorAggregate {
+  personId: number;
+  name: string;
+  works: Array<{
+    id: string;
+    title: string;
+    rating: number;
+    dna: NonNullable<MovieRow["dna"]>;
+  }>;
+}
+
+interface SpotifyTopArtist {
+  id: string;
+  name: string;
+}
+
+const MAX_DIRECTOR_FETCH = 100;     // En fazla kaç filmin credits'ini çekeriz
+const MAX_DIRECTORS_TO_PROCESS = 30; // En fazla kaç director için imza üretiriz
+const MAX_TOP_ARTISTS = 30;          // Spotify'dan kaç artist çekeceğiz
+
+async function getSpotifyAccessTokenServerSide(userId: string): Promise<string | null> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return null;
+
+  const { data } = await sb
+    .from("spotify_connections")
+    .select("refresh_token")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (!data?.refresh_token) return null;
+
+  const clientId = process.env.SPOTIFY_CLIENT_ID;
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return null;
+
+  try {
+    const tokenRes = await fetch("https://accounts.spotify.com/api/token", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
+      },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: data.refresh_token,
+      }),
+    });
+    if (!tokenRes.ok) return null;
+    const tokens = (await tokenRes.json()) as { access_token?: string; refresh_token?: string };
+
+    if (tokens.refresh_token && tokens.refresh_token !== data.refresh_token) {
+      await sb.from("spotify_connections").update({ refresh_token: tokens.refresh_token }).eq("user_id", userId);
+    }
+    return tokens.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchSpotifyTopArtists(accessToken: string, limit: number): Promise<SpotifyTopArtist[]> {
+  try {
+    const res = await fetch(
+      `https://api.spotify.com/v1/me/top/artists?time_range=medium_term&limit=${limit}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as { items?: Array<{ id: string; name: string }> };
+    return (data.items ?? []).map((a) => ({ id: a.id, name: a.name }));
+  } catch {
+    return [];
+  }
+}
+
+export const computePersonSignaturesFn = inngest.createFunction(
+  {
+    id: "compute-person-signatures",
+    retries: 1,
+    concurrency: { limit: 3 },
+    triggers: [{ event: "person.signatures.recompute" }],
+  },
+  async ({ event, step }) => {
+    const { jobId, userId, personType } = event.data as PersonSignaturesRecomputePayload;
+    const sb = getSupabaseAdmin();
+
+    await step.run("mark-running", async () => {
+      if (sb) {
+        await sb
+          .from("jobs")
+          .update({ status: "running", started_at: new Date().toISOString() })
+          .eq("id", jobId);
+      }
+    });
+
+    if (!sb) {
+      return { ok: false, reason: "supabase-admin-unavailable" };
+    }
+
+    if (personType === "director") {
+      // 1. Kullanıcının izlediği rating ≥ 6 + dna != null filmleri çek
+      const movies = await step.run("fetch-user-movies", async () => {
+        const { data, error } = await sb
+          .from("movies")
+          .select("tmdb_id, title, rating, dna")
+          .eq("user_id", userId)
+          .gte("rating", 6)
+          .not("dna", "is", null)
+          .limit(MAX_DIRECTOR_FETCH);
+        if (error || !data) return [];
+        return (data as MovieRow[]).filter((m) => m.tmdb_id && m.dna);
+      });
+
+      if (movies.length === 0) {
+        await step.run("persist-empty", async () => {
+          await sb
+            .from("jobs")
+            .update({
+              status: "completed",
+              result: { processed: 0, reason: "no-eligible-movies" },
+              finished_at: new Date().toISOString(),
+            })
+            .eq("id", jobId);
+        });
+        return { ok: true, processed: 0 };
+      }
+
+      // 2. Her film için TMDB credits → director map
+      const directorMap = await step.run("fetch-credits", async () => {
+        const map = new Map<number, DirectorAggregate>();
+        for (const movie of movies) {
+          if (!movie.dna) continue;
+          const credits = await getMovieCredits(movie.tmdb_id);
+          if (!credits.director) continue;
+
+          const key = credits.director.id;
+          const existing = map.get(key);
+          const work = {
+            id: String(movie.tmdb_id),
+            title: movie.title,
+            rating: movie.rating,
+            dna: movie.dna,
+          };
+          if (existing) {
+            existing.works.push(work);
+          } else {
+            map.set(key, {
+              personId: credits.director.id,
+              name: credits.director.name,
+              works: [work],
+            });
+          }
+        }
+        // Sadece ≥1 işi olan director'lar zaten otomatik filtrelenmiş;
+        // en çok eseri olan top N'i alalım
+        return Array.from(map.values())
+          .sort((a, b) => b.works.length - a.works.length)
+          .slice(0, MAX_DIRECTORS_TO_PROCESS);
+      });
+
+      // 3. Her director için signature hesapla + kaydet + affinity update
+      const persisted = await step.run("compute-and-save", async () => {
+        const results: Array<{ extId: string; name: string; works: number }> = [];
+        for (const dir of directorMap) {
+          const record: PersonSignatureRecord = computePersonSignature(
+            "director",
+            String(dir.personId),
+            dir.name,
+            dir.works,
+          );
+          if (record.sourceCount === 0) continue;
+
+          await savePersonSignature(record);
+
+          const totalRating = dir.works.reduce((sum, w) => sum + w.rating, 0);
+          const affinity = totalRating / dir.works.length;
+          await updateUserPersonAffinity(
+            userId,
+            "director",
+            String(dir.personId),
+            affinity,
+            dir.works.length,
+          );
+
+          results.push({ extId: String(dir.personId), name: dir.name, works: dir.works.length });
+        }
+        return results;
+      });
+
+      await step.run("persist-result", async () => {
+        await sb
+          .from("jobs")
+          .update({
+            status: "completed",
+            result: {
+              personType,
+              processed: persisted.length,
+              moviesScanned: movies.length,
+              directors: persisted.slice(0, 20),
+            },
+            finished_at: new Date().toISOString(),
+          })
+          .eq("id", jobId);
+      });
+
+      return { ok: true, processed: persisted.length };
+    }
+
+    // ---- ARTIST PATH ----
+    const accessToken = await step.run("get-spotify-token", async () => {
+      return await getSpotifyAccessTokenServerSide(userId);
+    });
+
+    if (!accessToken) {
+      await step.run("persist-no-spotify", async () => {
+        await sb
+          .from("jobs")
+          .update({
+            status: "failed",
+            error: "Spotify hesabı bağlı değil veya token yenilenemedi.",
+            finished_at: new Date().toISOString(),
+          })
+          .eq("id", jobId);
+      });
+      return { ok: false, reason: "no-spotify-token" };
+    }
+
+    const topArtists = await step.run("fetch-top-artists", async () => {
+      return await fetchSpotifyTopArtists(accessToken, MAX_TOP_ARTISTS);
+    });
+
+    if (topArtists.length === 0) {
+      await step.run("persist-empty-artists", async () => {
+        await sb
+          .from("jobs")
+          .update({
+            status: "completed",
+            result: { processed: 0, reason: "no-top-artists" },
+            finished_at: new Date().toISOString(),
+          })
+          .eq("id", jobId);
+      });
+      return { ok: true, processed: 0 };
+    }
+
+    // Her artist için MusicBrainz mbid bul, influence graph çek, signature kaydet (boş)
+    // Affinity score = (totalArtists - rank) / totalArtists × 10  (top-1 → 10, son → ~0)
+    const persisted = await step.run("save-artist-signatures", async () => {
+      const results: Array<{ extId: string; name: string }> = [];
+      const total = topArtists.length;
+      for (let i = 0; i < topArtists.length; i++) {
+        const artist = topArtists[i];
+        const rank = i + 1;
+        const affinity = ((total - i) / total) * 10;
+
+        const mb = await searchMbArtist(artist.name);
+        const extId = mb?.id ?? `spotify:${artist.id}`; // fallback: spotify id
+
+        const influences = mb?.id ? await getInfluenceGraph(mb.id) : [];
+
+        // Track-level DNA olmadığından signature numerik kısmı boş
+        const record: PersonSignatureRecord = {
+          personType: "artist",
+          extId,
+          name: artist.name,
+          signature: {
+            dominantAtmosphere: [],
+            dominantThemes: [],
+            dominantCinematography: [],
+          },
+          works: [],
+          influences: influences.map((inf) => ({
+            extId: inf.extId,
+            type: inf.type,
+            score: inf.score,
+          })),
+          sourceCount: 0,
+        };
+        await savePersonSignature(record);
+        await updateUserPersonAffinity(userId, "artist", extId, affinity, rank);
+
+        results.push({ extId, name: artist.name });
+      }
+      return results;
+    });
+
+    await step.run("persist-artist-result", async () => {
+      await sb
+        .from("jobs")
+        .update({
+          status: "completed",
+          result: {
+            personType,
+            processed: persisted.length,
+            artists: persisted.slice(0, 20),
+          },
+          finished_at: new Date().toISOString(),
+        })
+        .eq("id", jobId);
+    });
+
+    return { ok: true, processed: persisted.length };
+  },
+);

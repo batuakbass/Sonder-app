@@ -844,11 +844,15 @@ function DiscoverTab() {
 
   const excludeIds = [...seriesLibrary.map((m) => m.tmdbId), ...(rejectedSeries || [])];
 
-  const favoriteSeriess = seriesLibrary
+  const favoriteHighRated = seriesLibrary
     .filter((m) => m.status === "completed" && (m.rating || 0) >= 7)
     .sort(() => 0.5 - Math.random()) // Randomize the seeds each time
-    .slice(0, 3)
-    .map((m) => m.title);
+    .slice(0, 5); // FAZ 1.6: TMDB recs için 5 seed
+
+  const favoriteSeriess = favoriteHighRated.slice(0, 3).map((m) => m.title);
+  const favoriteTmdbIds = favoriteHighRated
+    .map((m) => m.tmdbId)
+    .filter((id): id is number => typeof id === "number");
 
   const handleDiscover = async () => {
     setLoading(true);
@@ -860,6 +864,7 @@ function DiscoverTab() {
         body: JSON.stringify({
           userDNA: userSeriesDNA,
           favoriteSeriess,
+          favoriteTmdbIds, // FAZ 1.6: TMDB recs/similar seed
           excludeTmdbIds: excludeIds,
         }),
       });

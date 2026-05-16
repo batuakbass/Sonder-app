@@ -2,6 +2,9 @@ import { requireAuth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import type { MovieDNA } from "@/store/useMovieStore";
 import { parseGeminiJSON } from "@/lib/gemini";
+import { DNA_ANCHORS, DNA_TAG_RULES, MOVIES_FEW_SHOT } from "@/lib/prompts/dna/calibration";
+import { getMovieKeywords } from "@/lib/external/tmdb";
+import { extractMovieSymbolic, formatSymbolicBlock } from "@/lib/recommender/symbolicFeatures";
 
 export const maxDuration = 55;
 
@@ -23,7 +26,7 @@ async function callGeminiOnce(model: string, apiKey: string, prompt: string, max
   const basePayload = {
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: {
-      temperature: 0.2,
+      temperature: 0.0,
       maxOutputTokens,
     },
   };
@@ -114,11 +117,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "tmdbId ve title gerekli." }, { status: 400 });
   }
 
-  // TMDB'den film detaylarını çek
+  // TMDB'den film detaylarını + keyword'leri paralel çek (FAZ 2.4 symbolic features)
   let tmdbContext = `Film: "${title}"`;
+  let symbolicBlock = "";
   if (tmdbKey) {
     try {
-      const details = await fetchTmdbDetails(tmdbId, tmdbKey);
+      const [details, keywords] = await Promise.all([
+        fetchTmdbDetails(tmdbId, tmdbKey),
+        getMovieKeywords(tmdbId).catch(() => []),
+      ]);
       if (details) {
         const genres = (details.genres as { name: string }[])?.map((g) => g.name).join(", ") || "";
         const director = (details.credits?.crew as { job: string; name: string }[])
@@ -130,6 +137,10 @@ Türler: ${genres}
 Yönetmen: ${director}
 Süre: ${runtime}
 Özet: ${overview.slice(0, 400)}`;
+
+        // Deterministik sinyaller — AI'a anchor olarak ver
+        const symbolic = extractMovieSymbolic(details, keywords);
+        symbolicBlock = "\n" + formatSymbolicBlock(symbolic);
       }
     } catch {
       // TMDB başarısız olsa bile Gemini'ye sadece başlıkla git
@@ -155,21 +166,28 @@ Süre: ${runtime}
     ? `\nKULLANICI SİNYALİ (bu filmi izleyen kullanıcının kendi değerlendirmesi — DNA'yı kullanıcının nasıl algıladığına göre eğ):\n${userSignalParts.join("\n")}\n`
     : "";
 
-  const prompt = `Sen bir sinema eleştirmeni ve film analistisin. Aşağıdaki filmin DNA'sını analiz et.
+  const prompt = `Sen kıdemli bir sinema eleştirmeni ve film analistisin. Aşağıdaki filmin DNA'sını analiz et.
 
-${tmdbContext}
+${DNA_ANCHORS}
+
+${DNA_TAG_RULES}
+
+${MOVIES_FEW_SHOT}
+
+ŞİMDİ ANALİZ EDİLECEK FİLM:
+${tmdbContext}${symbolicBlock}
 ${userSignalBlock}
 SADECE TEK SATIR GEÇERLİ JSON döndür (başka açıklama ekleme):
 {
-  "pacing": <0-10, filmin temposu: yavaş=1-3, orta=4-6, hızlı=7-10>,
-  "mood": <0-10, duygusal ton: karanlık=1-3, nötr=4-6, aydınlık=7-10>,
-  "complexity": <0-10, anlatı karmaşıklığı: basit=1-3, orta=4-6, çok katmanlı=7-10>,
-  "visuality": <0-10, görsel yoğunluk ve sinematografi kalitesi: sıradan=1-3, etkileyici=7-10>,
-  "atmosphere": [<max 3 string, örnek: "Cyberpunk", "Melankoli", "Gerilim", "Nostaljik", "Klaustrofobik", "Epik", "Gizemli">],
-  "themes": [<max 3 string, örnek: "İntikam", "Kimlik Arayışı", "Aşk", "Distopya", "Varlık", "Redemption">],
-  "cinematography": [<max 3 string, örnek: "El Kamerası", "Geniş Çerçeve", "Neon", "Siyah-Beyaz", "Yavaş Çekim", "Uzun Planlar">]
+  "pacing": <0-10, çıpaları kullan>,
+  "mood": <0-10, çıpaları kullan>,
+  "complexity": <0-10, çıpaları kullan>,
+  "visuality": <0-10, çıpaları kullan>,
+  "atmosphere": [<0-3 özgün etiket; emin değilsen boş bırak>],
+  "themes": [<0-3 özgün etiket; emin değilsen boş bırak>],
+  "cinematography": [<0-3 özgün etiket; emin değilsen boş bırak>]
 }
-Sadece geçerli ve KISA JSON döndür. Markdown, code block veya ek metin yazma.`;
+HATIRLA: Ortalama film için tüm sayısal eksenler 4-6 arası. 8+ sadece gerçekten ekstrem filmler için. Yaygın etiketler ("Drama", "Gerilim") YAZMA. Markdown, code block veya açıklama EKLEMME.`;
 
   try {
     const rawText = await callGeminiJson(geminiKey, prompt, 1400);
