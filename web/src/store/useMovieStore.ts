@@ -550,6 +550,9 @@ export const useMovieStore = create<MovieState>()(
       }
     }
 
+    // Arka plan onboarding refresh — yeni item'lar için embedding pipeline'ını tetikle
+    fetch("/api/onboarding/refresh", { method: "POST", credentials: "include" }).catch(() => {});
+
     return { added: withIds.length, skipped: movies.length - withIds.length };
   },
 

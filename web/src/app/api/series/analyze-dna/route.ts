@@ -5,6 +5,10 @@ import { parseGeminiJSON } from "@/lib/gemini";
 import { DNA_ANCHORS, DNA_TAG_RULES, SERIES_FEW_SHOT } from "@/lib/prompts/dna/calibration";
 import { getSeriesKeywords } from "@/lib/external/tmdb";
 import { extractSeriesSymbolic, formatSymbolicBlock } from "@/lib/recommender/symbolicFeatures";
+import {
+  validateSeriesDna,
+  type DnaValidationContext,
+} from "@/lib/recommender/dnaValidator";
 
 export const maxDuration = 55;
 
@@ -120,6 +124,10 @@ export async function POST(request: NextRequest) {
   // TMDB'den dizi detaylarını + keyword'leri paralel çek (FAZ 2.4 symbolic features)
   let tmdbContext = `Dizi: "${title}"`;
   let symbolicBlock = "";
+  // Doğrulayıcı için TMDB'den çekilen bağlam bilgileri
+  let validationCtxGenres: string[] = [];
+  let validationCtxYear: number | undefined;
+  let validationCtxVoteAverage: number | undefined;
   if (tmdbKey) {
     try {
       const [details, keywords] = await Promise.all([
@@ -127,12 +135,14 @@ export async function POST(request: NextRequest) {
         getSeriesKeywords(tmdbId).catch(() => []),
       ]);
       if (details) {
-        const genres = (details.genres as { name: string }[])?.map((g) => g.name).join(", ") || "";
+        const genreList = (details.genres as { name: string }[])?.map((g) => g.name) ?? [];
+        const genres = genreList.join(", ");
         const director = (details.credits?.crew as { job: string; name: string }[])
           ?.find((c) => c.job === "Director")?.name || "";
         const overview = details.overview || "";
         const runtime = details.episode_run_time?.[0] ? `${details.episode_run_time[0]} dakika/bölüm` : (details.runtime ? `${details.runtime} dakika` : "");
-        tmdbContext = `Dizi: "${title}" (${(details.first_air_date || details.release_date)?.split("-")[0] || ""})
+        const releaseYear = (details.first_air_date || details.release_date)?.split("-")[0] || "";
+        tmdbContext = `Dizi: "${title}" (${releaseYear})
 Türler: ${genres}
 Yönetmen: ${director}
 Süre: ${runtime}
@@ -141,6 +151,12 @@ Süre: ${runtime}
         // Deterministik sinyaller — AI'a anchor olarak ver
         const symbolic = extractSeriesSymbolic(details, keywords);
         symbolicBlock = "\n" + formatSymbolicBlock(symbolic);
+
+        // Doğrulayıcı bağlamını kaydet
+        validationCtxGenres = genreList;
+        validationCtxYear = releaseYear ? parseInt(releaseYear, 10) : undefined;
+        validationCtxVoteAverage =
+          typeof details.vote_average === "number" ? details.vote_average : undefined;
       }
     } catch {
       // TMDB başarısız olsa bile Gemini'ye sadece başlıkla git
@@ -213,6 +229,91 @@ Series title: "${title}"`;
     dna.atmosphere = Array.isArray(dna.atmosphere) ? dna.atmosphere.slice(0, 3) : [];
     dna.themes = Array.isArray(dna.themes) ? dna.themes.slice(0, 3) : [];
     dna.cinematography = Array.isArray(dna.cinematography) ? dna.cinematography.slice(0, 3) : [];
+
+    // ── FAZ 2-C5: DNA doğrulaması ──────────────────────────────────────────────
+    // Validator hata fırlatırsa orijinal DNA ile devam et (fire-and-survive).
+    try {
+      const validationCtx: DnaValidationContext = {
+        title,
+        genres: validationCtxGenres,
+        year: validationCtxYear,
+        voteAverage: validationCtxVoteAverage,
+      };
+
+      const validation = validateSeriesDna(dna, validationCtx);
+
+      if (validation.outlier) {
+        // İhlal edilen kuralları loga yaz
+        console.log(
+          `[DNA-VALIDATOR] Dizi outlier DNA tespit edildi — "${title}":`,
+          validation.warnings
+        );
+
+        // İhlalleri Gemini'ye ileterek tek seferlik düzeltme denemesi
+        const correctionHints = validation.warnings
+          .map((w) => `- ${w}`)
+          .join("\n");
+        const correctionPrompt = `${prompt}
+
+DÜZELTME NOTU (bir önceki yanıtın ihlal ettiği kurallar — lütfen bu sefer uyu):
+${correctionHints}
+Örnek: "Sitcom/çocuk dizisine 7'den yüksek complexity vermeyin", "Belgesel'e 8'den yüksek pacing vermeyin".
+TEKRAR: Yalnızca geçerli JSON döndür.`;
+
+        try {
+          const retryRaw = await callGeminiJson(geminiKey, correctionPrompt, 1400);
+          const retryDna = parseGeminiJSON<SeriesDNA>(retryRaw);
+
+          if (retryDna) {
+            // Retry DNA'sını da güvenli aralıklara al
+            retryDna.pacing = Math.max(0, Math.min(10, retryDna.pacing ?? 5));
+            retryDna.mood = Math.max(0, Math.min(10, retryDna.mood ?? 5));
+            retryDna.complexity = Math.max(0, Math.min(10, retryDna.complexity ?? 5));
+            retryDna.visuality = Math.max(0, Math.min(10, retryDna.visuality ?? 5));
+            retryDna.atmosphere = Array.isArray(retryDna.atmosphere)
+              ? retryDna.atmosphere.slice(0, 3)
+              : [];
+            retryDna.themes = Array.isArray(retryDna.themes)
+              ? retryDna.themes.slice(0, 3)
+              : [];
+            retryDna.cinematography = Array.isArray(retryDna.cinematography)
+              ? retryDna.cinematography.slice(0, 3)
+              : [];
+
+            // Retry sonucunu da doğrula — hâlâ outlier olsa bile kabul et
+            const retryValidation = validateSeriesDna(retryDna, validationCtx);
+            if (retryValidation.outlier) {
+              console.log(
+                `[DNA-VALIDATOR] Dizi retry sonrası da outlier — "${title}", kabul ediliyor:`,
+                retryValidation.warnings
+              );
+            } else {
+              console.log(
+                `[DNA-VALIDATOR] Dizi retry başarılı — "${title}" düzeltildi.`
+              );
+            }
+
+            return NextResponse.json({ dna: retryDna });
+          }
+        } catch (retryErr) {
+          // Retry başarısız olursa orijinal DNA ile devam et
+          console.warn(
+            `[DNA-VALIDATOR] Dizi retry Gemini hatası — "${title}", orijinal DNA kullanılıyor:`,
+            retryErr instanceof Error ? retryErr.message : retryErr
+          );
+        }
+      } else {
+        // Geçerli DNA — telemetri logu
+        console.log(`[DNA-VALIDATOR] Dizi DNA geçerli — "${title}".`);
+      }
+    } catch (validatorErr) {
+      // Validator kendisi çöktüyse sessizce devam et
+      console.warn(
+        `[DNA-VALIDATOR] Dizi validator hatası — "${title}", orijinal DNA kullanılıyor:`,
+        validatorErr instanceof Error ? validatorErr.message : validatorErr
+      );
+    }
+    // ── FAZ 2-C5 sonu ─────────────────────────────────────────────────────────
 
     return NextResponse.json({ dna });
   } catch (err) {

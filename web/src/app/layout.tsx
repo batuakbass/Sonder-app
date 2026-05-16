@@ -10,6 +10,7 @@ import AddGoalModal from "@/components/AddGoalModal";
 import AddInvestmentModal from "@/components/AddInvestmentModal";
 import AuthProvider from "@/components/AuthProvider";
 import MotionProvider from "@/components/MotionProvider";
+import { AutoOnboardingWrapper } from "@/components/AutoOnboardingWrapper";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -59,6 +60,7 @@ export default function RootLayout({
         {/* ── Auth bootstrap (Supabase session + data sync) ─── */}
         <MotionProvider>
         <AuthProvider>
+        <AutoOnboardingWrapper />
 
         {/* ── Desktop sidebar (fixed, hidden on mobile) ──────── */}
         <DesktopSidebar />

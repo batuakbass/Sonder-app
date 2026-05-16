@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import type { MusicDNA } from "@/store/useMusicStore";
 import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
+// FAZ Wave 6-B: Discogs tür/stil zenginleştirme
+import { enrichWithDiscogsTags } from "@/lib/recommender/musicEnrich";
 
 export const maxDuration = 55;
 // Spotify Audio Features → MusicDNA mapping (0 Gemini token)
@@ -79,7 +81,15 @@ export async function POST(request: NextRequest) {
         if (featRes.ok) {
           const f = await featRes.json();
           const dna = audioFeaturesToDNA(f);
-          return NextResponse.json({ dna, source: "spotify-audio-features" });
+          // FAZ Wave 6-B: Discogs tür/stil etiketlerini paralel olarak çek
+          const discogsQuery = album ? `${artist} ${album}` : artist;
+          const discogsTags = await enrichWithDiscogsTags(discogsQuery);
+          return NextResponse.json({
+            dna,
+            source: "spotify-audio-features",
+            discogsGenres: discogsTags.genres,
+            discogsStyles: discogsTags.styles,
+          });
         }
       } catch {
         // Audio Features başarısız → Gemini'ye düş
@@ -127,7 +137,16 @@ theme seçenekleri: longing, focus, nostalgia, hope, loss, love, peace, journey,
     dna.instruments = Array.isArray(dna.instruments) ? dna.instruments.slice(0, 4) : [];
     dna.theme = Array.isArray(dna.theme) ? dna.theme.slice(0, 2) : [];
 
-    return NextResponse.json({ dna });
+    // FAZ Wave 6-B: Discogs tür/stil zenginleştirmesi — Gemini ile paralel yürütülemez
+    // (Gemini tamamlanana kadar artist/album bilgisi kesinleşmiyor); Gemini sonrası eklenir.
+    const discogsQuery = album ? `${artist} ${album}` : artist;
+    const discogsTags = await enrichWithDiscogsTags(discogsQuery);
+
+    return NextResponse.json({
+      dna,
+      discogsGenres: discogsTags.genres,
+      discogsStyles: discogsTags.styles,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Bilinmeyen hata";
     console.error("[/api/music/analyze-dna] Hata:", message);

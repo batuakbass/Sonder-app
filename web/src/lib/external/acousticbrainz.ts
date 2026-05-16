@@ -3,6 +3,7 @@
 // audio-features. All functions return safe defaults on error and never throw.
 
 import { acquireSlot } from "./throttle";
+import { isOpen, recordSuccess, recordFailure } from "./circuitBreaker";
 
 const BASE = "https://acousticbrainz.org/api/v1";
 
@@ -45,6 +46,7 @@ function probability(section: unknown, positiveLabel: string): number {
 
 // GET /{mbid}/high-level — mood/genre probabilities
 export async function getAbHighLevel(mbid: string): Promise<AbHighLevel | null> {
+  if (isOpen('acousticbrainz')) return null;
   try {
     const ok = await acquireSlot("acousticbrainz", 3000);
     if (!ok) return null;
@@ -55,13 +57,24 @@ export async function getAbHighLevel(mbid: string): Promise<AbHighLevel | null> 
       next: { revalidate: 86400 },
     } as RequestInit);
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('acousticbrainz');
+      }
+      return null;
+    }
 
     const data: unknown = await res.json();
-    if (!isRecord(data)) return null;
+    if (!isRecord(data)) {
+      recordSuccess('acousticbrainz');
+      return null;
+    }
 
     const hl = data["highlevel"];
-    if (!isRecord(hl)) return null;
+    if (!isRecord(hl)) {
+      recordSuccess('acousticbrainz');
+      return null;
+    }
 
     const tonalAtonal = hl["tonal_atonal"];
     let tonalKey: string | undefined;
@@ -73,6 +86,7 @@ export async function getAbHighLevel(mbid: string): Promise<AbHighLevel | null> 
       tonalKey = tonalProb >= atonalProb ? "tonal" : "atonal";
     }
 
+    recordSuccess('acousticbrainz');
     return {
       mbid,
       danceability: probability(hl["danceability"], "danceable"),
@@ -84,12 +98,14 @@ export async function getAbHighLevel(mbid: string): Promise<AbHighLevel | null> 
       tonalKey,
     };
   } catch {
+    recordFailure('acousticbrainz');
     return null;
   }
 }
 
 // GET /{mbid}/low-level — tempo, key, technical descriptors
 export async function getAbLowLevel(mbid: string): Promise<AbLowLevel | null> {
+  if (isOpen('acousticbrainz')) return null;
   try {
     const ok = await acquireSlot("acousticbrainz", 3000);
     if (!ok) return null;
@@ -100,10 +116,18 @@ export async function getAbLowLevel(mbid: string): Promise<AbLowLevel | null> {
       next: { revalidate: 86400 },
     } as RequestInit);
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('acousticbrainz');
+      }
+      return null;
+    }
 
     const data: unknown = await res.json();
-    if (!isRecord(data)) return null;
+    if (!isRecord(data)) {
+      recordSuccess('acousticbrainz');
+      return null;
+    }
 
     const rhythm = data["rhythm"];
     const lowlevel = data["lowlevel"];
@@ -118,6 +142,7 @@ export async function getAbLowLevel(mbid: string): Promise<AbLowLevel | null> {
     const energyRaw = isRecord(lowlevel) ? lowlevel["average_energy"] : undefined;
     const averageEnergy = typeof energyRaw === "number" ? energyRaw : undefined;
 
+    recordSuccess('acousticbrainz');
     return {
       mbid,
       bpm,
@@ -125,6 +150,7 @@ export async function getAbLowLevel(mbid: string): Promise<AbLowLevel | null> {
       averageEnergy,
     };
   } catch {
+    recordFailure('acousticbrainz');
     return null;
   }
 }

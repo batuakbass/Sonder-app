@@ -1,19 +1,16 @@
 /**
- * FAZ 5.2 — Item-item CF (embedding-based).
+ * FAZ 5.2 — Item-item CF.
  *
- * MovieLens import pipeline ilerde gelecek; şimdilik mevcut embeddings tablosundan
- * kNN ile basit "neighbor" çıkarımı + user-history ağırlıklandırması yapıyoruz.
+ * Lookup stratejisi (oncelik sirasi):
+ *   1. item_neighbors tablosu, source='movielens-100k'  (offline ALS — en guvenilir)
+ *   2. Embedding-based fallback: pgvector kNN (mevcut davranis)
  *
- * Stratejisi:
- *   - Item X için neighbors = pgvector top-K (aynı scope)
- *   - User history (rated ≥ 6) için her item'ın neighbor'larında candidate aranır
- *   - cfScore(candidate) = sum(user_rating × neighbor_score) / sum(user_rating)
- *
- * Cache: in-memory neighbor cache (TTL 10dk) — aynı request içinde aynı item için
- * tekrar pgvector çağırmamak için.
+ * Cache: in-memory neighbor cache (TTL 10dk, source bazinda key) — ayni request
+ * icerisinde ayni item icin tekrar DB/pgvector cagirmamak icin.
  */
 
 import { getEmbedding, findSimilar, type EmbeddingScope } from "@/lib/cache/embeddings";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 interface NeighborEntry {
   extId: string;
@@ -28,40 +25,111 @@ interface CacheEntry {
 const NEIGHBOR_CACHE = new Map<string, CacheEntry>();
 const NEIGHBOR_TTL_MS = 10 * 60 * 1000;
 
-function cacheKey(scope: EmbeddingScope, extId: string, limit: number): string {
-  return `${scope}|${extId}|${limit}`;
+/** Cache key'e source dahil — movielens ve embedding sonuclari ayri tutulur. */
+function cacheKey(
+  scope: EmbeddingScope,
+  extId: string,
+  limit: number,
+  source: "movielens" | "embedding",
+): string {
+  return `${scope}|${extId}|${limit}|${source}`;
 }
 
 /**
- * Bir item için kNN neighbor listesi.
- * scope içinde embedding olan ve excludeExtIds dışındaki en yakın N item.
+ * item_neighbors tablosundan (source='movielens-100k') neighbor listesi cek.
+ * Tablo bos veya eslesen satir yoksa null doner (embedding fallback tetiklenir).
+ */
+async function getNeighborsFromDB(
+  scope: EmbeddingScope,
+  extId: string,
+  limit: number,
+): Promise<NeighborEntry[] | null> {
+  try {
+    const sb = getSupabaseAdmin();
+    if (!sb) return null;
+
+    const { data, error } = await sb
+      .from("item_neighbors")
+      .select("neighbors")
+      .eq("scope", scope)
+      .eq("item_ext_id", extId)
+      .eq("source", "movielens-100k")
+      .single();
+
+    if (error || !data) return null;
+
+    const raw = data.neighbors as { ext_id: string; score: number }[];
+    if (!Array.isArray(raw) || raw.length === 0) return null;
+
+    return raw.slice(0, limit).map((n) => ({
+      extId: n.ext_id,
+      score: Math.max(0, Math.min(1, n.score)),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Embedding-based neighbor listesi (mevcut pgvector fallback).
+ */
+async function getNeighborsFromEmbedding(
+  scope: EmbeddingScope,
+  extId: string,
+  limit: number,
+): Promise<NeighborEntry[]> {
+  const embedding = await getEmbedding(scope, extId);
+  if (!embedding) return [];
+
+  const similar = await findSimilar(scope, embedding, {
+    limit,
+    excludeExtIds: [extId],
+  });
+  return similar.map((s) => ({
+    extId: s.extId,
+    score: Math.max(0, Math.min(1, s.similarity)),
+  }));
+}
+
+/**
+ * Bir item icin kNN neighbor listesi.
+ *
+ * Once item_neighbors tablosunu (MovieLens ALS) dener; bulamazsa
+ * embedding-based pgvector kNN ile devam eder.
+ * Return tipi ve signature degismemistir — downstream kod etkilenmez.
  */
 export async function getItemNeighbors(
   scope: EmbeddingScope,
   extId: string,
   limit = 50,
 ): Promise<NeighborEntry[]> {
-  const key = cacheKey(scope, extId, limit);
-  const hit = NEIGHBOR_CACHE.get(key);
-  if (hit && hit.expiresAt > Date.now()) return hit.neighbors;
+  // --- 1. MovieLens cache hit ---
+  const mlKey = cacheKey(scope, extId, limit, "movielens");
+  const mlHit = NEIGHBOR_CACHE.get(mlKey);
+  if (mlHit && mlHit.expiresAt > Date.now()) return mlHit.neighbors;
 
-  const embedding = await getEmbedding(scope, extId);
-  if (!embedding) {
-    NEIGHBOR_CACHE.set(key, { expiresAt: Date.now() + NEIGHBOR_TTL_MS, neighbors: [] });
-    return [];
+  // --- 2. MovieLens DB lookup ---
+  const dbNeighbors = await getNeighborsFromDB(scope, extId, limit);
+  if (dbNeighbors !== null) {
+    NEIGHBOR_CACHE.set(mlKey, {
+      expiresAt: Date.now() + NEIGHBOR_TTL_MS,
+      neighbors: dbNeighbors,
+    });
+    return dbNeighbors;
   }
 
-  const similar = await findSimilar(scope, embedding, {
-    limit,
-    excludeExtIds: [extId],
-  });
-  const neighbors: NeighborEntry[] = similar.map((s) => ({
-    extId: s.extId,
-    score: Math.max(0, Math.min(1, s.similarity)),
-  }));
+  // --- 3. Embedding fallback cache hit ---
+  const embKey = cacheKey(scope, extId, limit, "embedding");
+  const embHit = NEIGHBOR_CACHE.get(embKey);
+  if (embHit && embHit.expiresAt > Date.now()) return embHit.neighbors;
 
-  NEIGHBOR_CACHE.set(key, { expiresAt: Date.now() + NEIGHBOR_TTL_MS, neighbors });
-  return neighbors;
+  // --- 4. Embedding fallback (pgvector kNN) ---
+  const embNeighbors = await getNeighborsFromEmbedding(scope, extId, limit);
+  NEIGHBOR_CACHE.set(embKey, {
+    expiresAt: Date.now() + NEIGHBOR_TTL_MS,
+    neighbors: embNeighbors,
+  });
+  return embNeighbors;
 }
 
 export interface UserHistoryItem {

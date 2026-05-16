@@ -3,6 +3,16 @@
 // All functions return safe defaults on error and never throw.
 
 import { acquireSlot } from "./throttle";
+import { isOpen, recordSuccess, recordFailure } from "./circuitBreaker";
+import { validateSchema, recordDrift } from "./schemaDrift";
+
+// Spotify audio-features için beklenen şema
+const AUDIO_FEATURES_EXPECTATION = {
+  source: "spotify-audio-features",
+  requiredKeys: ["valence", "energy", "tempo", "danceability", "acousticness"],
+  optionalKeys: ["id", "speechiness", "loudness", "instrumentalness", "mode",
+    "key", "time_signature", "liveness", "duration_ms", "analysis_url", "track_href", "type", "uri"],
+} as const;
 
 const BASE_URL = "https://api.spotify.com/v1";
 
@@ -70,6 +80,8 @@ export async function getSpotifyRecommendations(
     return [];
   }
 
+  if (isOpen('spotify')) return [];
+
   try {
     const ok = await acquireSlot("spotify", 3000);
     if (!ok) return [];
@@ -94,7 +106,12 @@ export async function getSpotifyRecommendations(
       signal: AbortSignal.timeout(8000),
     });
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('spotify');
+      }
+      return [];
+    }
 
     const data = (await res.json()) as unknown;
 
@@ -104,11 +121,14 @@ export async function getSpotifyRecommendations(
       !("tracks" in data) ||
       !Array.isArray((data as Record<string, unknown>).tracks)
     ) {
+      recordSuccess('spotify');
       return [];
     }
 
+    recordSuccess('spotify');
     return (data as { tracks: SpotifyTrack[] }).tracks;
   } catch {
+    recordFailure('spotify');
     return [];
   }
 }
@@ -129,6 +149,7 @@ export async function getSpotifyAudioFeatures(
   }
 
   for (const chunk of chunks) {
+    if (isOpen('spotify')) break;
     try {
       const ok = await acquireSlot("spotify", 3000);
       if (!ok) continue;
@@ -139,7 +160,12 @@ export async function getSpotifyAudioFeatures(
         signal: AbortSignal.timeout(8000),
       });
 
-      if (!res.ok) continue;
+      if (!res.ok) {
+        if (res.status >= 500 || res.status === 429) {
+          recordFailure('spotify');
+        }
+        continue;
+      }
 
       const data = (await res.json()) as unknown;
 
@@ -149,17 +175,37 @@ export async function getSpotifyAudioFeatures(
         !("audio_features" in data) ||
         !Array.isArray((data as Record<string, unknown>).audio_features)
       ) {
+        recordSuccess('spotify');
         continue;
       }
 
       const features = (data as { audio_features: Array<SpotifyAudioFeatures | null> }).audio_features;
+      recordSuccess('spotify');
 
       for (const feature of features) {
-        if (feature !== null && typeof feature === "object" && "id" in feature) {
-          result[feature.id] = feature;
+        if (feature === null || typeof feature !== "object" || !("id" in feature)) {
+          continue;
         }
+
+        // Şema kayması kontrolü — gerekli anahtarlar eksikse uyar ve atla
+        const driftReport = validateSchema(
+          "spotify-audio-features",
+          feature,
+          AUDIO_FEATURES_EXPECTATION
+        );
+
+        if (driftReport.detected) {
+          recordDrift(driftReport);
+          console.warn("[SCHEMA-DRIFT]", driftReport);
+          // B-plan: AcousticBrainz mbid olmadan çağrılamaz; null dön (çağıran tarafa bırakılır)
+          // Drift tespit edildiğinde bu track'i sonuç setine ekleme
+          continue;
+        }
+
+        result[feature.id] = feature;
       }
     } catch {
+      recordFailure('spotify');
       // Continue processing remaining chunks even if one fails
     }
   }
@@ -172,6 +218,7 @@ export async function getRelatedArtists(
   accessToken: string,
   artistId: string
 ): Promise<SpotifyArtist[]> {
+  if (isOpen('spotify')) return [];
   try {
     const ok = await acquireSlot("spotify", 3000);
     if (!ok) return [];
@@ -180,7 +227,12 @@ export async function getRelatedArtists(
       signal: AbortSignal.timeout(8000),
     });
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('spotify');
+      }
+      return [];
+    }
 
     const data = (await res.json()) as unknown;
 
@@ -190,11 +242,14 @@ export async function getRelatedArtists(
       !("artists" in data) ||
       !Array.isArray((data as Record<string, unknown>).artists)
     ) {
+      recordSuccess('spotify');
       return [];
     }
 
+    recordSuccess('spotify');
     return (data as { artists: SpotifyArtist[] }).artists;
   } catch {
+    recordFailure('spotify');
     return [];
   }
 }
@@ -204,6 +259,7 @@ export async function searchSpotifyArtist(
   accessToken: string,
   artistName: string
 ): Promise<SpotifyArtist | null> {
+  if (isOpen('spotify')) return null;
   try {
     const ok = await acquireSlot("spotify", 3000);
     if (!ok) return null;
@@ -218,7 +274,12 @@ export async function searchSpotifyArtist(
       signal: AbortSignal.timeout(8000),
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('spotify');
+      }
+      return null;
+    }
 
     const data = (await res.json()) as unknown;
 
@@ -227,6 +288,7 @@ export async function searchSpotifyArtist(
       data === null ||
       !("artists" in data)
     ) {
+      recordSuccess('spotify');
       return null;
     }
 
@@ -238,12 +300,15 @@ export async function searchSpotifyArtist(
       !("items" in artists) ||
       !Array.isArray((artists as Record<string, unknown>).items)
     ) {
+      recordSuccess('spotify');
       return null;
     }
 
     const items = (artists as { items: SpotifyArtist[] }).items;
+    recordSuccess('spotify');
     return items.length > 0 ? items[0] : null;
   } catch {
+    recordFailure('spotify');
     return null;
   }
 }

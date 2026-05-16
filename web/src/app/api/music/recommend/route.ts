@@ -8,7 +8,9 @@ import {
   searchSpotifyArtist,
 } from "@/lib/external/spotify";
 import { getSimilarArtists } from "@/lib/external/lastfm";
-import { getRelatedMbArtists } from "@/lib/external/musicbrainz";
+import { getRelatedMbArtists, searchMbArtist } from "@/lib/external/musicbrainz";
+// FAZ Wave 6-B: ListenBrainz benzer sanatçı kaynağı
+import { getListenBrainzSimilarArtists } from "@/lib/external/listenbrainz";
 import { logRecommendationEventsBatch } from "@/lib/telemetry/recommendation";
 import { assignVariant } from "@/lib/experiments";
 
@@ -283,6 +285,25 @@ Sadece JSON döndür (14 sanatçı zorunlu):
     new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 5000)),
   ]);
 
+  // FAZ Wave 6-B — ListenBrainz: her seed için MBID lookup yapıp benzer sanatçıları çek.
+  // MB'nin 1 req/sn limiti nedeniyle mbRelatedPromise ile aynı seed kümesini paylaşıyoruz;
+  // ancak MBID lookup'ları searchMbArtist ile bağımsız paralel çalışır (acquireSlot korumalı).
+  // Toplam ek latency < 1sn: LB'nin kendi timeout'u 8sn ama biz 5sn race ile sınırlıyoruz.
+  const listenbrainzSimilarPromise: Promise<string[]> = Promise.race<string[]>([
+    Promise.allSettled(
+      seedForMusicBrainz.map(async (name) => {
+        // Önce MBID bul, sonra LB'den benzer sanatçı çek
+        const mbArtist = await searchMbArtist(name);
+        if (!mbArtist?.id) return [];
+        const lbArtists = await getListenBrainzSimilarArtists(mbArtist.id, 10);
+        return lbArtists.map((a) => a.name);
+      })
+    ).then((results) =>
+      results.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+    ),
+    new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 5000)),
+  ]);
+
   // Spotify recs: sadece spotify-panel context'inde + token mevcutsa
   const spotifyArtistsPromise: Promise<string[]> =
     context === "spotify-panel"
@@ -326,10 +347,11 @@ Sadece JSON döndür (14 sanatçı zorunlu):
         })()
       : Promise.resolve([]);
 
-  const [lastfmNames, spotifyNames, mbNames] = await Promise.all([
+  const [lastfmNames, spotifyNames, mbNames, lbNames] = await Promise.all([
     lastfmSimilarPromise,
     spotifyArtistsPromise,
     mbRelatedPromise,
+    listenbrainzSimilarPromise,
   ]);
 
   // Birleştir + case-insensitive dedup; öncelik sırası:
@@ -345,6 +367,8 @@ Sadece JSON döndür (14 sanatçı zorunlu):
   seedArtists.forEach(pushUnique);
   spotifyNames.forEach(pushUnique);
   lastfmNames.forEach(pushUnique);
+  // FAZ Wave 6-B: ListenBrainz benzer sanatçıları — Last.fm'den sonra, MB'den önce eklenir
+  lbNames.forEach(pushUnique);
   mbNames.forEach(pushUnique);
 
   // Time-budget kontrolü: Deezer çağrısı başına ~0.8-1s. MB ek isimleri için 30'a çıkarıyoruz.

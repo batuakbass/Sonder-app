@@ -7,11 +7,13 @@ import { checkAndIncrementQuota } from "@/lib/quota/perUser";
 import { logRecommendationEventsBatch, type RecSource } from "@/lib/telemetry/recommendation";
 import { assignVariant } from "@/lib/experiments";
 import { rankDiscoverCandidates, type DiscoverCandidate } from "@/lib/recommender/discoverPipeline";
+import { getTraktRelatedByTmdbId, type TraktShow } from "@/lib/external/trakt";
 
 export const maxDuration = 55;
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
 
+// FAZ 6-A: "trakt-related" kaynağı eklendi.
 interface DiscoverResponseSeries {
   tmdbId: number;
   title: string;
@@ -19,7 +21,7 @@ interface DiscoverResponseSeries {
   year: string;
   overview: string;
   reason: string;
-  source: "gemini" | "tmdb-recs" | "tmdb-similar";
+  source: "gemini" | "tmdb-recs" | "tmdb-similar" | "trakt-related";
 }
 
 type DiscoverBody = {
@@ -51,6 +53,42 @@ function tmdbToSeries(
     reason,
     source,
   };
+}
+
+// FAZ 6-A: Trakt dizi sonuçlarını DiscoverResponseSeries'e dönüştürür.
+// tmdbId olmayan item'lar atlanır (TMDB metadata zenginleştirmesini atlamak için).
+async function traktShowsToDiscoverSeries(
+  traktShows: TraktShow[],
+  tmdbKey: string,
+  excludeSet: Set<number>
+): Promise<DiscoverResponseSeries[]> {
+  const results: DiscoverResponseSeries[] = [];
+
+  await Promise.all(
+    traktShows
+      .filter((s) => typeof s.tmdbId === "number")
+      .map(async (s) => {
+        const tmdbId = s.tmdbId as number;
+        if (excludeSet.has(tmdbId)) return;
+
+        // TMDB'den poster ve metadata çek
+        const url = `${TMDB_BASE}/tv/${tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
+        const data = await fetchJson(url);
+        if (!data || !data.poster_path) return;
+
+        results.push({
+          tmdbId,
+          title: data.name || data.original_name || s.title,
+          posterUrl: `${TMDB_IMG}${data.poster_path}`,
+          year: (data.first_air_date || String(s.year || ""))?.split("-")[0] || "",
+          overview: data.overview || "",
+          reason: "Trakt topluluğu: bu diziyi sevenler favori dizilerinizi de çok sevdi.",
+          source: "trakt-related",
+        });
+      })
+  );
+
+  return results;
 }
 
 export async function POST(request: NextRequest) {
@@ -109,22 +147,32 @@ Format:
 ]
 `;
 
-  // ─── PARALEL: Gemini + TMDB recommendations + TMDB similar ──────────────
-  const [aiSuggestionsResult, tmdbRecsResult, tmdbSimilarResult] = await Promise.allSettled([
-    callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
-      .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
-      .catch(() => [] as { title: string; year: string; reason: string }[]),
+  // FAZ 6-A: İlk seed TMDB ID'si Trakt için kullanılır.
+  const traktSeedId = seedTmdbIds[0];
 
-    Promise.all(seedTmdbIds.map((id) => getSeriesRecommendations(id, 1)))
-      .then((arrays) => arrays.flat()),
+  // ─── PARALEL: Gemini + TMDB recommendations + TMDB similar + Trakt related ─
+  const [aiSuggestionsResult, tmdbRecsResult, tmdbSimilarResult, traktRecsResult] =
+    await Promise.allSettled([
+      callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
+        .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
+        .catch(() => [] as { title: string; year: string; reason: string }[]),
 
-    Promise.all(seedTmdbIds.map((id) => getSeriesSimilar(id, 1)))
-      .then((arrays) => arrays.flat()),
-  ]);
+      Promise.all(seedTmdbIds.map((id) => getSeriesRecommendations(id, 1)))
+        .then((arrays) => arrays.flat()),
+
+      Promise.all(seedTmdbIds.map((id) => getSeriesSimilar(id, 1)))
+        .then((arrays) => arrays.flat()),
+
+      // FAZ 6-A: Trakt related — seed yoksa boş dizi
+      traktSeedId !== undefined
+        ? getTraktRelatedByTmdbId(traktSeedId, "show", 5).catch(() => [])
+        : Promise.resolve([]),
+    ]);
 
   const aiSuggestions = aiSuggestionsResult.status === "fulfilled" ? aiSuggestionsResult.value : [];
   const tmdbRecsItems = tmdbRecsResult.status === "fulfilled" ? tmdbRecsResult.value : [];
   const tmdbSimilarItems = tmdbSimilarResult.status === "fulfilled" ? tmdbSimilarResult.value : [];
+  const traktRawItems = traktRecsResult.status === "fulfilled" ? traktRecsResult.value : [];
 
   if (aiSuggestions.length === 0 && tmdbRecsItems.length === 0 && tmdbSimilarItems.length === 0) {
     return NextResponse.json(
@@ -177,16 +225,26 @@ Format:
     )
     .filter((m): m is DiscoverResponseSeries => m !== null);
 
+  // FAZ 6-A: Trakt items → DiscoverResponseSeries (TMDB metadata zenginleştirmeli)
+  const traktSeries: DiscoverResponseSeries[] = await traktShowsToDiscoverSeries(
+    traktRawItems as TraktShow[],
+    tmdbKey,
+    excludeSet
+  );
+
   // ─── Dedup union + kaynak karıştırma ────────────────────────────────────
+  // FAZ 6-A: Sıra: 6 Gemini + 3 TMDB-recs + 2 Trakt + 3 TMDB-similar + kalan
   const seen = new Set<number>();
   const candidatesRaw: DiscoverResponseSeries[] = [];
 
   const interleave = [
     ...geminiSeries.slice(0, 6),
     ...recsSeries.slice(0, 3),
+    ...traktSeries.slice(0, 2),
     ...similarSeries.slice(0, 3),
     ...geminiSeries.slice(6),
     ...recsSeries.slice(3),
+    ...traktSeries.slice(2),
     ...similarSeries.slice(3),
   ];
 
@@ -204,18 +262,26 @@ Format:
   }
 
   // FAZ 5.3-5.5 — Hybrid scorer + bandit re-rank
+  // FAZ 6-A: "trakt-related" → "external" olarak eşlenir.
   const sourceToCandidateSource: Record<DiscoverResponseSeries["source"], DiscoverCandidate["source"]> = {
     "gemini": "ai",
     "tmdb-recs": "external",
     "tmdb-similar": "external",
+    "trakt-related": "external",
   };
 
   const variant = assignVariant(user.id);
   const candidates: DiscoverCandidate[] = candidatesRaw.map((m, idx) => {
     const isAi = m.source === "gemini";
     const aiRankInPool = isAi ? geminiSeries.findIndex((g) => g.tmdbId === m.tmdbId) : -1;
+    const extPool =
+      m.source === "tmdb-recs"
+        ? recsSeries
+        : m.source === "trakt-related"
+        ? traktSeries
+        : similarSeries;
     const extRankInPool = !isAi
-      ? (m.source === "tmdb-recs" ? recsSeries : similarSeries).findIndex((t) => t.tmdbId === m.tmdbId)
+      ? extPool.findIndex((t) => t.tmdbId === m.tmdbId)
       : -1;
     return {
       item: m as unknown as Record<string, unknown>,
@@ -223,6 +289,7 @@ Format:
       source: sourceToCandidateSource[m.source],
       aiRank: isAi ? (aiRankInPool >= 0 ? aiRankInPool : idx) : undefined,
       externalRank: !isAi ? (extRankInPool >= 0 ? extRankInPool : idx) : undefined,
+      // Dizi route'unda OMDb kullanılmaz — qualityBoost undefined (nötr çarpan 1.0).
     };
   });
 
@@ -241,10 +308,12 @@ Format:
     .slice(0, 15);
 
   // FAZ 5.6 / 6.5 — telemetri: gösterilen her dizi için "shown" event'i logla (fire-and-forget)
+  // FAZ 6-A: "trakt-related" → "external" olarak eşlenir.
   const sourceMap: Record<DiscoverResponseSeries["source"], RecSource> = {
     "gemini": "ai",
     "tmdb-recs": "external",
     "tmdb-similar": "external",
+    "trakt-related": "external",
   };
   void logRecommendationEventsBatch(
     final.map((item, rank) => ({

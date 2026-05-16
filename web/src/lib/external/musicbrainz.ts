@@ -2,6 +2,7 @@
 // All functions return safe defaults on error and never throw.
 
 import { acquireSlot } from "./throttle";
+import { isOpen, recordSuccess, recordFailure } from "./circuitBreaker";
 
 const BASE = "https://musicbrainz.org/ws/2";
 
@@ -48,6 +49,7 @@ function str(v: unknown): string | undefined {
 
 // Search artist by name → return best match (MBID lookup)
 export async function searchMbArtist(name: string): Promise<MbArtist | null> {
+  if (isOpen('musicbrainz')) return null;
   try {
     const ok = await acquireSlot("musicbrainz", 5000);
     if (!ok) return null;
@@ -58,19 +60,34 @@ export async function searchMbArtist(name: string): Promise<MbArtist | null> {
       next: { revalidate: 86400 },
     } as RequestInit);
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('musicbrainz');
+      }
+      return null;
+    }
 
     const data: unknown = await res.json();
-    if (!isRecord(data)) return null;
+    if (!isRecord(data)) {
+      recordSuccess('musicbrainz');
+      return null;
+    }
 
     const artists = data["artists"];
-    if (!Array.isArray(artists) || artists.length === 0) return null;
+    if (!Array.isArray(artists) || artists.length === 0) {
+      recordSuccess('musicbrainz');
+      return null;
+    }
 
     const a = artists[0];
-    if (!isRecord(a)) return null;
+    if (!isRecord(a)) {
+      recordSuccess('musicbrainz');
+      return null;
+    }
 
     const lifeSpan = isRecord(a["life-span"]) ? a["life-span"] : {};
 
+    recordSuccess('musicbrainz');
     return {
       id: str(a["id"]) ?? "",
       name: str(a["name"]) ?? "",
@@ -81,12 +98,14 @@ export async function searchMbArtist(name: string): Promise<MbArtist | null> {
       endDate: str(lifeSpan["end"]),
     };
   } catch {
+    recordFailure('musicbrainz');
     return null;
   }
 }
 
 // Get artist relationships (members, collaborators, influences)
 export async function getMbArtistRelations(mbid: string): Promise<MbRelation[]> {
+  if (isOpen('musicbrainz')) return [];
   try {
     const ok = await acquireSlot("musicbrainz", 5000);
     if (!ok) return [];
@@ -97,13 +116,24 @@ export async function getMbArtistRelations(mbid: string): Promise<MbRelation[]> 
       next: { revalidate: 86400 },
     } as RequestInit);
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('musicbrainz');
+      }
+      return [];
+    }
 
     const data: unknown = await res.json();
-    if (!isRecord(data)) return [];
+    if (!isRecord(data)) {
+      recordSuccess('musicbrainz');
+      return [];
+    }
 
     const relations = data["relations"];
-    if (!Array.isArray(relations)) return [];
+    if (!Array.isArray(relations)) {
+      recordSuccess('musicbrainz');
+      return [];
+    }
 
     const result: MbRelation[] = [];
 
@@ -141,8 +171,10 @@ export async function getMbArtistRelations(mbid: string): Promise<MbRelation[]> 
       });
     }
 
+    recordSuccess('musicbrainz');
     return result;
   } catch {
+    recordFailure('musicbrainz');
     return [];
   }
 }
@@ -265,6 +297,7 @@ export async function getMbArtistReleaseGroups(
   mbid: string,
   limit = 25,
 ): Promise<MbReleaseGroup[]> {
+  if (isOpen('musicbrainz')) return [];
   try {
     const ok = await acquireSlot("musicbrainz", 5000);
     if (!ok) return [];
@@ -275,13 +308,24 @@ export async function getMbArtistReleaseGroups(
       next: { revalidate: 86400 },
     } as RequestInit);
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('musicbrainz');
+      }
+      return [];
+    }
 
     const data: unknown = await res.json();
-    if (!isRecord(data)) return [];
+    if (!isRecord(data)) {
+      recordSuccess('musicbrainz');
+      return [];
+    }
 
     const groups = data["release-groups"];
-    if (!Array.isArray(groups)) return [];
+    if (!Array.isArray(groups)) {
+      recordSuccess('musicbrainz');
+      return [];
+    }
 
     const result: MbReleaseGroup[] = [];
 
@@ -302,8 +346,10 @@ export async function getMbArtistReleaseGroups(
       });
     }
 
+    recordSuccess('musicbrainz');
     return result;
   } catch {
+    recordFailure('musicbrainz');
     return [];
   }
 }

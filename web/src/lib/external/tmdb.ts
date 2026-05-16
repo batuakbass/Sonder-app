@@ -3,6 +3,7 @@
 // All functions cache responses for 24 hours via Next.js fetch revalidation.
 
 import { acquireSlot } from "./throttle";
+import { isOpen, recordSuccess, recordFailure } from "./circuitBreaker";
 
 const BASE_URL = "https://api.themoviedb.org/3";
 
@@ -57,31 +58,46 @@ function buildUrl(path: string, apiKey: string, extra?: Record<string, string>):
 }
 
 async function fetchTmdbPage(url: string): Promise<TmdbRawItem[]> {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(8000),
-    next: { revalidate: 86400 },
-  });
+  if (isOpen('tmdb')) return [];
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      next: { revalidate: 86400 },
+    });
 
-  if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('tmdb');
+      }
+      return [];
+    }
 
-  const data = (await res.json()) as unknown;
+    const data = (await res.json()) as unknown;
 
-  if (
-    typeof data !== "object" ||
-    data === null ||
-    !("results" in data) ||
-    !Array.isArray((data as Record<string, unknown>).results)
-  ) {
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("results" in data) ||
+      !Array.isArray((data as Record<string, unknown>).results)
+    ) {
+      recordSuccess('tmdb');
+      return [];
+    }
+
+    recordSuccess('tmdb');
+    return (data as { results: TmdbRawItem[] }).results;
+  } catch {
+    recordFailure('tmdb');
     return [];
   }
-
-  return (data as { results: TmdbRawItem[] }).results;
 }
 
 // GET /movie/{id}/recommendations — TMDB'nin algoritmik benzer film önerileri
 export async function getMovieRecommendations(tmdbId: number, page: number = 1): Promise<TmdbItem[]> {
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!apiKey) return [];
+
+  if (isOpen('tmdb')) return [];
 
   try {
     const ok = await acquireSlot("tmdb", 3000);
@@ -99,6 +115,8 @@ export async function getMovieSimilar(tmdbId: number, page: number = 1): Promise
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!apiKey) return [];
 
+  if (isOpen('tmdb')) return [];
+
   try {
     const ok = await acquireSlot("tmdb", 3000);
     if (!ok) return [];
@@ -114,6 +132,8 @@ export async function getMovieSimilar(tmdbId: number, page: number = 1): Promise
 export async function getSeriesRecommendations(tmdbId: number, page: number = 1): Promise<TmdbItem[]> {
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!apiKey) return [];
+
+  if (isOpen('tmdb')) return [];
 
   try {
     const ok = await acquireSlot("tmdb", 3000);
@@ -131,6 +151,8 @@ export async function getSeriesSimilar(tmdbId: number, page: number = 1): Promis
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!apiKey) return [];
 
+  if (isOpen('tmdb')) return [];
+
   try {
     const ok = await acquireSlot("tmdb", 3000);
     if (!ok) return [];
@@ -147,6 +169,8 @@ export async function getMovieKeywords(tmdbId: number): Promise<TmdbKeyword[]> {
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!apiKey) return [];
 
+  if (isOpen('tmdb')) return [];
+
   try {
     const ok = await acquireSlot("tmdb", 3000);
     if (!ok) return [];
@@ -156,7 +180,12 @@ export async function getMovieKeywords(tmdbId: number): Promise<TmdbKeyword[]> {
       next: { revalidate: 86400 },
     });
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('tmdb');
+      }
+      return [];
+    }
 
     const data = (await res.json()) as unknown;
 
@@ -166,11 +195,14 @@ export async function getMovieKeywords(tmdbId: number): Promise<TmdbKeyword[]> {
       !("keywords" in data) ||
       !Array.isArray((data as Record<string, unknown>).keywords)
     ) {
+      recordSuccess('tmdb');
       return [];
     }
 
+    recordSuccess('tmdb');
     return (data as { keywords: TmdbKeyword[] }).keywords;
   } catch {
+    recordFailure('tmdb');
     return [];
   }
 }
@@ -179,6 +211,8 @@ export async function getMovieKeywords(tmdbId: number): Promise<TmdbKeyword[]> {
 export async function getSeriesKeywords(tmdbId: number): Promise<TmdbKeyword[]> {
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!apiKey) return [];
+
+  if (isOpen('tmdb')) return [];
 
   try {
     const ok = await acquireSlot("tmdb", 3000);
@@ -189,7 +223,12 @@ export async function getSeriesKeywords(tmdbId: number): Promise<TmdbKeyword[]> 
       next: { revalidate: 86400 },
     });
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('tmdb');
+      }
+      return [];
+    }
 
     const data = (await res.json()) as unknown;
 
@@ -199,11 +238,14 @@ export async function getSeriesKeywords(tmdbId: number): Promise<TmdbKeyword[]> 
       !("results" in data) ||
       !Array.isArray((data as Record<string, unknown>).results)
     ) {
+      recordSuccess('tmdb');
       return [];
     }
 
+    recordSuccess('tmdb');
     return (data as { results: TmdbKeyword[] }).results;
   } catch {
+    recordFailure('tmdb');
     return [];
   }
 }
@@ -240,6 +282,8 @@ export async function getMovieCredits(tmdbId: number): Promise<TmdbMovieCredits>
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!apiKey) return { cast: [] };
 
+  if (isOpen('tmdb')) return { cast: [] };
+
   try {
     const ok = await acquireSlot("tmdb", 3000);
     if (!ok) return { cast: [] };
@@ -249,7 +293,12 @@ export async function getMovieCredits(tmdbId: number): Promise<TmdbMovieCredits>
       signal: AbortSignal.timeout(8000),
       next: { revalidate: 86400 },
     });
-    if (!res.ok) return { cast: [] };
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('tmdb');
+      }
+      return { cast: [] };
+    }
 
     const data = (await res.json()) as TmdbCreditsRaw;
     const director = (data.crew ?? []).find((c) => c.job === "Director");
@@ -259,11 +308,13 @@ export async function getMovieCredits(tmdbId: number): Promise<TmdbMovieCredits>
       .slice(0, 5)
       .map((c) => ({ id: c.id, name: c.name }));
 
+    recordSuccess('tmdb');
     return {
       director: director ? { id: director.id, name: director.name } : undefined,
       cast,
     };
   } catch {
+    recordFailure('tmdb');
     return { cast: [] };
   }
 }
@@ -272,6 +323,8 @@ export async function getMovieCredits(tmdbId: number): Promise<TmdbMovieCredits>
 export async function getPersonMovieCredits(personId: number): Promise<TmdbPersonMovieCredit[]> {
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!apiKey) return [];
+
+  if (isOpen('tmdb')) return [];
 
   try {
     const ok = await acquireSlot("tmdb", 3000);
@@ -282,7 +335,12 @@ export async function getPersonMovieCredits(personId: number): Promise<TmdbPerso
       signal: AbortSignal.timeout(8000),
       next: { revalidate: 86400 },
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('tmdb');
+      }
+      return [];
+    }
 
     const data = (await res.json()) as TmdbPersonCreditsRaw;
     const seen = new Set<number>();
@@ -306,8 +364,10 @@ export async function getPersonMovieCredits(personId: number): Promise<TmdbPerso
       });
     }
 
+    recordSuccess('tmdb');
     return result;
   } catch {
+    recordFailure('tmdb');
     return [];
   }
 }
@@ -320,6 +380,8 @@ export async function searchTmdb(
 ): Promise<TmdbItem[]> {
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!apiKey) return [];
+
+  if (isOpen('tmdb')) return [];
 
   try {
     const ok = await acquireSlot("tmdb", 3000);
@@ -335,7 +397,12 @@ export async function searchTmdb(
       next: { revalidate: 86400 },
     });
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('tmdb');
+      }
+      return [];
+    }
 
     const data = (await res.json()) as unknown;
 
@@ -345,11 +412,14 @@ export async function searchTmdb(
       !("results" in data) ||
       !Array.isArray((data as Record<string, unknown>).results)
     ) {
+      recordSuccess('tmdb');
       return [];
     }
 
+    recordSuccess('tmdb');
     return (data as { results: TmdbRawItem[] }).results.map(normalizeTmdbItem);
   } catch {
+    recordFailure('tmdb');
     return [];
   }
 }

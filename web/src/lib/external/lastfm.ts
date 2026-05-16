@@ -3,6 +3,7 @@
 // All functions return safe defaults on error and never throw.
 
 import { acquireSlot } from "./throttle";
+import { isOpen, recordSuccess, recordFailure } from "./circuitBreaker";
 
 const BASE_URL = "https://ws.audioscrobbler.com/2.0/";
 
@@ -36,6 +37,8 @@ export async function getSimilarArtists(artistName: string, limit: number = 30):
   const apiKey = process.env.LASTFM_API_KEY;
   if (!apiKey) return [];
 
+  if (isOpen('lastfm')) return [];
+
   try {
     const ok = await acquireSlot("lastfm", 3000);
     if (!ok) return [];
@@ -51,7 +54,12 @@ export async function getSimilarArtists(artistName: string, limit: number = 30):
       signal: AbortSignal.timeout(8000),
     });
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('lastfm');
+      }
+      return [];
+    }
 
     const data = (await res.json()) as unknown;
 
@@ -60,6 +68,7 @@ export async function getSimilarArtists(artistName: string, limit: number = 30):
       data === null ||
       !("similarartists" in data)
     ) {
+      recordSuccess('lastfm');
       return [];
     }
 
@@ -70,11 +79,13 @@ export async function getSimilarArtists(artistName: string, limit: number = 30):
       similarartists === null ||
       !("artist" in similarartists)
     ) {
+      recordSuccess('lastfm');
       return [];
     }
 
     const rawArtists = normalizeArtistArray((similarartists as Record<string, unknown>).artist);
 
+    recordSuccess('lastfm');
     return rawArtists.map((a) => ({
       name: a.name,
       mbid: a.mbid || undefined,
@@ -82,6 +93,7 @@ export async function getSimilarArtists(artistName: string, limit: number = 30):
       url: a.url,
     }));
   } catch {
+    recordFailure('lastfm');
     return [];
   }
 }
@@ -90,6 +102,8 @@ export async function getSimilarArtists(artistName: string, limit: number = 30):
 export async function getArtistTopTags(artistName: string, limit: number = 30): Promise<LastfmTag[]> {
   const apiKey = process.env.LASTFM_API_KEY;
   if (!apiKey) return [];
+
+  if (isOpen('lastfm')) return [];
 
   try {
     const ok = await acquireSlot("lastfm", 3000);
@@ -105,7 +119,12 @@ export async function getArtistTopTags(artistName: string, limit: number = 30): 
       signal: AbortSignal.timeout(8000),
     });
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure('lastfm');
+      }
+      return [];
+    }
 
     const data = (await res.json()) as unknown;
 
@@ -114,6 +133,7 @@ export async function getArtistTopTags(artistName: string, limit: number = 30): 
       data === null ||
       !("toptags" in data)
     ) {
+      recordSuccess('lastfm');
       return [];
     }
 
@@ -125,12 +145,15 @@ export async function getArtistTopTags(artistName: string, limit: number = 30): 
       !("tag" in toptags) ||
       !Array.isArray((toptags as Record<string, unknown>).tag)
     ) {
+      recordSuccess('lastfm');
       return [];
     }
 
     const tags = (toptags as { tag: LastfmTag[] }).tag;
+    recordSuccess('lastfm');
     return tags.slice(0, limit);
   } catch {
+    recordFailure('lastfm');
     return [];
   }
 }

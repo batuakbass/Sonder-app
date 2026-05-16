@@ -7,11 +7,14 @@ import { checkAndIncrementQuota } from "@/lib/quota/perUser";
 import { logRecommendationEventsBatch, type RecSource } from "@/lib/telemetry/recommendation";
 import { assignVariant } from "@/lib/experiments";
 import { rankDiscoverCandidates, type DiscoverCandidate } from "@/lib/recommender/discoverPipeline";
+import { getTraktRelatedByTmdbId, type TraktMovie } from "@/lib/external/trakt";
+import { getOmdbBySearch } from "@/lib/external/omdb";
 
 export const maxDuration = 55;
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
 
+// FAZ 6-A: "trakt-related" kaynağı eklendi.
 interface DiscoverResponseMovie {
   tmdbId: number;
   title: string;
@@ -19,7 +22,7 @@ interface DiscoverResponseMovie {
   year: string;
   overview: string;
   reason: string;
-  source: "gemini" | "tmdb-recs" | "tmdb-similar";
+  source: "gemini" | "tmdb-recs" | "tmdb-similar" | "trakt-related";
 }
 
 type DiscoverBody = {
@@ -51,6 +54,54 @@ function tmdbToMovie(
     reason,
     source,
   };
+}
+
+// FAZ 6-A: Trakt film sonuçlarını DiscoverResponseMovie'ye dönüştürür.
+// tmdbId olmayan item'lar atlanır (TMDB metadata zenginleştirmesini atlamak için).
+async function traktMoviesToDiscoverMovies(
+  traktMovies: TraktMovie[],
+  tmdbKey: string,
+  excludeSet: Set<number>
+): Promise<DiscoverResponseMovie[]> {
+  const results: DiscoverResponseMovie[] = [];
+
+  await Promise.all(
+    traktMovies
+      .filter((m) => typeof m.tmdbId === "number")
+      .map(async (m) => {
+        const tmdbId = m.tmdbId as number;
+        if (excludeSet.has(tmdbId)) return;
+
+        // TMDB'den poster ve metadata çek
+        const url = `${TMDB_BASE}/movie/${tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
+        const data = await fetchJson(url);
+        if (!data || !data.poster_path) return;
+
+        results.push({
+          tmdbId,
+          title: data.title || data.original_title || m.title,
+          posterUrl: `${TMDB_IMG}${data.poster_path}`,
+          year: (data.release_date || String(m.year || ""))?.split("-")[0] || "",
+          overview: data.overview || "",
+          reason: "Trakt topluluğu: bu filmi sevenler favori filmlerinizi de çok sevdi.",
+          source: "trakt-related",
+        });
+      })
+  );
+
+  return results;
+}
+
+// FAZ 6-A: OMDb kalite skoru hesaplar (0-1). imdbRating ve Metascore ortalaması.
+function computeQualityBoost(
+  imdbRating: number | null,
+  metascore: number | null
+): number | undefined {
+  const scores: number[] = [];
+  if (imdbRating !== null) scores.push(imdbRating / 10);
+  if (metascore !== null) scores.push(metascore / 100);
+  if (scores.length === 0) return undefined;
+  return scores.reduce((a, b) => a + b, 0) / scores.length;
 }
 
 export async function POST(request: NextRequest) {
@@ -109,22 +160,32 @@ Format:
 ]
 `;
 
-  // ─── PARALEL: Gemini + TMDB recommendations + TMDB similar ──────────────
-  const [aiSuggestionsResult, tmdbRecsResult, tmdbSimilarResult] = await Promise.allSettled([
-    callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
-      .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
-      .catch(() => [] as { title: string; year: string; reason: string }[]),
+  // FAZ 6-A: İlk seed TMDB ID'si Trakt için kullanılır (tek bir seed yeterli, limit 5).
+  const traktSeedId = seedTmdbIds[0];
 
-    Promise.all(seedTmdbIds.map((id) => getMovieRecommendations(id, 1)))
-      .then((arrays) => arrays.flat()),
+  // ─── PARALEL: Gemini + TMDB recommendations + TMDB similar + Trakt related ─
+  const [aiSuggestionsResult, tmdbRecsResult, tmdbSimilarResult, traktRecsResult] =
+    await Promise.allSettled([
+      callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
+        .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
+        .catch(() => [] as { title: string; year: string; reason: string }[]),
 
-    Promise.all(seedTmdbIds.map((id) => getMovieSimilar(id, 1)))
-      .then((arrays) => arrays.flat()),
-  ]);
+      Promise.all(seedTmdbIds.map((id) => getMovieRecommendations(id, 1)))
+        .then((arrays) => arrays.flat()),
+
+      Promise.all(seedTmdbIds.map((id) => getMovieSimilar(id, 1)))
+        .then((arrays) => arrays.flat()),
+
+      // FAZ 6-A: Trakt related — seed yoksa boş dizi
+      traktSeedId !== undefined
+        ? getTraktRelatedByTmdbId(traktSeedId, "movie", 5).catch(() => [])
+        : Promise.resolve([]),
+    ]);
 
   const aiSuggestions = aiSuggestionsResult.status === "fulfilled" ? aiSuggestionsResult.value : [];
   const tmdbRecsItems = tmdbRecsResult.status === "fulfilled" ? tmdbRecsResult.value : [];
   const tmdbSimilarItems = tmdbSimilarResult.status === "fulfilled" ? tmdbSimilarResult.value : [];
+  const traktRawItems = traktRecsResult.status === "fulfilled" ? traktRecsResult.value : [];
 
   if (aiSuggestions.length === 0 && tmdbRecsItems.length === 0 && tmdbSimilarItems.length === 0) {
     return NextResponse.json(
@@ -178,17 +239,26 @@ Format:
     )
     .filter((m): m is DiscoverResponseMovie => m !== null);
 
-  // ─── Dedup union + kaynak karıştırma (TMDB ≥ %40 hedef — FAZ 1 doğrulama) ─
-  // Sıra: 6 Gemini + 3 TMDB-recs + 3 TMDB-similar + kalan Gemini + kalan TMDB
+  // FAZ 6-A: Trakt items → DiscoverResponseMovie (TMDB metadata zenginleştirmeli)
+  const traktMovies: DiscoverResponseMovie[] = await traktMoviesToDiscoverMovies(
+    traktRawItems as TraktMovie[],
+    tmdbKey,
+    excludeSet
+  );
+
+  // ─── Dedup union + kaynak karıştırma ────────────────────────────────────
+  // FAZ 6-A: Sıra: 6 Gemini + 3 TMDB-recs + 2 Trakt + 3 TMDB-similar + kalan
   const seen = new Set<number>();
   const candidatesRaw: DiscoverResponseMovie[] = [];
 
   const interleave = [
     ...geminiMovies.slice(0, 6),
     ...recsMovies.slice(0, 3),
+    ...traktMovies.slice(0, 2),
     ...similarMovies.slice(0, 3),
     ...geminiMovies.slice(6),
     ...recsMovies.slice(3),
+    ...traktMovies.slice(2),
     ...similarMovies.slice(3),
   ];
 
@@ -205,19 +275,52 @@ Format:
     );
   }
 
+  // FAZ 6-A: OMDb kalite skoru — post-interleave ilk 20 aday için (kota tasarrufu).
+  // Başarısız olursa qualityBoost undefined kalır → çarpan 1.0 (etkisiz).
+  const omdbSlice = candidatesRaw.slice(0, 20);
+  const omdbBoostMap = new Map<number, number | undefined>();
+
+  // Eş zamanlı 5'erli chunk'lar halinde OMDb sorgula (kota ve gecikme dengesi).
+  const chunkSize = 5;
+  for (let i = 0; i < omdbSlice.length; i += chunkSize) {
+    const chunk = omdbSlice.slice(i, i + chunkSize);
+    const chunkResults = await Promise.allSettled(
+      chunk.map((m) =>
+        getOmdbBySearch(m.title, m.year ? parseInt(m.year, 10) : undefined)
+      )
+    );
+    for (let j = 0; j < chunk.length; j++) {
+      const res = chunkResults[j];
+      if (res.status === "fulfilled" && res.value) {
+        omdbBoostMap.set(
+          chunk[j].tmdbId,
+          computeQualityBoost(res.value.imdbRating, res.value.metascore)
+        );
+      }
+    }
+  }
+
   // FAZ 5.3-5.5 — Hybrid scorer + bandit re-rank
+  // FAZ 6-A: "trakt-related" → "external" olarak eşlenir.
   const sourceToCandidateSource: Record<DiscoverResponseMovie["source"], DiscoverCandidate["source"]> = {
     "gemini": "ai",
     "tmdb-recs": "external",
     "tmdb-similar": "external",
+    "trakt-related": "external",
   };
 
   const variant = assignVariant(user.id);
   const candidates: DiscoverCandidate[] = candidatesRaw.map((m, idx) => {
     const isAi = m.source === "gemini";
     const aiRankInPool = isAi ? geminiMovies.findIndex((g) => g.tmdbId === m.tmdbId) : -1;
+    const extPool =
+      m.source === "tmdb-recs"
+        ? recsMovies
+        : m.source === "trakt-related"
+        ? traktMovies
+        : similarMovies;
     const extRankInPool = !isAi
-      ? (m.source === "tmdb-recs" ? recsMovies : similarMovies).findIndex((t) => t.tmdbId === m.tmdbId)
+      ? extPool.findIndex((t) => t.tmdbId === m.tmdbId)
       : -1;
     return {
       item: m as unknown as Record<string, unknown>,
@@ -225,6 +328,7 @@ Format:
       source: sourceToCandidateSource[m.source],
       aiRank: isAi ? (aiRankInPool >= 0 ? aiRankInPool : idx) : undefined,
       externalRank: !isAi ? (extRankInPool >= 0 ? extRankInPool : idx) : undefined,
+      qualityBoost: omdbBoostMap.get(m.tmdbId),
     };
   });
 
@@ -243,10 +347,12 @@ Format:
     .slice(0, 15);
 
   // FAZ 5.6 / 6.5 — telemetri: gösterilen her film için "shown" event'i logla (fire-and-forget)
+  // FAZ 6-A: "trakt-related" → "external" olarak eşlenir.
   const sourceMap: Record<DiscoverResponseMovie["source"], RecSource> = {
     "gemini": "ai",
     "tmdb-recs": "external",
     "tmdb-similar": "external",
+    "trakt-related": "external",
   };
   void logRecommendationEventsBatch(
     final.map((item, rank) => ({
