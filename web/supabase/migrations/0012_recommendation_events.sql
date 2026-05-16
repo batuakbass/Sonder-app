@@ -29,18 +29,21 @@ CREATE INDEX IF NOT EXISTS idx_rec_events_source
 
 ALTER TABLE recommendation_events ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "users insert own events" ON recommendation_events;
 CREATE POLICY "users insert own events"
   ON recommendation_events
   FOR INSERT
   TO authenticated
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "users read own events" ON recommendation_events;
 CREATE POLICY "users read own events"
   ON recommendation_events
   FOR SELECT
   TO authenticated
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "service role full access" ON recommendation_events;
 CREATE POLICY "service role full access"
   ON recommendation_events
   FOR ALL

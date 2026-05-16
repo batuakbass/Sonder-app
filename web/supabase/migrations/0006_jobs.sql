@@ -19,8 +19,10 @@ CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs (created_at DESC);
 
 ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "users read own jobs" ON jobs;
 CREATE POLICY "users read own jobs" ON jobs
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "service role full access" ON jobs;
 CREATE POLICY "service role full access" ON jobs
   FOR ALL TO service_role USING (true) WITH CHECK (true);

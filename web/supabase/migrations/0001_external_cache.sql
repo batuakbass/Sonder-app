@@ -20,5 +20,6 @@ CREATE INDEX IF NOT EXISTS idx_external_cache_expires
 -- but cache is server-side only, so RLS allows everything via service role).
 ALTER TABLE external_cache ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "service role full access" ON external_cache;
 CREATE POLICY "service role full access" ON external_cache
   FOR ALL TO service_role USING (true) WITH CHECK (true);

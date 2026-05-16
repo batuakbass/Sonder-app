@@ -15,6 +15,7 @@ CREATE INDEX IF NOT EXISTS idx_schema_failures_source_time
 
 ALTER TABLE schema_failures ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "service role full access" ON schema_failures;
 CREATE POLICY "service role full access" ON schema_failures
   FOR ALL TO service_role USING (true) WITH CHECK (true);
 

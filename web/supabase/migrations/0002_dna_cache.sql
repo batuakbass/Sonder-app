@@ -15,5 +15,6 @@ CREATE INDEX IF NOT EXISTS idx_dna_cache_scope_ext
 
 ALTER TABLE dna_cache ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "service role full access" ON dna_cache;
 CREATE POLICY "service role full access" ON dna_cache
   FOR ALL TO service_role USING (true) WITH CHECK (true);

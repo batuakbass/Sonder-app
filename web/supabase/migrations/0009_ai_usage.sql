@@ -14,9 +14,11 @@ CREATE INDEX IF NOT EXISTS idx_ai_usage_date ON ai_usage (date);
 
 ALTER TABLE ai_usage ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "users read own usage" ON ai_usage;
 CREATE POLICY "users read own usage" ON ai_usage
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "service role full access" ON ai_usage;
 CREATE POLICY "service role full access" ON ai_usage
   FOR ALL TO service_role USING (true) WITH CHECK (true);
 

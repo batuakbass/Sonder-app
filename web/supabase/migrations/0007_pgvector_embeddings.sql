@@ -21,6 +21,7 @@ CREATE INDEX IF NOT EXISTS idx_embeddings_scope ON embeddings (scope);
 
 ALTER TABLE embeddings ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "service role full access" ON embeddings;
 CREATE POLICY "service role full access" ON embeddings
   FOR ALL TO service_role USING (true) WITH CHECK (true);
 
@@ -37,8 +38,10 @@ CREATE TABLE IF NOT EXISTS user_centroids (
 CREATE INDEX IF NOT EXISTS idx_user_centroids_user ON user_centroids (user_id);
 
 ALTER TABLE user_centroids ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "users read own centroid" ON user_centroids;
 CREATE POLICY "users read own centroid" ON user_centroids
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "service role full access" ON user_centroids;
 CREATE POLICY "service role full access" ON user_centroids
   FOR ALL TO service_role USING (true) WITH CHECK (true);
 

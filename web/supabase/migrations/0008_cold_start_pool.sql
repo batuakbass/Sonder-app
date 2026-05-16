@@ -22,8 +22,10 @@ CREATE INDEX IF NOT EXISTS idx_cold_scope ON cold_start_pool (scope);
 ALTER TABLE cold_start_pool ENABLE ROW LEVEL SECURITY;
 
 -- Public read OK — bu data hassas değil
+DROP POLICY IF EXISTS "anyone read cold start" ON cold_start_pool;
 CREATE POLICY "anyone read cold start" ON cold_start_pool
   FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "service role write" ON cold_start_pool;
 CREATE POLICY "service role write" ON cold_start_pool
   FOR ALL TO service_role USING (true) WITH CHECK (true);

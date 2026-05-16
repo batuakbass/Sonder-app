@@ -25,9 +25,11 @@ CREATE INDEX IF NOT EXISTS idx_person_sig_embedding
 
 ALTER TABLE person_signatures ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "anyone read person sigs" ON person_signatures;
 CREATE POLICY "anyone read person sigs" ON person_signatures
   FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "service role write" ON person_signatures;
 CREATE POLICY "service role write" ON person_signatures
   FOR ALL TO service_role USING (true) WITH CHECK (true);
 
@@ -45,7 +47,9 @@ CREATE TABLE IF NOT EXISTS user_person_affinity (
 CREATE INDEX IF NOT EXISTS idx_upa_user_type ON user_person_affinity (user_id, person_type, affinity_score DESC);
 
 ALTER TABLE user_person_affinity ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "users read own affinity" ON user_person_affinity;
 CREATE POLICY "users read own affinity" ON user_person_affinity
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "service role full" ON user_person_affinity;
 CREATE POLICY "service role full" ON user_person_affinity
   FOR ALL TO service_role USING (true) WITH CHECK (true);

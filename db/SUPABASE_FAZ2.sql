@@ -114,44 +114,71 @@ ALTER TABLE public.focus_tasks       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.music_profiles    ENABLE ROW LEVEL SECURITY;
 
 -- user_preferences
+DROP POLICY IF EXISTS "prefs_select" ON public.user_preferences;
+DROP POLICY IF EXISTS "prefs_insert" ON public.user_preferences;
+DROP POLICY IF EXISTS "prefs_update" ON public.user_preferences;
 CREATE POLICY "prefs_select" ON public.user_preferences FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "prefs_insert" ON public.user_preferences FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "prefs_update" ON public.user_preferences FOR UPDATE USING (auth.uid() = user_id);
 
 -- transactions
+DROP POLICY IF EXISTS "tx_select" ON public.transactions;
+DROP POLICY IF EXISTS "tx_insert" ON public.transactions;
+DROP POLICY IF EXISTS "tx_delete" ON public.transactions;
 CREATE POLICY "tx_select" ON public.transactions FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "tx_insert" ON public.transactions FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "tx_delete" ON public.transactions FOR DELETE USING (auth.uid() = user_id);
 
 -- goals
+DROP POLICY IF EXISTS "goals_select" ON public.goals;
+DROP POLICY IF EXISTS "goals_insert" ON public.goals;
+DROP POLICY IF EXISTS "goals_update" ON public.goals;
+DROP POLICY IF EXISTS "goals_delete" ON public.goals;
 CREATE POLICY "goals_select" ON public.goals FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "goals_insert" ON public.goals FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "goals_update" ON public.goals FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "goals_delete" ON public.goals FOR DELETE USING (auth.uid() = user_id);
 
 -- investments
+DROP POLICY IF EXISTS "inv_select" ON public.investments;
+DROP POLICY IF EXISTS "inv_insert" ON public.investments;
+DROP POLICY IF EXISTS "inv_update" ON public.investments;
+DROP POLICY IF EXISTS "inv_delete" ON public.investments;
 CREATE POLICY "inv_select" ON public.investments FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "inv_insert" ON public.investments FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "inv_update" ON public.investments FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "inv_delete" ON public.investments FOR DELETE USING (auth.uid() = user_id);
 
 -- notes
+DROP POLICY IF EXISTS "notes_select" ON public.notes;
+DROP POLICY IF EXISTS "notes_insert" ON public.notes;
+DROP POLICY IF EXISTS "notes_update" ON public.notes;
+DROP POLICY IF EXISTS "notes_delete" ON public.notes;
 CREATE POLICY "notes_select" ON public.notes FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "notes_insert" ON public.notes FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "notes_update" ON public.notes FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "notes_delete" ON public.notes FOR DELETE USING (auth.uid() = user_id);
 
 -- focus_sessions
+DROP POLICY IF EXISTS "fsess_select" ON public.focus_sessions;
+DROP POLICY IF EXISTS "fsess_insert" ON public.focus_sessions;
 CREATE POLICY "fsess_select" ON public.focus_sessions FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "fsess_insert" ON public.focus_sessions FOR INSERT WITH CHECK (auth.uid() = user_id);
 
 -- focus_tasks
+DROP POLICY IF EXISTS "ftask_select" ON public.focus_tasks;
+DROP POLICY IF EXISTS "ftask_insert" ON public.focus_tasks;
+DROP POLICY IF EXISTS "ftask_update" ON public.focus_tasks;
+DROP POLICY IF EXISTS "ftask_delete" ON public.focus_tasks;
 CREATE POLICY "ftask_select" ON public.focus_tasks FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "ftask_insert" ON public.focus_tasks FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "ftask_update" ON public.focus_tasks FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "ftask_delete" ON public.focus_tasks FOR DELETE USING (auth.uid() = user_id);
 
 -- music_profiles
+DROP POLICY IF EXISTS "music_select" ON public.music_profiles;
+DROP POLICY IF EXISTS "music_insert" ON public.music_profiles;
+DROP POLICY IF EXISTS "music_update" ON public.music_profiles;
 CREATE POLICY "music_select" ON public.music_profiles FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "music_insert" ON public.music_profiles FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "music_update" ON public.music_profiles FOR UPDATE USING (auth.uid() = user_id);
