@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
+import { logTelemetry } from "@/lib/telemetryClient";
 
 function uuidv4(): string {
   return crypto.randomUUID();
@@ -342,6 +343,14 @@ export const useMovieStore = create<MovieState>()(
       movieLibrary: state.movieLibrary.map((m) => (m.id === id ? { ...m, status } : m)),
     }));
 
+    // Telemetri: completed → saved
+    if (status === "completed") {
+      const movie = get().movieLibrary.find((m) => m.id === id);
+      if (movie) {
+        void logTelemetry({ scope: "movie", extId: String(movie.tmdbId), action: "saved" });
+      }
+    }
+
     const supabase = getSupabaseClient();
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user) return;
@@ -359,6 +368,16 @@ export const useMovieStore = create<MovieState>()(
       movieLibrary: state.movieLibrary.map((m) => (m.id === id ? { ...m, rating } : m)),
     }));
     get().recomputeUserDNA();
+
+    // Telemetri: her rating → clicked; 8+ → loved
+    const movie = get().movieLibrary.find((m) => m.id === id);
+    if (movie) {
+      const extId = String(movie.tmdbId);
+      void logTelemetry({ scope: "movie", extId, action: "clicked", metadata: { rating } });
+      if (rating >= 8) {
+        void logTelemetry({ scope: "movie", extId, action: "loved", metadata: { rating } });
+      }
+    }
 
     const supabase = getSupabaseClient();
     const { data: { session } } = await supabase.auth.getSession();

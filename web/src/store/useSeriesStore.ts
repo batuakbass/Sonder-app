@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
+import { logTelemetry } from "@/lib/telemetryClient";
 
 function uuidv4(): string {
   return crypto.randomUUID();
@@ -321,6 +322,14 @@ export const useSeriesStore = create<SeriesState>()(
       seriesLibrary: state.seriesLibrary.map((m) => (m.id === id ? { ...m, status } : m)),
     }));
 
+    // Telemetri: completed → saved
+    if (status === "completed") {
+      const series = get().seriesLibrary.find((m) => m.id === id);
+      if (series) {
+        void logTelemetry({ scope: "series", extId: String(series.tmdbId), action: "saved" });
+      }
+    }
+
     const supabase = getSupabaseClient();
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user) return;
@@ -338,6 +347,16 @@ export const useSeriesStore = create<SeriesState>()(
       seriesLibrary: state.seriesLibrary.map((m) => (m.id === id ? { ...m, rating } : m)),
     }));
     get().recomputeUserDNA();
+
+    // Telemetri: her rating → clicked; 8+ → loved
+    const series = get().seriesLibrary.find((m) => m.id === id);
+    if (series) {
+      const extId = String(series.tmdbId);
+      void logTelemetry({ scope: "series", extId, action: "clicked", metadata: { rating } });
+      if (rating >= 8) {
+        void logTelemetry({ scope: "series", extId, action: "loved", metadata: { rating } });
+      }
+    }
 
     const supabase = getSupabaseClient();
     const { data: { session } } = await supabase.auth.getSession();

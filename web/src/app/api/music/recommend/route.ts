@@ -9,6 +9,8 @@ import {
 } from "@/lib/external/spotify";
 import { getSimilarArtists } from "@/lib/external/lastfm";
 import { getRelatedMbArtists } from "@/lib/external/musicbrainz";
+import { logRecommendationEventsBatch } from "@/lib/telemetry/recommendation";
+import { assignVariant } from "@/lib/experiments";
 
 // Vercel Hobby plan: default 10s timeout → 55s'ye çıkar (max 60s)
 export const maxDuration = 55;
@@ -430,6 +432,20 @@ Sadece JSON döndür (14 sanatçı zorunlu):
       { status: 404 }
     );
   }
+
+  // FAZ 5.6 / 6.5 — telemetri: gösterilen her parça için "shown" event'i logla (fire-and-forget)
+  const variant = assignVariant(user.id);
+  void logRecommendationEventsBatch(
+    filteredTracks.map((track, rank) => ({
+      userId: user.id,
+      scope: "music" as const,
+      extId: `dz-${track.id}`,
+      action: "shown" as const,
+      source: "ai" as const,
+      variant,
+      metadata: { rank },
+    }))
+  );
 
   // ─── Adım 4: MusicTrack formatına dönüştür ve döndür ───
   const today = new Date().toISOString().split("T")[0];

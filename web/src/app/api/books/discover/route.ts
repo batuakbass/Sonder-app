@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import type { BookDNA } from "@/store/useBookStore";
 import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
+import { logRecommendationEventsBatch } from "@/lib/telemetry/recommendation";
+import { assignVariant } from "@/lib/experiments";
 
 export const maxDuration = 55;
 
@@ -181,6 +183,22 @@ export async function POST(request: NextRequest) {
     });
 
     const recommendations = unique.slice(0, 15);
+
+    // FAZ 5.6 / 6.5 — telemetri: gösterilen her kitap için "shown" event'i logla (fire-and-forget)
+    if (recommendations.length > 0) {
+      const variant = assignVariant(user.id);
+      void logRecommendationEventsBatch(
+        recommendations.map((item, rank) => ({
+          userId: user.id,
+          scope: "book" as const,
+          extId: item.googleBooksId,
+          action: "shown" as const,
+          source: "ai" as const,
+          variant,
+          metadata: { rank },
+        }))
+      );
+    }
 
     return NextResponse.json({ recommendations });
   } catch (err) {

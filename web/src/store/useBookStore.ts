@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
+import { logTelemetry } from "@/lib/telemetryClient";
 
 function uuidv4(): string {
   return crypto.randomUUID();
@@ -203,6 +204,14 @@ export const useBookStore = create<BookState>()(
       bookLibrary: state.bookLibrary.map((b) => (b.id === id ? { ...b, status } : b)),
     }));
 
+    // Telemetri: completed → saved
+    if (status === "completed") {
+      const book = get().bookLibrary.find((b) => b.id === id);
+      if (book) {
+        void logTelemetry({ scope: "book", extId: book.googleBooksId, action: "saved" });
+      }
+    }
+
     const supabase = getSupabaseClient();
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user) return;
@@ -220,6 +229,15 @@ export const useBookStore = create<BookState>()(
       bookLibrary: state.bookLibrary.map((b) => (b.id === id ? { ...b, rating } : b)),
     }));
     get().recomputeUserDNA();
+
+    // Telemetri: her rating → clicked; 8+ → loved
+    const book = get().bookLibrary.find((b) => b.id === id);
+    if (book) {
+      void logTelemetry({ scope: "book", extId: book.googleBooksId, action: "clicked", metadata: { rating } });
+      if (rating >= 8) {
+        void logTelemetry({ scope: "book", extId: book.googleBooksId, action: "loved", metadata: { rating } });
+      }
+    }
 
     const supabase = getSupabaseClient();
     const { data: { session } } = await supabase.auth.getSession();

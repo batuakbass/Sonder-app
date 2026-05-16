@@ -4,6 +4,9 @@ import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 import { getSeriesRecommendations, getSeriesSimilar, type TmdbItem } from "@/lib/external/tmdb";
 import { checkAndIncrementQuota } from "@/lib/quota/perUser";
+import { logRecommendationEventsBatch, type RecSource } from "@/lib/telemetry/recommendation";
+import { assignVariant } from "@/lib/experiments";
+import { rankDiscoverCandidates, type DiscoverCandidate } from "@/lib/recommender/discoverPipeline";
 
 export const maxDuration = 55;
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -176,7 +179,7 @@ Format:
 
   // ─── Dedup union + kaynak karıştırma ────────────────────────────────────
   const seen = new Set<number>();
-  const final: DiscoverResponseSeries[] = [];
+  const candidatesRaw: DiscoverResponseSeries[] = [];
 
   const interleave = [
     ...geminiSeries.slice(0, 6),
@@ -190,16 +193,70 @@ Format:
   for (const m of interleave) {
     if (seen.has(m.tmdbId)) continue;
     seen.add(m.tmdbId);
-    final.push(m);
-    if (final.length >= 15) break;
+    candidatesRaw.push(m);
   }
 
-  if (final.length === 0) {
+  if (candidatesRaw.length === 0) {
     return NextResponse.json(
       { error: "Bu profil için şu an öneri oluşturulamadı." },
       { status: 503 }
     );
   }
+
+  // FAZ 5.3-5.5 — Hybrid scorer + bandit re-rank
+  const sourceToCandidateSource: Record<DiscoverResponseSeries["source"], DiscoverCandidate["source"]> = {
+    "gemini": "ai",
+    "tmdb-recs": "external",
+    "tmdb-similar": "external",
+  };
+
+  const variant = assignVariant(user.id);
+  const candidates: DiscoverCandidate[] = candidatesRaw.map((m, idx) => {
+    const isAi = m.source === "gemini";
+    const aiRankInPool = isAi ? geminiSeries.findIndex((g) => g.tmdbId === m.tmdbId) : -1;
+    const extRankInPool = !isAi
+      ? (m.source === "tmdb-recs" ? recsSeries : similarSeries).findIndex((t) => t.tmdbId === m.tmdbId)
+      : -1;
+    return {
+      item: m as unknown as Record<string, unknown>,
+      extId: String(m.tmdbId),
+      source: sourceToCandidateSource[m.source],
+      aiRank: isAi ? (aiRankInPool >= 0 ? aiRankInPool : idx) : undefined,
+      externalRank: !isAi ? (extRankInPool >= 0 ? extRankInPool : idx) : undefined,
+    };
+  });
+
+  const userHistory = excludeTmdbIds.map(String);
+  const ranked = await rankDiscoverCandidates(candidates, {
+    userId: user.id,
+    scope: "series",
+    userHistoryExtIds: userHistory,
+    variant: variant as keyof typeof import("@/lib/recommender/hybridScorer").WEIGHTS_BY_VARIANT,
+    finalSize: 15,
+    explorationCount: 2,
+  });
+
+  const final: DiscoverResponseSeries[] = ranked
+    .map((c) => c.item as unknown as DiscoverResponseSeries)
+    .slice(0, 15);
+
+  // FAZ 5.6 / 6.5 — telemetri: gösterilen her dizi için "shown" event'i logla (fire-and-forget)
+  const sourceMap: Record<DiscoverResponseSeries["source"], RecSource> = {
+    "gemini": "ai",
+    "tmdb-recs": "external",
+    "tmdb-similar": "external",
+  };
+  void logRecommendationEventsBatch(
+    final.map((item, rank) => ({
+      userId: user.id,
+      scope: "series" as const,
+      extId: String(item.tmdbId),
+      action: "shown" as const,
+      source: sourceMap[item.source],
+      variant,
+      metadata: { rank },
+    }))
+  );
 
   return NextResponse.json({ recommendations: final });
 }

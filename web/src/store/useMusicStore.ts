@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
+import { logTelemetry, type ClientRecAction } from "@/lib/telemetryClient";
 
 // ─────────────────────────────────────────────
 // TİP TANIMLARI
@@ -603,6 +604,10 @@ export const useMusicStore = create<MusicState>()(
       lastUpdatedAt: new Date().toISOString(),
     };
     set({ musicCollection: updatedCollection, trackLibrary: updatedLibrary, tasteProfile: updatedProfile });
+
+    // Telemetri: track koleksiyona eklendi → saved
+    void logTelemetry({ scope: "music", extId: track.id, action: "saved" });
+
     if (state.userId) {
       syncMusicProfile(state.userId, {
         music_collection: updatedCollection,
@@ -635,6 +640,18 @@ export const useMusicStore = create<MusicState>()(
       lastUpdatedAt: new Date().toISOString(),
     };
     set({ listenHistory: updatedHistory, tasteProfile: updatedProfile });
+
+    // Telemetri: loved / saved / skipped reaksiyonlarını logla
+    const reactionMap: Partial<Record<ListenEvent["reaction"], ClientRecAction>> = {
+      loved: "loved",
+      saved: "saved",
+      skipped: "skipped",
+    };
+    const telemetryAction = reactionMap[event.reaction];
+    if (telemetryAction) {
+      void logTelemetry({ scope: "music", extId: event.trackId, action: telemetryAction, source: "ai" });
+    }
+
     if (state.userId) {
       syncMusicProfile(state.userId, { listen_history: updatedHistory, taste_profile: updatedProfile });
     }
