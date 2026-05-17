@@ -69,5 +69,19 @@ export const useAuthStore = create<AuthState>()((set) => ({
     const supabase = getSupabaseClient();
     await supabase.auth.signOut();
     set({ user: null, session: null });
+
+    // Çıkışta tüm persisted store'ları temizle.
+    // Böylece aynı tarayıcıda farklı hesap girişinde önceki kullanıcının
+    // localStorage verisi yeni hesabın Supabase'ine sızmaz.
+    const { useMovieStore } = await import("./useMovieStore");
+    const { useSeriesStore } = await import("./useSeriesStore");
+    const { useBookStore } = await import("./useBookStore");
+    const { useStore } = await import("./useStore");
+    const { useMusicStore } = await import("./useMusicStore");
+    useMovieStore.getState().resetForNewUser();
+    useSeriesStore.getState().resetForNewUser();
+    useBookStore.getState().resetForNewUser();
+    useStore.getState().resetForNewUser();
+    useMusicStore.getState().resetForNewUser();
   },
 }));

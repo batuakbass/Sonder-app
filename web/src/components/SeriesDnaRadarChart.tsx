@@ -109,14 +109,7 @@ export default function SeriesDnaRadarChart({
       aria-label="DNA radar chart with 8 axes"
     >
       {/* Legacy DNA uyarı banner */}
-      {legacy && showLabels && (
-        <div
-          className="absolute top-0 left-0 right-0 bg-amber-500/10 text-amber-200 text-xs px-2 py-1 rounded mb-2 text-center z-10"
-          style={{ fontSize: 9, marginBottom: 4 }}
-        >
-          Eski DNA — yeniden analiz et 8 eksen için
-        </div>
-      )}
+      {/* Legacy DNA: 4 yeni axis için 5.0 default sessizce gösterilir, banner kaldırıldı */}
       <svg
         width={size}
         height={size}

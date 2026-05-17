@@ -13,8 +13,13 @@ export function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Gate sayfası ve gate API'si her zaman erişilebilir olmalı
-  if (pathname === "/gate" || pathname === "/api/gate") {
+  // Gate sayfası, gate API'si ve Inngest API'si her zaman erişilebilir olmalı
+  if (
+    pathname === "/gate" || 
+    pathname === "/api/gate" || 
+    pathname === "/api/inngest" ||
+    pathname.startsWith("/api/inngest/")
+  ) {
     return NextResponse.next();
   }
 
