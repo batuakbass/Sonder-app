@@ -1,0 +1,325 @@
+/**
+ * Profile aggregate compute logic — shared between the API endpoint and
+ * the nightly Inngest cron job.
+ *
+ * Wave 9: Tastes profile aggregation (DNA, persons, letterboxd stats, cross-domain).
+ */
+
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { userCentroidUniversalCached } from "@/lib/cache/centroidCache";
+import { getUserTopPersons } from "@/lib/recommender/personSignature";
+import { findCrossDomainNeighbors } from "@/lib/recommender/crossDomain";
+import { getTmdbPersonAvatar } from "@/lib/external/tmdb";
+import { computeLetterboxdStats } from "@/lib/profile/letterboxdStats";
+import { withTimeout } from "@/lib/util/withTimeout";
+import type { UniversalDna } from "@/lib/recommender/universalDna";
+import type { LetterboxdStats } from "@/lib/profile/letterboxdStats";
+
+export type ProfileScope = "movies" | "series" | "music" | "cross-domain";
+
+export interface RadarAxes {
+  pacing: number;
+  mood: number;
+  complexity: number;
+  visuality: number;
+  dialogueDensity: number;
+  narrativeLinearity: number;
+  emotionalIntensity: number;
+  realismLevel: number;
+}
+
+export interface PersonEntry {
+  extId: string;
+  name: string;
+  avatar?: string | null;
+  affinityScore: number;
+  workCount: number;
+}
+
+export interface CrossDomainBridgeEntry {
+  sourceScope: string;
+  targetScope: string;
+  similarity: number;
+  exampleItems: unknown[];
+}
+
+export interface DominantTags {
+  atmosphere: string[];
+  themes: string[];
+  cinematography: string[];
+}
+
+export interface ProfileAggregateResult {
+  aggregateDna: UniversalDna | null;
+  radarAxes: RadarAxes | null;
+  topDirectors: PersonEntry[];
+  topActors: PersonEntry[];
+  letterboxdStats: LetterboxdStats | null;
+  crossDomainBridges: CrossDomainBridgeEntry[] | null;
+  dominantTags: DominantTags;
+  tasteStatement: string | null;
+  partial: boolean;
+  failures: string[];
+}
+
+// ── Helper: UniversalDna → RadarAxes ─────────────────────────────────────────
+
+function dnaToRadarAxes(dna: UniversalDna | null): RadarAxes | null {
+  if (!dna) return null;
+  return {
+    pacing: dna.pacing ?? 5,
+    mood: dna.mood ?? 5,
+    complexity: dna.complexity ?? 5,
+    visuality: 10 - (dna.narrativeDensity ?? 5),
+    dialogueDensity: dna.narrativeDensity ?? 5,
+    narrativeLinearity: 10 - (dna.narrativeDensity ?? 5),
+    emotionalIntensity: dna.intensity ?? 5,
+    realismLevel: dna.realism ?? 5,
+  };
+}
+
+// ── Helper: tags from UniversalDna ───────────────────────────────────────────
+
+function extractDominantTags(dna: UniversalDna | null): DominantTags {
+  if (!dna || !dna.tags?.length) {
+    return { atmosphere: [], themes: [], cinematography: [] };
+  }
+  // Split tags into categories based on well-known keywords
+  // Since UniversalDna.tags merges all tag types, we heuristically split them.
+  // If original MovieDNA tags are preserved in order: atmosphere, themes, cinematography
+  const tags = dna.tags;
+  const third = Math.ceil(tags.length / 3);
+  return {
+    atmosphere: tags.slice(0, third),
+    themes: tags.slice(third, third * 2),
+    cinematography: tags.slice(third * 2),
+  };
+}
+
+// ── Helper: PersonAffinity → PersonEntry with avatar ─────────────────────────
+
+async function enrichPersonsWithAvatars(
+  persons: { extId: string; affinityScore: number; interactionCount: number }[]
+): Promise<PersonEntry[]> {
+  const results: PersonEntry[] = [];
+  for (const p of persons) {
+    let avatar: string | null = null;
+    try {
+      const numId = parseInt(p.extId, 10);
+      if (!isNaN(numId)) {
+        avatar = await withTimeout(getTmdbPersonAvatar(numId), 3000, null);
+      }
+    } catch {
+      avatar = null;
+    }
+    results.push({
+      extId: p.extId,
+      name: p.extId, // name not stored in affinity table — extId as fallback
+      avatar,
+      affinityScore: p.affinityScore,
+      workCount: p.interactionCount,
+    });
+  }
+  return results;
+}
+
+// ── Helper: cross-domain bridges ─────────────────────────────────────────────
+
+async function computeCrossDomainBridges(
+  userId: string,
+): Promise<CrossDomainBridgeEntry[]> {
+  const scopes: Array<"movie" | "series" | "music"> = ["movie", "series", "music"];
+  const bridges: CrossDomainBridgeEntry[] = [];
+
+  // Get centroid for each scope
+  const centroidMap = new Map<string, UniversalDna | null>();
+  for (const s of scopes) {
+    const profileScope = (s === "movie" ? "movies" : s) as ProfileScope;
+    centroidMap.set(s, await userCentroidUniversalCached(userId, profileScope));
+  }
+
+  // Pairwise cross-domain similarity
+  for (let i = 0; i < scopes.length; i++) {
+    for (let j = i + 1; j < scopes.length; j++) {
+      const srcScope = scopes[i];
+      const tgtScope = scopes[j];
+      const srcDna = centroidMap.get(srcScope);
+      if (!srcDna) continue;
+
+      const neighbors = await withTimeout(
+        findCrossDomainNeighbors(srcDna, tgtScope, 3, userId),
+        5000,
+        []
+      );
+
+      if (neighbors.length > 0) {
+        const avgSim =
+          neighbors.reduce((s, n) => s + n.similarity, 0) / neighbors.length;
+        bridges.push({
+          sourceScope: srcScope === "movie" ? "movies" : srcScope,
+          targetScope: tgtScope === "movie" ? "movies" : tgtScope,
+          similarity: avgSim,
+          exampleItems: neighbors.slice(0, 3).map((n) => ({
+            extId: n.extId,
+            scope: n.scope,
+          })),
+        });
+      }
+    }
+  }
+
+  return bridges;
+}
+
+// ── Main compute function ─────────────────────────────────────────────────────
+
+export async function computeAggregate(
+  userId: string,
+  scope: ProfileScope
+): Promise<ProfileAggregateResult> {
+  const failures: string[] = [];
+  let partial = false;
+
+  // 1. Parallel jobs with timeout
+  const [dnaResult, directorsResult, actorsResult, letterboxdResult, crossDomainResult] =
+    await Promise.allSettled([
+      withTimeout(userCentroidUniversalCached(userId, scope), 8000, null),
+      withTimeout(getUserTopPersons(userId, "director", 8), 8000, []),
+      withTimeout(getUserTopPersons(userId, "actor", 8), 8000, []),
+      withTimeout(
+        scope === "movies" || scope === "cross-domain"
+          ? computeLetterboxdStats(userId)
+          : Promise.resolve(null),
+        8000,
+        null
+      ),
+      withTimeout(
+        scope === "cross-domain"
+          ? computeCrossDomainBridges(userId)
+          : Promise.resolve(null),
+        20000,
+        null
+      ),
+    ]);
+
+  // 2. Unwrap settled results
+  const aggregateDna =
+    dnaResult.status === "fulfilled" ? dnaResult.value : null;
+  if (dnaResult.status === "rejected") {
+    failures.push("aggregateDna failed");
+    partial = true;
+  }
+
+  const rawDirectors =
+    directorsResult.status === "fulfilled" ? directorsResult.value : [];
+  if (directorsResult.status === "rejected") {
+    failures.push("topDirectors failed");
+    partial = true;
+  }
+
+  const rawActors =
+    actorsResult.status === "fulfilled" ? actorsResult.value : [];
+  if (actorsResult.status === "rejected") {
+    failures.push("topActors failed");
+    partial = true;
+  }
+
+  const letterboxdStats =
+    letterboxdResult.status === "fulfilled" ? letterboxdResult.value : null;
+  if (letterboxdResult.status === "rejected") {
+    failures.push("letterboxdStats failed");
+    partial = true;
+  }
+
+  const crossDomainBridges =
+    crossDomainResult.status === "fulfilled" ? crossDomainResult.value : null;
+  if (crossDomainResult.status === "rejected") {
+    failures.push("crossDomainBridges failed");
+    partial = true;
+  }
+
+  // 3. Enrich persons with TMDB avatars
+  const [topDirectors, topActors] = await Promise.all([
+    enrichPersonsWithAvatars(rawDirectors),
+    enrichPersonsWithAvatars(rawActors),
+  ]);
+
+  // 4. Derive radar axes and dominant tags from DNA
+  const radarAxes = dnaToRadarAxes(aggregateDna);
+  const dominantTags = extractDominantTags(aggregateDna);
+
+  // 5. Taste statement — simple template (Gemini integration in future wave)
+  let tasteStatement: string | null = null;
+  if (dominantTags.themes.length > 0 || dominantTags.atmosphere.length > 0) {
+    const theme = dominantTags.themes[0] ?? dominantTags.atmosphere[0] ?? "";
+    const atm = dominantTags.atmosphere[0] ?? dominantTags.themes[0] ?? "";
+    tasteStatement = `Sen ${theme} ve ${atm} ağırlıklı içerik seven biri.`;
+  }
+
+  return {
+    aggregateDna,
+    radarAxes,
+    topDirectors,
+    topActors,
+    letterboxdStats,
+    crossDomainBridges,
+    dominantTags,
+    tasteStatement,
+    partial,
+    failures,
+  };
+}
+
+// ── Supabase cache UPSERT ─────────────────────────────────────────────────────
+
+export async function upsertProfileCache(
+  userId: string,
+  scope: ProfileScope,
+  result: ProfileAggregateResult
+): Promise<void> {
+  const client = getSupabaseAdmin();
+  if (!client) return;
+
+  const payload = {
+    user_id: userId,
+    scope,
+    computed_at: new Date().toISOString(),
+    aggregate_dna: result.aggregateDna ?? null,
+    radar_axes: result.radarAxes ?? null,
+    top_directors: result.topDirectors,
+    top_actors: result.topActors,
+    letterboxd_stats: result.letterboxdStats ?? null,
+    cross_domain_bridges: result.crossDomainBridges ?? null,
+    dominant_tags: result.dominantTags,
+    taste_statement: result.tasteStatement ?? null,
+    partial: result.partial,
+    failures: result.failures,
+  };
+
+  const { error } = await client.from("user_profile_cache").upsert(payload, {
+    onConflict: "user_id,scope",
+  });
+
+  if (error) {
+    console.warn("[upsertProfileCache] upsert failed", error);
+  }
+}
+
+// ── Cache row mapper ──────────────────────────────────────────────────────────
+
+export function mapCacheRow(row: Record<string, unknown>): Omit<ProfileAggregateResult, "partial" | "failures"> {
+  return {
+    aggregateDna: (row.aggregate_dna as UniversalDna | null) ?? null,
+    radarAxes: (row.radar_axes as RadarAxes | null) ?? null,
+    topDirectors: (row.top_directors as PersonEntry[]) ?? [],
+    topActors: (row.top_actors as PersonEntry[]) ?? [],
+    letterboxdStats: (row.letterboxd_stats as LetterboxdStats | null) ?? null,
+    crossDomainBridges: (row.cross_domain_bridges as CrossDomainBridgeEntry[] | null) ?? null,
+    dominantTags: (row.dominant_tags as DominantTags) ?? {
+      atmosphere: [],
+      themes: [],
+      cinematography: [],
+    },
+    tasteStatement: (row.taste_statement as string | null) ?? null,
+  };
+}

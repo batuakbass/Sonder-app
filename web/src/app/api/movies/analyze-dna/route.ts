@@ -201,9 +201,13 @@ SADECE TEK SATIR GEÇERLİ JSON döndür (başka açıklama ekleme):
   "visuality": <0-10, çıpaları kullan>,
   "atmosphere": [<0-3 özgün etiket; emin değilsen boş bırak>],
   "themes": [<0-3 özgün etiket; emin değilsen boş bırak>],
-  "cinematography": [<0-3 özgün etiket; emin değilsen boş bırak>]
+  "cinematography": [<0-3 özgün etiket; emin değilsen boş bırak>],
+  "dialogueDensity": <0-10, opsiyonel — diyalog yoğunluğu; emin değilsen çıkar>,
+  "narrativeLinearity": <0-10, opsiyonel — 1=Memento gibi doğrusal olmayan, 10=tamamen kronolojik; emin değilsen çıkar>,
+  "emotionalIntensity": <0-10, opsiyonel — duygusal yoğunluk ve enerji; emin değilsen çıkar>,
+  "realismLevel": <0-10, opsiyonel — 1=sürreal/fantastik, 10=tam naturalist; emin değilsen çıkar>
 }
-HATIRLA: Ortalama film için tüm sayısal eksenler 4-6 arası. 8+ sadece gerçekten ekstrem filmler için. Yaygın etiketler ("Drama", "Gerilim") YAZMA. Markdown, code block veya açıklama EKLEMME.`;
+HATIRLA: Ortalama film için tüm sayısal eksenler 4-6 arası. 8+ sadece gerçekten ekstrem filmler için. Yaygın etiketler ("Drama", "Gerilim") YAZMA. Markdown, code block veya açıklama EKLEMME. Yeni 4 eksen opsiyonel — sadece emin olduğunda ekle.`;
 
   try {
     const rawText = await callGeminiJson(geminiKey, prompt, 1400);
@@ -229,6 +233,15 @@ Movie title: "${title}"`;
     dna.atmosphere = Array.isArray(dna.atmosphere) ? dna.atmosphere.slice(0, 3) : [];
     dna.themes = Array.isArray(dna.themes) ? dna.themes.slice(0, 3) : [];
     dna.cinematography = Array.isArray(dna.cinematography) ? dna.cinematography.slice(0, 3) : [];
+    // Wave 7: opsiyonel extended axis — var ise sınırla, yoksa undefined bırak
+    if (typeof dna.dialogueDensity === "number") dna.dialogueDensity = Math.max(0, Math.min(10, dna.dialogueDensity));
+    else dna.dialogueDensity = undefined;
+    if (typeof dna.narrativeLinearity === "number") dna.narrativeLinearity = Math.max(0, Math.min(10, dna.narrativeLinearity));
+    else dna.narrativeLinearity = undefined;
+    if (typeof dna.emotionalIntensity === "number") dna.emotionalIntensity = Math.max(0, Math.min(10, dna.emotionalIntensity));
+    else dna.emotionalIntensity = undefined;
+    if (typeof dna.realismLevel === "number") dna.realismLevel = Math.max(0, Math.min(10, dna.realismLevel));
+    else dna.realismLevel = undefined;
 
     // ── FAZ 2-C5: DNA doğrulaması ──────────────────────────────────────────────
     // Validator hata fırlatırsa orijinal DNA ile devam et (fire-and-survive).
@@ -279,6 +292,15 @@ TEKRAR: Yalnızca geçerli JSON döndür.`;
             retryDna.cinematography = Array.isArray(retryDna.cinematography)
               ? retryDna.cinematography.slice(0, 3)
               : [];
+            // Wave 7: retry DNA opsiyonel extended axis
+            if (typeof retryDna.dialogueDensity === "number") retryDna.dialogueDensity = Math.max(0, Math.min(10, retryDna.dialogueDensity));
+            else retryDna.dialogueDensity = undefined;
+            if (typeof retryDna.narrativeLinearity === "number") retryDna.narrativeLinearity = Math.max(0, Math.min(10, retryDna.narrativeLinearity));
+            else retryDna.narrativeLinearity = undefined;
+            if (typeof retryDna.emotionalIntensity === "number") retryDna.emotionalIntensity = Math.max(0, Math.min(10, retryDna.emotionalIntensity));
+            else retryDna.emotionalIntensity = undefined;
+            if (typeof retryDna.realismLevel === "number") retryDna.realismLevel = Math.max(0, Math.min(10, retryDna.realismLevel));
+            else retryDna.realismLevel = undefined;
 
             // Retry sonucunu da doğrula — hâlâ outlier olsa bile kabul et
             const retryValidation = validateMovieDna(retryDna, validationCtx);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 import type { MovieDNA } from "@/store/useMovieStore";
 
@@ -11,14 +12,15 @@ interface MovieDnaRadarChartProps {
   animated?: boolean;
 }
 
-const AXES = [
-  { key: "pacing",        label: "Tempo",       getValue: (d: MovieDNA) => (Number(d.pacing) || 0) / 10 },
-  { key: "mood",          label: "Ruh Hali",    getValue: (d: MovieDNA) => (Number(d.mood) || 0) / 10 },
-  { key: "complexity",    label: "Karmaşıklık", getValue: (d: MovieDNA) => (Number(d.complexity) || 0) / 10 },
-  { key: "visuality",     label: "Görsellik",   getValue: (d: MovieDNA) => (Number(d.visuality) || 0) / 10 },
-  { key: "atmosphere",    label: "Atmosfer",    getValue: (d: MovieDNA) => Math.min((d.atmosphere?.length ?? 0) / 3, 1) },
-  { key: "themes",        label: "Temalar",     getValue: (d: MovieDNA) => Math.min((d.themes?.length ?? 0) / 3, 1) },
-  { key: "cinematography",label: "Sinema",      getValue: (d: MovieDNA) => Math.min((d.cinematography?.length ?? 0) / 3, 1) },
+const AXES_FULL = [
+  { key: "pacing",             label: "Tempo",        short: "Tmp",  getValue: (d: MovieDNA) => (Number(d.pacing)             || 0) / 10, getRaw: (d: MovieDNA) => Number(d.pacing)             || 0 },
+  { key: "mood",               label: "Ruh Hali",     short: "Mood", getValue: (d: MovieDNA) => (Number(d.mood)               || 0) / 10, getRaw: (d: MovieDNA) => Number(d.mood)               || 0 },
+  { key: "complexity",         label: "Karmaşıklık",  short: "Krm",  getValue: (d: MovieDNA) => (Number(d.complexity)         || 0) / 10, getRaw: (d: MovieDNA) => Number(d.complexity)         || 0 },
+  { key: "visuality",          label: "Görsellik",    short: "Görs", getValue: (d: MovieDNA) => (Number(d.visuality)          || 0) / 10, getRaw: (d: MovieDNA) => Number(d.visuality)          || 0 },
+  { key: "dialogueDensity",    label: "Diyalog",      short: "Dlg",  getValue: (d: MovieDNA) => (Number(d.dialogueDensity   ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.dialogueDensity   ?? 5) },
+  { key: "narrativeLinearity", label: "Anlatı",       short: "Anl",  getValue: (d: MovieDNA) => (Number(d.narrativeLinearity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.narrativeLinearity ?? 5) },
+  { key: "emotionalIntensity", label: "Duygu",        short: "Dyg",  getValue: (d: MovieDNA) => (Number(d.emotionalIntensity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.emotionalIntensity ?? 5) },
+  { key: "realismLevel",       label: "Gerçekçilik",  short: "Grç",  getValue: (d: MovieDNA) => (Number(d.realismLevel      ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.realismLevel      ?? 5) },
 ] as const;
 
 function polarToCartesian(cx: number, cy: number, r: number, angleRad: number) {
@@ -31,6 +33,15 @@ function polarToCartesian(cx: number, cy: number, r: number, angleRad: number) {
 function buildPath(points: { x: number; y: number }[]): string {
   return (
     points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" ") + " Z"
+  );
+}
+
+function isLegacyDna(dna: MovieDNA): boolean {
+  return (
+    dna.dialogueDensity === undefined ||
+    dna.narrativeLinearity === undefined ||
+    dna.emotionalIntensity === undefined ||
+    dna.realismLevel === undefined
   );
 }
 
@@ -50,11 +61,20 @@ export default function MovieDnaRadarChart({
     );
   }
 
+  const legacy = isLegacyDna(dna);
+  const AXES = AXES_FULL;
+
+  // Mobile responsive: size prop kullanılır — parent DnaInsightCard veya caller boyutu belirler
   const cx = size / 2;
   const cy = size / 2;
-  const maxR = size / 2 - (showLabels ? 30 : 10);
+  // 8 axis için label daha yakın olsun, margin artırılır
+  const labelMargin = showLabels ? Math.max(24, size * 0.14) : 10;
+  const maxR = size / 2 - labelMargin;
   const gridLevels = [0.25, 0.5, 0.75, 1.0];
   const angleStep = (2 * Math.PI) / AXES.length;
+
+  // 8 axis'te label çakışmasını önlemek için küçük boyutlarda kısaltma kullan
+  const useShortLabels = size <= 160;
 
   const gridRings = gridLevels.map((level) => {
     const pts = AXES.map((_, i) => polarToCartesian(cx, cy, maxR * level, i * angleStep));
@@ -74,13 +94,38 @@ export default function MovieDnaRadarChart({
   const dataPath = buildPath(dataPoints);
 
   const labelPositions = AXES.map((axis, i) => {
-    const pos = polarToCartesian(cx, cy, maxR + 18, i * angleStep);
-    return { ...pos, label: axis.label, value: AXES[i].getValue(dna) };
+    const pos = polarToCartesian(cx, cy, maxR + labelMargin * 0.7, i * angleStep);
+    return {
+      ...pos,
+      label: useShortLabels ? axis.short : axis.label,
+      fullLabel: axis.label,
+      value: axis.getValue(dna),
+      rawValue: axis.getRaw(dna),
+    };
   });
 
   return (
-    <div className={`relative ${className}`} style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+    <div
+      className={`relative ${className}`}
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label="DNA radar chart with 8 axes"
+    >
+      {/* Legacy DNA uyarı banner */}
+      {legacy && showLabels && (
+        <div
+          className="absolute top-0 left-0 right-0 bg-amber-500/10 text-amber-200 text-xs px-2 py-1 rounded mb-2 text-center z-10"
+          style={{ fontSize: 9, marginBottom: 4 }}
+        >
+          Eski DNA — yeniden analiz et 8 eksen için
+        </div>
+      )}
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        role="presentation"
+      >
         {/* Grid rings */}
         {gridRings.map((d, i) => (
           <path
@@ -150,7 +195,7 @@ export default function MovieDnaRadarChart({
         {/* Labels */}
         {showLabels &&
           labelPositions.map((pos, i) => {
-            const pct = Math.round(pos.value * 100);
+            const rawVal = pos.rawValue;
             return (
               <g key={i}>
                 <text
@@ -158,10 +203,11 @@ export default function MovieDnaRadarChart({
                   y={pos.y - 3}
                   textAnchor="middle"
                   dominantBaseline="auto"
-                  fontSize={7.5}
+                  fontSize={useShortLabels ? 7 : 7.5}
                   fill="#6B7280"
                   fontFamily="var(--font-inter, sans-serif)"
-                  letterSpacing="0.05em"
+                  letterSpacing="0.04em"
+                  aria-label={`${pos.fullLabel}: ${rawVal}/10`}
                 >
                   {pos.label.toUpperCase()}
                 </text>
@@ -174,7 +220,7 @@ export default function MovieDnaRadarChart({
                   fill={pos.value >= 0.7 ? "#111827" : "#9CA3AF"}
                   fontFamily="var(--font-inter, monospace)"
                 >
-                  {pct}%
+                  {rawVal}/10
                 </text>
               </g>
             );

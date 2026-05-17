@@ -17,6 +17,11 @@ export interface MovieDNA {
   atmosphere: string[];
   themes: string[];
   cinematography: string[];
+  /** Wave 7 — extended axes (optional, 0-10) */
+  dialogueDensity?: number;
+  narrativeLinearity?: number;
+  emotionalIntensity?: number;
+  realismLevel?: number;
 }
 
 export interface MovieItem {

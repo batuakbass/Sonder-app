@@ -4,105 +4,13 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { m, AnimatePresence, useMotionValue, useTransform, PanInfo } from "framer-motion";
 import { useSeriesStore, SeriesItem, DiscoverSeriesItem } from "@/store/useSeriesStore";
 import SeriesDnaRadarChart from "@/components/SeriesDnaRadarChart";
+import DnaInsightCard from "@/components/DnaInsightCard";
 import MasonryGallery from "@/components/MasonryGallery";
 import SeriesImportModal from "@/components/SeriesImportModal";
+import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
-
-function metricComment(value: number, low: string, mid: string, high: string) {
-  if (value <= 3) return low;
-  if (value <= 6) return mid;
-  return high;
-}
-
-function scoreColor(value: number) {
-  if (value <= 3) return "text-rose-500";
-  if (value <= 6) return "text-amber-600";
-  return "text-emerald-600";
-}
-
-function DnaInsightPanel({ item }: { item: SeriesItem }) {
-  if (!item.dna) return null;
-
-  const pacing = Number(item.dna.pacing) || 0;
-  const mood = Number(item.dna.mood) || 0;
-  const complexity = Number(item.dna.complexity) || 0;
-  const visuality = Number(item.dna.visuality) || 0;
-  const atmosphere = item.dna.atmosphere || [];
-  const themes = item.dna.themes || [];
-  const cinematography = item.dna.cinematography || [];
-
-  const pacingComment = metricComment(
-    pacing,
-    "Düşük tempo: dizi daha ağır ve sindirerek ilerliyor.",
-    "Orta tempo: sahne akışı dengeli bir çizgide.",
-    "Yüksek tempo: ritim hızlı, olay akışı yoğun."
-  );
-  const moodComment = metricComment(
-    mood,
-    "Duygusal ton karanlık/gerilim tarafına yakın.",
-    "Duygusal ton dengeli veya nötre yakın.",
-    "Duygusal ton daha aydınlık/umutlu tarafta."
-  );
-  const complexityComment = metricComment(
-    complexity,
-    "Anlatı daha sade, takip etmesi kolay bir yapıda.",
-    "Anlatıda orta düzey katman ve sembolizm var.",
-    "Anlatı çok katmanlı; tema ve kurgu yoğun."
-  );
-  const visualityComment = metricComment(
-    visuality,
-    "Görsel dil sade, stil etkisi düşük.",
-    "Görsel stil dengeli ve yer yer vurgulu.",
-    "Görsel dil güçlü; sinematografi belirgin biçimde önde."
-  );
-
-  return (
-    <div className="mt-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-2.5 flex flex-col gap-2">
-      <p className="font-sans text-[9px] tracking-[0.14em] uppercase text-[#6B7280]">DNA Detay</p>
-
-      <div className="grid grid-cols-2 gap-1.5">
-        {[
-          { label: "Tempo", value: pacing },
-          { label: "Ruh Hali", value: mood },
-          { label: "Karmaşıklık", value: complexity },
-          { label: "Görsellik", value: visuality },
-        ].map((metric) => (
-          <div key={metric.label} className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-2 py-1.5">
-            <p className="font-sans text-[8px] text-[#6B7280]">{metric.label}</p>
-            <p className={`font-sans text-[12px] leading-tight ${scoreColor(metric.value)}`}>{metric.value}/10</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="text-[8px] text-[#374151] leading-relaxed space-y-1">
-        <p>{pacingComment}</p>
-        <p>{moodComment}</p>
-        <p>{complexityComment}</p>
-        <p>{visualityComment}</p>
-      </div>
-
-      <div className="flex flex-wrap gap-1">
-        {(atmosphere || []).map((tag) => (
-          <span key={`a-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB]/20 text-[8px] text-[#9CA3AF]/80">
-            atmos: {tag}
-          </span>
-        ))}
-        {(themes || []).map((tag) => (
-          <span key={`t-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB]/30 text-[8px] text-[#6B7280]/80">
-            tema: {tag}
-          </span>
-        ))}
-        {(cinematography || []).map((tag) => (
-          <span key={`c-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB] text-[8px] text-[#9CA3AF]/80">
-            sinema: {tag}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 // ─── Arama arayüzü ────────────────────────────────────────────────────────────
 function SearchPanel({ onClose }: { onClose: () => void }) {
@@ -313,14 +221,11 @@ function SeriesCard({ item }: { item: SeriesItem }) {
               </span>
               <span className="font-sans text-[10px] text-white/70">{item.year}</span>
 
-              {/* DNA mini radar */}
+              {/* DNA mini radar + insight card */}
               {item.dna && (
-                <>
-                  <div className="mt-2 flex justify-center">
-                    <SeriesDnaRadarChart dna={item.dna} size={100} showLabels={false} animated={false} />
-                  </div>
-                  <DnaInsightPanel item={item} />
-                </>
+                <div className="mt-2">
+                  <DnaInsightCard dna={item.dna} type="series" title="DNA Detay" compact={true} />
+                </div>
               )}
 
               {analyzeError && (
@@ -692,7 +597,7 @@ function ArchiveTab({ onGoToWatched, onImport }: { onGoToWatched: () => void; on
 }
 
 // ─── Keşfet: Grid kart ────────────────────────────────────────────────────────
-function DiscoverGridCard({ item }: { item: DiscoverSeriesItem }) {
+function DiscoverGridCard({ item, onInfo }: { item: DiscoverSeriesItem; onInfo?: (item: DiscoverSeriesItem) => void }) {
   const { addFromDiscover, removeFromDiscoverQueue } = useSeriesStore();
   const [showReason, setShowReason] = useState(false);
 
@@ -716,6 +621,17 @@ function DiscoverGridCard({ item }: { item: DiscoverSeriesItem }) {
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity duration-500" />
       </div>
+
+      {/* (i) info button */}
+      {onInfo && !showReason && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onInfo(item); }}
+          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center z-10"
+          aria-label="Neden bu oneri?"
+        >
+          <span className="material-symbols-outlined text-base text-white">info</span>
+        </button>
+      )}
 
       <AnimatePresence>
         {showReason && (
@@ -746,7 +662,7 @@ function DiscoverGridCard({ item }: { item: DiscoverSeriesItem }) {
                 onClick={(e) => { e.stopPropagation(); removeFromDiscoverQueue(item.tmdbId); }}
                 className="w-full py-2 border border-white/30 hover:bg-white/10 text-white rounded-xl text-[10px] uppercase tracking-wider font-medium transition-colors"
               >
-                Geç
+                Gec
               </button>
             </div>
           </m.div>
@@ -841,11 +757,20 @@ function DiscoverTab() {
   const [viewMode, setViewMode] = useState<"grid" | "swipe">("grid");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
+  const [sortMode, setSortMode] = useState<"ai" | "imdb" | "year-new" | "year-old" | "random">("ai");
+  const [reasonModal, setReasonModal] = useState<{ open: boolean; item: ReasonModalItem | null }>({ open: false, item: null });
+  const [healthStatus, setHealthStatus] = useState<Record<string, string> | null>(null);
+
+  useEffect(() => {
+    fetch("/api/health/external").then(r => r.ok ? r.json() : null).then(d => setHealthStatus(d ?? null)).catch(() => {});
+  }, []);
 
   const excludeIds = [...seriesLibrary.map((m) => m.tmdbId), ...(rejectedSeries || [])];
 
+  // Wave 14 polish: rating eşiği 7→8 (alakasız dizi seçimi şikayeti)
   const favoriteHighRated = seriesLibrary
-    .filter((m) => m.status === "completed" && (m.rating || 0) >= 7)
+    .filter((m) => m.status === "completed" && (m.rating || 0) >= 8)
     .sort(() => 0.5 - Math.random()) // Randomize the seeds each time
     .slice(0, 5); // FAZ 1.6: TMDB recs için 5 seed
 
@@ -866,6 +791,10 @@ function DiscoverTab() {
           favoriteSeriess,
           favoriteTmdbIds, // FAZ 1.6: TMDB recs/similar seed
           excludeTmdbIds: excludeIds,
+          filters: {
+            genres: selectedGenres.length ? selectedGenres : undefined,
+            sort: sortMode,
+          },
         }),
       });
       if (!res.ok) {
@@ -886,6 +815,57 @@ function DiscoverTab() {
 
   return (
     <div className="flex flex-col gap-5">
+      {/* Filter bar — genre chips + sort + pulse */}
+      <div className="space-y-3">
+        {/* Genre chips */}
+        <div className="flex gap-1.5 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden">
+          {["Drama","Thriller","Sci-Fi","Comedy","Action","Romance","Horror","Documentary"].map(g => (
+            <button
+              key={g}
+              onClick={() => setSelectedGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g])}
+              className={`px-3 py-1 rounded-full text-xs whitespace-nowrap transition ${
+                selectedGenres.includes(g) ? "bg-[#111827] text-white" : "bg-[#F1F5F9] text-[#6B7280] hover:bg-[#E5E7EB]"
+              }`}
+              aria-pressed={selectedGenres.includes(g)}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+        {/* Sort + Pulse */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <select
+            value={sortMode}
+            onChange={e => setSortMode(e.target.value as typeof sortMode)}
+            className="bg-white border border-[#E5E7EB] text-[#111827] text-xs rounded-lg px-3 py-1.5"
+            aria-label="Siralama"
+          >
+            <option value="ai">AI Puani</option>
+            <option value="imdb">IMDb Puani</option>
+            <option value="year-new">Yeniden Eskiye</option>
+            <option value="year-old">Eskiden Yeniye</option>
+            <option value="random">Rastgele</option>
+          </select>
+          {/* Algoritma Pulse */}
+          {healthStatus && (
+            <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF]" title="Veri kaynaklari durumu">
+              {Object.entries(healthStatus).slice(0, 7).map(([src, state]) => (
+                <span
+                  key={src}
+                  title={`${src}: ${state}`}
+                  className={`w-2 h-2 rounded-full ${
+                    state === "closed" || state === "ok" ? "bg-emerald-400" :
+                    state === "half-open" ? "bg-amber-400" :
+                    "bg-neutral-400"
+                  }`}
+                />
+              ))}
+              <span className="ml-1">Algoritma</span>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Controls */}
       <div className="flex items-center justify-between">
         <button
@@ -1024,7 +1004,21 @@ function DiscoverTab() {
               stagger={0.08}
               scaleOnHover={false}
               colorShiftOnHover={false}
-              renderItem={(mItem) => <DiscoverGridCard item={mItem.originalItem as DiscoverSeriesItem} />}
+              renderItem={(mItem) => (
+                <DiscoverGridCard
+                  item={mItem.originalItem as DiscoverSeriesItem}
+                  onInfo={(it) => setReasonModal({
+                    open: true,
+                    item: {
+                      tmdbId: it.tmdbId,
+                      title: it.title,
+                      poster: it.posterUrl,
+                      year: it.year,
+                      reason: it.reason,
+                    },
+                  })}
+                />
+              )}
             />
           </m.div>
         )}
@@ -1093,6 +1087,14 @@ function DiscoverTab() {
           </m.div>
         )}
       </AnimatePresence>
+
+      {/* Recommendation reason modal */}
+      <RecommendationReasonModal
+        open={reasonModal.open}
+        onClose={() => setReasonModal({ open: false, item: null })}
+        item={reasonModal.item}
+        type="series"
+      />
     </div>
   );
 }

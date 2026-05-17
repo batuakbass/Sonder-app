@@ -4,6 +4,8 @@ import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 // FAZ Wave 6-B: Discogs tür/stil zenginleştirme
 import { enrichWithDiscogsTags } from "@/lib/recommender/musicEnrich";
+// Wave 12: Unified audio features (Spotify → AcousticBrainz fallback)
+import { getUnifiedAudioFeatures } from "@/lib/external/audioFeaturesUnified";
 
 export const maxDuration = 55;
 // Spotify Audio Features → MusicDNA mapping (0 Gemini token)
@@ -69,31 +71,43 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Şarkı adı ve sanatçı gerekli." }, { status: 400 });
   }
 
-  // Spotify Audio Features bypass — spotifyId varsa Gemini çağrısı yapma
+  // Wave 12: Unified audio features bypass — spotifyId varsa Gemini çağrısı yapma
+  // Spotify → AcousticBrainz fallback chain
   if (spotifyId) {
     const accessToken = request.cookies.get("spotify_access_token")?.value;
-    if (accessToken) {
-      try {
-        const featRes = await fetch(
-          `https://api.spotify.com/v1/audio-features/${spotifyId}`,
-          { headers: { Authorization: `Bearer ${accessToken}` } }
-        );
-        if (featRes.ok) {
-          const f = await featRes.json();
-          const dna = audioFeaturesToDNA(f);
-          // FAZ Wave 6-B: Discogs tür/stil etiketlerini paralel olarak çek
-          const discogsQuery = album ? `${artist} ${album}` : artist;
-          const discogsTags = await enrichWithDiscogsTags(discogsQuery);
-          return NextResponse.json({
-            dna,
-            source: "spotify-audio-features",
-            discogsGenres: discogsTags.genres,
-            discogsStyles: discogsTags.styles,
-          });
-        }
-      } catch {
-        // Audio Features başarısız → Gemini'ye düş
+    try {
+      const unified = await getUnifiedAudioFeatures(spotifyId, {
+        accessToken: accessToken ?? undefined,
+        title,
+        artist,
+      });
+      if (unified) {
+        // Adapter: unified shape has valence/energy/tempo/danceability/acousticness
+        // audioFeaturesToDNA also needs instrumentalness, speechiness, loudness
+        // (not available from AB) — use safe defaults for those fields
+        const f = {
+          energy: unified.energy,
+          valence: unified.valence,
+          danceability: unified.danceability,
+          acousticness: unified.acousticness,
+          instrumentalness: 0,
+          speechiness: 0,
+          tempo: unified.tempo,
+          loudness: -14,
+        };
+        const dna = audioFeaturesToDNA(f);
+        // FAZ Wave 6-B: Discogs tür/stil etiketlerini paralel olarak çek
+        const discogsQuery = album ? `${artist} ${album}` : artist;
+        const discogsTags = await enrichWithDiscogsTags(discogsQuery);
+        return NextResponse.json({
+          dna,
+          source: unified.source,
+          discogsGenres: discogsTags.genres,
+          discogsStyles: discogsTags.styles,
+        });
       }
+    } catch {
+      // Audio Features başarısız → Gemini'ye düş
     }
   }
 

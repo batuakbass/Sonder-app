@@ -26,6 +26,9 @@ const SOURCE_CONFIGS: Record<string, BucketConfig> = {
   acousticbrainz: { capacity: 5, refillPerSec: 2 },
   openlibrary: { capacity: 5, refillPerSec: 2 },
   wikipedia: { capacity: 5, refillPerSec: 2 },
+  // Dual endpoint ayrı bucket (Wave 11: rate-limit hardening)
+  "wikipedia-rest": { capacity: 5, refillPerSec: 2 },
+  "wikipedia-opensearch": { capacity: 5, refillPerSec: 2 },
 };
 
 interface BucketState {

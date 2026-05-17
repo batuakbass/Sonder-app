@@ -6,7 +6,7 @@ import { getMovieRecommendations, getMovieSimilar, type TmdbItem } from "@/lib/e
 import { checkAndIncrementQuota } from "@/lib/quota/perUser";
 import { logRecommendationEventsBatch, type RecSource } from "@/lib/telemetry/recommendation";
 import { assignVariant } from "@/lib/experiments";
-import { rankDiscoverCandidates, type DiscoverCandidate } from "@/lib/recommender/discoverPipeline";
+import { rankDiscoverCandidates, type DiscoverCandidate, type DiscoverFilters, type ScoreBreakdown } from "@/lib/recommender/discoverPipeline";
 import { getTraktRelatedByTmdbId, type TraktMovie } from "@/lib/external/trakt";
 import { getOmdbBySearch } from "@/lib/external/omdb";
 
@@ -23,6 +23,7 @@ interface DiscoverResponseMovie {
   overview: string;
   reason: string;
   source: "gemini" | "tmdb-recs" | "tmdb-similar" | "trakt-related";
+  scoreBreakdown?: ScoreBreakdown;
 }
 
 type DiscoverBody = {
@@ -31,6 +32,8 @@ type DiscoverBody = {
   // FAZ 1.6: TMDB recs/similar seed olarak kullanılır (en çok 5 alınır).
   favoriteTmdbIds?: number[];
   excludeTmdbIds: number[];
+  // Wave 10: opsiyonel filter/sort
+  filters?: DiscoverFilters;
 };
 
 async function fetchJson(url: string) {
@@ -126,7 +129,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Geçersiz istek." }, { status: 400 });
   }
 
-  const { userDNA, favoriteMovies = [], favoriteTmdbIds = [], excludeTmdbIds = [] } = body;
+  const { userDNA, favoriteMovies = [], favoriteTmdbIds = [], excludeTmdbIds = [], filters } = body;
   const excludeSet = new Set(excludeTmdbIds);
   const seedTmdbIds = favoriteTmdbIds.slice(0, 5);
 
@@ -340,10 +343,14 @@ Format:
     variant: variant as keyof typeof import("@/lib/recommender/hybridScorer").WEIGHTS_BY_VARIANT,
     finalSize: 15,
     explorationCount: 2,
+    filters,
   });
 
   const final: DiscoverResponseMovie[] = ranked
-    .map((c) => c.item as unknown as DiscoverResponseMovie)
+    .map((c) => ({
+      ...(c.item as unknown as DiscoverResponseMovie),
+      scoreBreakdown: c.scoreBreakdown,
+    }))
     .slice(0, 15);
 
   // FAZ 5.6 / 6.5 — telemetri: gösterilen her film için "shown" event'i logla (fire-and-forget)

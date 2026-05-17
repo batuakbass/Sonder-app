@@ -134,6 +134,17 @@ function rawDnaToUniversal(
   }
 }
 
+// ── W13.1: findCrossDomainNeighbors in-memory cache ──────────────────────────
+
+// Cache: key = `${userId}:${scope}` → result + timestamp
+// TTL: 5 dakika. Yeterince kısa — full-scan + cosine işlemi pahalı.
+// Invalidation: şimdilik sadece TTL. Wave 9'da profile recompute sonrası temizlenecek.
+const _neighborCache = new Map<string, { data: CrossDomainNeighbor[]; at: number }>();
+const _NEIGHBOR_TTL = 5 * 60_000; // 5 dk
+
+// W13.1: Cosine benzerlik eşiği — 0.1 altındaki adaylar erken elenir.
+const _COSINE_THRESHOLD = 0.1;
+
 // ── Ana fonksiyonlar ──────────────────────────────────────────────────────────
 
 /**
@@ -150,8 +161,20 @@ function rawDnaToUniversal(
 export async function findCrossDomainNeighbors(
   sourceDna: UniversalDna,
   targetScope: MediaScope,
-  limit = 10
+  limit = 10,
+  /** Opsiyonel: cache key için userId (cache'leme sadece userId verildiğinde aktif). */
+  _cacheUserId?: string,
 ): Promise<CrossDomainNeighbor[]> {
+  // W13.1: Cache lookup — userId + scope bazında 5 dk TTL
+  // Not: sourceDna değişirse stale sonuç dönebilir; bu kabul edilebilir tradeoff.
+  const cacheKey = _cacheUserId ? `${_cacheUserId}:${targetScope}` : null;
+  if (cacheKey) {
+    const hit = _neighborCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < _NEIGHBOR_TTL) {
+      return hit.data.slice(0, limit);
+    }
+  }
+
   try {
     const supabase = getSupabaseAdmin();
     if (!supabase) {
@@ -185,12 +208,23 @@ export async function findCrossDomainNeighbors(
       if (!universal) continue;
 
       const similarity = cosineSimilarityUniversal(sourceDna, universal);
+
+      // W13.1: Early-exit — cosine 0.1 altındakiler skip (düşük benzerlik, top-N'e giremez)
+      if (similarity < _COSINE_THRESHOLD) continue;
+
       scored.push({ scope: targetScope, extId, similarity });
     }
 
     // Benzerliğe göre azalan sırada sırala, top N al
     scored.sort((a, b) => b.similarity - a.similarity);
-    return scored.slice(0, limit);
+    const result = scored.slice(0, limit);
+
+    // W13.1: Cache'e kaydet (userId verilmişse)
+    if (cacheKey) {
+      _neighborCache.set(cacheKey, { data: result, at: Date.now() });
+    }
+
+    return result;
   } catch (err) {
     console.error("[crossDomain] findCrossDomainNeighbors beklenmeyen hata:", err);
     return [];

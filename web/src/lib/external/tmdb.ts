@@ -372,6 +372,43 @@ export async function getPersonMovieCredits(personId: number): Promise<TmdbPerso
   }
 }
 
+// GET /person/{id} — profile_path (avatar) alanını döner, 7 gün cache.
+export async function getTmdbPersonAvatar(
+  personId: number | string
+): Promise<string | null> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return null;
+
+  if (isOpen("tmdb")) return null;
+
+  try {
+    const ok = await acquireSlot("tmdb", 3000);
+    if (!ok) return null;
+
+    const url = buildUrl(`/person/${personId}`, apiKey);
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      next: { revalidate: 604800 }, // 7 gün
+    });
+
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) {
+        recordFailure("tmdb");
+      }
+      return null;
+    }
+
+    const data = (await res.json()) as { profile_path?: string | null };
+    recordSuccess("tmdb");
+
+    if (!data?.profile_path) return null;
+    return `https://image.tmdb.org/t/p/w185${data.profile_path}`;
+  } catch {
+    recordFailure("tmdb");
+    return null;
+  }
+}
+
 // GET /search/movie or /search/tv
 export async function searchTmdb(
   kind: "movie" | "tv",

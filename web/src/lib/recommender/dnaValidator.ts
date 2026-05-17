@@ -63,6 +63,50 @@ function allAxesAbove(dna: NumericAxes, threshold: number): boolean {
   );
 }
 
+// ─── Wave 7: Extended Axis Kuralları ─────────────────────────────────────────
+
+const EXTENDED_DNA_RULES: DnaRule[] = [
+  {
+    name: "dialogue_low_complexity_mismatch",
+    check(dna, _ctx) {
+      if (
+        dna.dialogueDensity !== undefined &&
+        dna.dialogueDensity > 8 &&
+        dna.complexity < 4
+      ) {
+        return `Yüksek diyalog yoğunluğu (${dna.dialogueDensity}) ile düşük complexity (${dna.complexity}) tutarsız — diyalog-ağırlıklı filmler genellikle daha karmaşık`;
+      }
+      return null;
+    },
+  },
+  {
+    name: "nonlinear_low_complexity",
+    check(dna, _ctx) {
+      if (
+        dna.narrativeLinearity !== undefined &&
+        dna.narrativeLinearity < 3 &&
+        dna.complexity < 5
+      ) {
+        return `Doğrusal olmayan anlatı (narrativeLinearity=${dna.narrativeLinearity}) ile düşük complexity (${dna.complexity}) tutarsız — doğrusal olmayan filmler genellikle daha karmaşık`;
+      }
+      return null;
+    },
+  },
+  {
+    name: "realism_genre_mismatch",
+    check(dna, ctx) {
+      if (
+        dna.realismLevel !== undefined &&
+        dna.realismLevel > 7 &&
+        hasGenre(ctx, /fantasy/i, /fantastik/i, /sci-fi/i, /bilim kurgu/i)
+      ) {
+        return `Yüksek gerçekçilik seviyesi (${dna.realismLevel}) fantastik/sci-fi türüyle tutarsız`;
+      }
+      return null;
+    },
+  },
+];
+
 // ─── Film Kuralları ────────────────────────────────────────────────────────────
 
 export const MOVIE_DNA_RULES: DnaRule[] = [
@@ -133,6 +177,7 @@ export const MOVIE_DNA_RULES: DnaRule[] = [
       return null;
     },
   },
+  ...EXTENDED_DNA_RULES,
 ];
 
 // ─── Dizi Kuralları (Film kurallarını miras alır, dizi-özel ekler) ─────────────

@@ -146,13 +146,22 @@ export default function DesktopSidebar() {
         </p>
 
         {modules.map((mod) => (
-          <SidebarItem 
-            key={mod.key} 
-            mod={mod} 
-            isActive={activeModule === mod.key} 
-            onClick={() => setActiveModule(mod.key)} 
+          <SidebarItem
+            key={mod.key}
+            mod={mod}
+            isActive={activeModule === mod.key}
+            onClick={() => setActiveModule(mod.key)}
           />
         ))}
+
+        {/* Profil linki */}
+        <a
+          href="/profile?tab=movies"
+          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-left transition-colors duration-200 text-[#6B7280] hover:bg-[#F1F5F9] hover:text-[#111827]"
+        >
+          <span className="material-symbols-outlined text-[18px]">person</span>
+          <span className="font-sans text-[13px] font-medium tracking-wide">Profil</span>
+        </a>
       </nav>
 
       {/* ── Birincil Eylem (FAB) ──────────────────────────── */}

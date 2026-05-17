@@ -49,18 +49,27 @@ export interface UniversalDna {
  * MovieDNA'yı (pacing, mood, complexity, visuality, atmosphere[], themes[], cinematography[])
  * evrensel 6-boyutlu DNA'ya dönüştürür.
  *
- * - intensity: yüksek karmaşıklık ve düşük mood (karanlık) yoğunluğu artırır
- * - realism: sabit 5 (film DNA'sında gerçekçilik boyutu yok)
- * - narrativeDensity: visuality arttıkça görsele dayalı anlatım → daha az metin yoğunluğu
+ * - intensity: emotionalIntensity varsa kullan, yoksa complexity/mood'dan hesapla
+ * - realism: realismLevel varsa kullan, yoksa nötr 5
+ * - narrativeDensity: narrativeLinearity varsa (10-narrativeLinearity), yoksa (10-visuality)
+ * - dialogueDensity: pass-through (evrensel katmanda şimdilik kullanılmıyor, gelecek için)
  */
 export function movieDnaToUniversal(dna: MovieDNA): UniversalDna {
   return {
     mood: clamp(dna.mood, 0, 10),
     complexity: clamp(dna.complexity, 0, 10),
-    intensity: clamp(dna.complexity * 0.6 + (10 - dna.mood) * 0.4, 0, 10),
+    intensity: clamp(
+      dna.emotionalIntensity ?? (dna.complexity * 0.6 + (10 - dna.mood) * 0.4),
+      0,
+      10
+    ),
     pacing: clamp(dna.pacing, 0, 10),
-    realism: 5, // Film DNA'sında gerçekçilik bilgisi yok; nötr başlangıç
-    narrativeDensity: clamp(10 - dna.visuality, 0, 10),
+    realism: clamp(dna.realismLevel ?? 5, 0, 10),
+    narrativeDensity: clamp(
+      10 - (dna.narrativeLinearity ?? (10 - dna.visuality)),
+      0,
+      10
+    ),
     tags: [...dna.atmosphere, ...dna.themes, ...dna.cinematography],
   };
 }
@@ -68,16 +77,28 @@ export function movieDnaToUniversal(dna: MovieDNA): UniversalDna {
 // ── Dizi DNA → Evrensel ───────────────────────────────────────────────────────
 
 /**
- * SeriesDNA yapısı film ile aynı; dönüşüm kuralları da birebir aynıdır.
+ * SeriesDNA yapısı film ile aynı; Wave 7 extended axis mapping de birebir aynıdır.
+ *
+ * - intensity: emotionalIntensity varsa kullan, yoksa complexity/mood'dan hesapla
+ * - realism: realismLevel varsa kullan, yoksa nötr 5
+ * - narrativeDensity: narrativeLinearity varsa (10-narrativeLinearity), yoksa (10-visuality)
  */
 export function seriesDnaToUniversal(dna: SeriesDNA): UniversalDna {
   return {
     mood: clamp(dna.mood, 0, 10),
     complexity: clamp(dna.complexity, 0, 10),
-    intensity: clamp(dna.complexity * 0.6 + (10 - dna.mood) * 0.4, 0, 10),
+    intensity: clamp(
+      dna.emotionalIntensity ?? (dna.complexity * 0.6 + (10 - dna.mood) * 0.4),
+      0,
+      10
+    ),
     pacing: clamp(dna.pacing, 0, 10),
-    realism: 5,
-    narrativeDensity: clamp(10 - dna.visuality, 0, 10),
+    realism: clamp(dna.realismLevel ?? 5, 0, 10),
+    narrativeDensity: clamp(
+      10 - (dna.narrativeLinearity ?? (10 - dna.visuality)),
+      0,
+      10
+    ),
     tags: [...dna.atmosphere, ...dna.themes, ...dna.cinematography],
   };
 }

@@ -18,6 +18,7 @@
 
 import {
   hybridScore,
+  hybridScoreBreakdown,
   WEIGHTS_BY_VARIANT,
   type HybridScoreInput,
   type HybridScoreWeights,
@@ -27,16 +28,40 @@ import {
   createBanditStore,
   type ArmStats,
 } from "./bandit";
-import { getUserCentroid, getEmbedding, type EmbeddingScope } from "@/lib/cache/embeddings";
+import { getUserCentroid, type EmbeddingScope } from "@/lib/cache/embeddings";
+import { getEmbeddingsBatch } from "@/lib/embeddings/store";
 import { cfScoreBatch } from "./cf";
 import { getUserTopPersons } from "./personSignature";
 import {
-  userCentroidUniversal,
+  userCentroidUniversalCached,
+} from "@/lib/cache/centroidCache";
+import {
   findCrossDomainNeighbors,
   type CrossDomainNeighbor,
   type MediaScope,
 } from "./crossDomain";
+import { withTimeout } from "@/lib/util/withTimeout";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+
+/** Wave 10 — skor bileşen dökümü. */
+export interface ScoreBreakdown {
+  embedding: number;
+  person: number;
+  crossDomain: number;
+  cf: number;
+  external: number;
+  ai: number;
+  novelty: number;
+  qualityMultiplier: number;
+}
+
+/** Wave 10 — Discover filter/sort seçenekleri. */
+export interface DiscoverFilters {
+  genres?: string[];
+  sort?: "ai" | "imdb" | "year-new" | "year-old" | "random";
+  minImdbRating?: number;
+  yearRange?: [number, number];
+}
 
 /** Bir aday item — minimal jenerik shape. */
 export interface DiscoverCandidate {
@@ -56,6 +81,8 @@ export interface DiscoverCandidate {
    * Formül: finalScore *= (0.8 + 0.4 * qualityBoost) → [0.8x, 1.2x] aralığı.
    */
   qualityBoost?: number;
+  /** Wave 10 — skor bileşen dökümü (rank sonrası eklenir). */
+  scoreBreakdown?: ScoreBreakdown;
 }
 
 export interface DiscoverPipelineOptions {
@@ -75,10 +102,102 @@ export interface DiscoverPipelineOptions {
   explorationCount?: number;
   /** In-memory bandit store — process boyunca yaşar; opsiyonel verilebilir. */
   banditStore?: Map<string, ArmStats>;
+  /** Wave 10 — filter/sort seçenekleri. */
+  filters?: DiscoverFilters;
 }
 
 /** Sadece bu modül için process-wide default bandit store. */
 const DEFAULT_BANDIT = createBanditStore();
+
+/**
+ * Wave 10 — Genre, IMDb ve yıl filtrelerini uygular (rank öncesi).
+ * Graceful: item'da field yoksa pass (exclude etme).
+ */
+export function applyFilters(
+  candidates: DiscoverCandidate[],
+  filters?: DiscoverFilters,
+): DiscoverCandidate[] {
+  if (!filters) return candidates;
+  const { genres, minImdbRating, yearRange } = filters;
+
+  return candidates.filter((c) => {
+    const item = c.item as Record<string, unknown>;
+
+    // Genre filter — item.genres yoksa pass
+    if (genres && genres.length > 0) {
+      const itemGenres = item.genres as string[] | undefined;
+      if (itemGenres && itemGenres.length > 0) {
+        const hasMatch = genres.some((g) => itemGenres.includes(g));
+        if (!hasMatch) return false;
+      }
+      // itemGenres undefined/empty → pass (graceful)
+    }
+
+    // minImdbRating filter — null/undefined → pass
+    if (typeof minImdbRating === "number") {
+      const imdb = item.imdbRating as number | null | undefined;
+      if (imdb != null && imdb < minImdbRating) return false;
+    }
+
+    // yearRange filter — null/undefined → pass
+    if (yearRange) {
+      const yearStr = item.year as string | undefined;
+      if (yearStr) {
+        const year = parseInt(yearStr, 10);
+        if (!isNaN(year)) {
+          if (year < yearRange[0] || year > yearRange[1]) return false;
+        }
+      }
+    }
+
+    return true;
+  });
+}
+
+/**
+ * Wave 10 — Sıralama uygular (rank sonrası, scoreBreakdown score ile uyumlu).
+ */
+function applySort(
+  scored: Array<{ cand: DiscoverCandidate; score: number }>,
+  sort?: DiscoverFilters["sort"],
+): Array<{ cand: DiscoverCandidate; score: number }> {
+  if (!sort || sort === "ai") {
+    // Default: hybrid score DESC
+    return scored.sort((a, b) => b.score - a.score);
+  }
+
+  if (sort === "imdb") {
+    return scored.sort((a, b) => {
+      const aImdb = a.cand.item.imdbRating as number | null | undefined;
+      const bImdb = b.cand.item.imdbRating as number | null | undefined;
+      const aScore = aImdb != null ? aImdb / 10 : 0.5;
+      const bScore = bImdb != null ? bImdb / 10 : 0.5;
+      return bScore - aScore;
+    });
+  }
+
+  if (sort === "year-new") {
+    return scored.sort((a, b) => {
+      const aYear = parseInt((a.cand.item.year as string) || "0", 10) || 0;
+      const bYear = parseInt((b.cand.item.year as string) || "0", 10) || 0;
+      return bYear - aYear;
+    });
+  }
+
+  if (sort === "year-old") {
+    return scored.sort((a, b) => {
+      const aYear = parseInt((a.cand.item.year as string) || "9999", 10) || 9999;
+      const bYear = parseInt((b.cand.item.year as string) || "9999", 10) || 9999;
+      return aYear - bYear;
+    });
+  }
+
+  if (sort === "random") {
+    return scored.sort(() => Math.random() - 0.5);
+  }
+
+  return scored.sort((a, b) => b.score - a.score);
+}
 
 /**
  * Discover pipeline.
@@ -99,6 +218,10 @@ export async function rankDiscoverCandidates(
 ): Promise<DiscoverCandidate[]> {
   if (candidates.length === 0) return [];
 
+  // Wave 10: genre + imdb + year filtrelerini rank öncesi uygula
+  const filtered = applyFilters(candidates, opts.filters);
+  const workCandidates = filtered.length > 0 ? filtered : candidates;
+
   const finalSize = opts.finalSize ?? 15;
   const explorationCount = opts.explorationCount ?? 2;
   const variant = opts.variant ?? "hybrid_full";
@@ -107,64 +230,99 @@ export async function rankDiscoverCandidates(
   const historySet = new Set(opts.userHistoryExtIds ?? []);
 
   // 1. Centroid + embeddings + CF + person affinity + cross-domain (hepsi paralel, best-effort)
-  const candidateExtIds = candidates.map((c) => c.extId);
+  const candidateExtIds = workCandidates.map((c) => c.extId);
 
   // Cross-domain için film/dizi scopelarında alternatif domainler dene
   const crossDomainScopes = buildCrossDomainScopes(opts.scope);
 
+  // W13.1: 6 paralel göreve withTimeout sarmala — 8 sn içinde bitmeyen sinyaller fallback alır
   const [
     centroidRecord,
-    embeddingResults,
+    embeddingBatchMap,
     cfScores,
     userTopDirectors,
     candidateDirectorMap,
     crossDomainNeighborMap,
-  ] = await Promise.all([
+  ] = await Promise.allSettled([
     // Kullanıcı embedding centroid'i
-    getUserCentroid(opts.userId, opts.scope).catch(() => null),
+    withTimeout(
+      getUserCentroid(opts.userId, opts.scope),
+      8000,
+      null as { embedding: number[]; sourceCount: number } | null,
+    ),
 
-    // Aday item embedding'leri (tek tek, parallel)
-    Promise.all(
-      candidateExtIds.map((extId) => getEmbedding(opts.scope, extId).catch(() => null)),
+    // W13.1: N+1 → tek batch sorgusu (50 aday = 50 query → 1 query)
+    withTimeout(
+      getEmbeddingsBatch(opts.scope, candidateExtIds),
+      8000,
+      new Map<string, number[]>(),
     ),
 
     // CF skorları (user rating varsa)
-    opts.userRatings && opts.userRatings.length > 0
-      ? cfScoreBatch(opts.userRatings, opts.scope, candidateExtIds).catch(
-          () => new Map<string, number>(),
-        )
-      : Promise.resolve(new Map<string, number>()),
+    withTimeout(
+      opts.userRatings && opts.userRatings.length > 0
+        ? cfScoreBatch(opts.userRatings, opts.scope, candidateExtIds)
+        : Promise.resolve(new Map<string, number>()),
+      8000,
+      new Map<string, number>(),
+    ),
 
     // FAZ 2-A2: Kullanıcının top 5 yönetmen/director affinity listesi
-    // Sadece movie/series scope'unda anlam taşır; diğerleri boş döner
-    (opts.scope === "movie" || opts.scope === "series")
-      ? getUserTopPersons(opts.userId, "director", 5).catch(() => [])
-      : Promise.resolve([]),
+    // W13.1: personSignature LRU wrapper sayesinde cache hit → DB atlıyor
+    withTimeout(
+      (opts.scope === "movie" || opts.scope === "series")
+        ? getUserTopPersons(opts.userId, "director", 5)
+        : Promise.resolve([] as Array<{ extId: string; affinityScore: number; interactionCount: number }>),
+      8000,
+      [] as Array<{ extId: string; affinityScore: number; interactionCount: number }>,
+    ),
 
     // FAZ 2-A2: Batch olarak aday filmlerin/dizilerin yönetmenlerini çek (tek sorgu)
-    (opts.scope === "movie" || opts.scope === "series")
-      ? fetchCandidateDirectors(opts.scope, candidateExtIds).catch(() => new Map<string, string>())
-      : Promise.resolve(new Map<string, string>()),
+    withTimeout(
+      (opts.scope === "movie" || opts.scope === "series")
+        ? fetchCandidateDirectors(opts.scope, candidateExtIds)
+        : Promise.resolve(new Map<string, string>()),
+      8000,
+      new Map<string, string>(),
+    ),
 
     // FAZ 2-A2: Cross-domain komşuluk haritası (extId → similarity)
-    crossDomainScopes.length > 0
-      ? buildCrossDomainNeighborMap(opts.userId, opts.scope as MediaScope, crossDomainScopes, candidateExtIds).catch(() => new Map<string, number>())
-      : Promise.resolve(new Map<string, number>()),
-  ]);
+    // W13.1: userCentroidUniversalCached ile centroid cache'li
+    withTimeout(
+      crossDomainScopes.length > 0
+        ? buildCrossDomainNeighborMap(opts.userId, opts.scope as MediaScope, crossDomainScopes, candidateExtIds)
+        : Promise.resolve(new Map<string, number>()),
+      8000,
+      new Map<string, number>(),
+    ),
+  ]).then((results) =>
+    // Promise.allSettled → fulfilled değerleri çıkar, rejected olanlar fallback ile zaten geldi
+    results.map((r) => (r.status === "fulfilled" ? r.value : null)),
+  ) as [
+    { embedding: number[]; sourceCount: number } | null,
+    Map<string, number[]>,
+    Map<string, number>,
+    Array<{ extId: string; affinityScore: number; interactionCount: number }>,
+    Map<string, string>,
+    Map<string, number>,
+  ];
 
   const centroid = centroidRecord?.embedding ?? undefined;
+  // W13.1: batch map null guard — withTimeout fallback new Map() döner
+  const safeEmbeddingMap = embeddingBatchMap ?? new Map<string, number[]>();
 
   // FAZ 2-A2: Kullanıcının affinity'li yönetmenlerini hızlı arama için Set'e al
   // extId → affinityScore (0-1 normalleştirilmiş)
-  const directorAffinityMap = buildDirectorAffinityMap(userTopDirectors);
+  const directorAffinityMap = buildDirectorAffinityMap(userTopDirectors ?? []);
 
   // 2. Her aday için skor hesapla
-  const aiMax = Math.max(...candidates.map((c) => c.aiRank ?? -1), 0);
-  const externalMax = Math.max(...candidates.map((c) => c.externalRank ?? -1), 0);
+  const aiMax = Math.max(...workCandidates.map((c) => c.aiRank ?? -1), 0);
+  const externalMax = Math.max(...workCandidates.map((c) => c.externalRank ?? -1), 0);
 
-  const scored: Array<{ cand: DiscoverCandidate; score: number }> = candidates.map(
-    (cand, idx) => {
-      const candidateEmbedding = embeddingResults[idx] ?? undefined;
+  const scored: Array<{ cand: DiscoverCandidate; score: number }> = workCandidates.map(
+    (cand) => {
+      // W13.1: Map lookup yerine batch map'ten O(1) erişim
+      const candidateEmbedding = safeEmbeddingMap.get(cand.extId) ?? undefined;
 
       // ai_curation: rank ne kadar düşükse skor o kadar yüksek
       const aiCuration =
@@ -185,13 +343,13 @@ export async function rankDiscoverCandidates(
       const novelty = historySet.has(cand.extId) ? 0.2 : 1;
 
       // cf_score (varsa)
-      const cf = cfScores.get(cand.extId) ?? 0;
+      const cf = (cfScores ?? new Map<string, number>()).get(cand.extId) ?? 0;
 
       // FAZ 2-A2: person_signature_sim — adayın yönetmeni kullanıcının affinity listesinde mi?
-      const personSignatureSim = computePersonSim(cand.extId, candidateDirectorMap, directorAffinityMap);
+      const personSignatureSim = computePersonSim(cand.extId, candidateDirectorMap ?? new Map(), directorAffinityMap);
 
       // FAZ 2-A2: cross_domain_signal — aday cross-domain komşu listesinde mi?
-      const crossDomainSignal = crossDomainNeighborMap.get(cand.extId) ?? 0;
+      const crossDomainSignal = (crossDomainNeighborMap ?? new Map<string, number>()).get(cand.extId) ?? 0;
 
       const input: HybridScoreInput = {
         candidateEmbedding,
@@ -207,16 +365,33 @@ export async function rankDiscoverCandidates(
       // FAZ 6-A: OMDb kalite çarpanı — [0.8x, 1.2x] aralığı.
       // qualityBoost undefined → varsayılan 0.5 → çarpan 1.0 (değişiklik yok).
       const qualityMultiplier = 0.8 + 0.4 * (cand.qualityBoost ?? 0.5);
-      const rawScore = hybridScore(input, weights);
 
-      return { cand, score: rawScore * qualityMultiplier };
+      // Wave 10: scoreBreakdown — hybridScoreBreakdown ile bileşenleri çıkar
+      const breakdown = hybridScoreBreakdown(input, weights);
+      const finalScore = breakdown.final * qualityMultiplier;
+
+      // Candidate'e scoreBreakdown ekle (mutasyon — opaque item korunur)
+      const candWithBreakdown: DiscoverCandidate = {
+        ...cand,
+        scoreBreakdown: {
+          embedding: breakdown.components.embedding,
+          person: breakdown.components.person,
+          crossDomain: breakdown.components.crossDomain,
+          cf: breakdown.components.cf,
+          external: breakdown.components.external,
+          ai: breakdown.components.ai,
+          novelty: breakdown.components.novelty,
+          qualityMultiplier,
+        },
+      };
+
+      return { cand: candWithBreakdown, score: finalScore };
     },
   );
 
-  // 3. Skora göre sırala (yüksek → düşük), dedup
-  const sorted = scored
-    .sort((a, b) => b.score - a.score)
-    .map((s) => s.cand);
+  // 3. Wave 10: sort uygula (default "ai" → hybrid score DESC)
+  const sortedScored = applySort(scored, opts.filters?.sort);
+  const sorted = sortedScored.map((s) => s.cand);
 
   // Dedup by extId (her item bir kere)
   const seen = new Set<string>();
@@ -399,8 +574,12 @@ async function buildCrossDomainNeighborMap(
   // Her hedef scope için paralel çalış
   const results = await Promise.allSettled(
     targetScopes.map(async (targetScope): Promise<CrossDomainNeighbor[]> => {
-      // Kullanıcının hedef domain'deki centroid'ini al
-      const centroid = await userCentroidUniversal(userId, targetScope).catch(() => null);
+      // W13.1: userCentroidUniversalCached — 7 günlük LRU cache, DB'ye gitmez
+      // "movie"→"movies", "series"→"series", "book" desteklenmiyor (cross-domain scope)
+      const cacheScope = targetScope === "movie" ? "movies" : targetScope === "series" ? "series" : null;
+      const centroid = cacheScope
+        ? await userCentroidUniversalCached(userId, cacheScope).catch(() => null)
+        : null;
       if (!centroid) return [];
 
       // Bu centroid'e göre mevcut scope'ta top-50 komşu bul

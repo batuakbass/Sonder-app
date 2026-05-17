@@ -86,3 +86,31 @@ export function recordDrift(report: DriftReport): void {
 export function getRecentDrifts(): DriftReport[] {
   return driftLog.slice();
 }
+
+/**
+ * Verilen kaynak ve zaman penceresi içindeki drift raporu sayısını döner.
+ * Caller bu sayıyı kendi eşik değeriyle karşılaştırır.
+ *
+ * @param source    - Kaynak adı (örn. "acousticbrainz")
+ * @param windowMs  - Zaman penceresi milisaniye cinsinden (varsayılan: 1 saat)
+ */
+export function getDriftRate(source: string, windowMs: number = 3600_000): number {
+  const now = Date.now();
+  return driftLog.filter(
+    (r) => r.source === source && now - new Date(r.sampledAt).getTime() < windowMs
+  ).length;
+}
+
+/**
+ * Drift log'unu temizler.
+ * @param source - Sadece bu kaynağa ait kayıtları siler; belirtilmezse tüm log silinir.
+ */
+export function clearDriftReports(source?: string): void {
+  if (source) {
+    for (let i = driftLog.length - 1; i >= 0; i--) {
+      if (driftLog[i].source === source) driftLog.splice(i, 1);
+    }
+  } else {
+    driftLog.length = 0;
+  }
+}

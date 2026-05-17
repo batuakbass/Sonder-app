@@ -225,12 +225,39 @@ export async function updateUserPersonAffinity(
   }
 }
 
-/** Kullanıcının top N person'ını affinity'ye göre döner (örn: top 20 yönetmen). */
-export async function getUserTopPersons(
+// ── W13.1: getUserTopPersons LRU cache ──────────────────────────────────────
+
+export type PersonAffinity = { extId: string; affinityScore: number; interactionCount: number };
+
+// In-memory LRU: 100 entry, 10 dakika TTL
+// Key: `${userId}:${personType}:${limit}`
+// Cache insertion-ordered Map — oldest entries first (eviction).
+const personCache = new Map<string, { data: PersonAffinity[]; at: number }>();
+const PERSON_CACHE_MAX = 100;
+const PERSON_CACHE_EVICT = 25;
+const PERSON_TTL = 10 * 60_000; // 10 dk
+
+/**
+ * Person affinity cache'ini temizler.
+ *
+ * Invalidation:
+ *   - rateMovie/rateSeries sonrasında çağrılmalı (Wave 9 entegrasyonuna kadar manuel).
+ *   - Kısmi invalidation: personType/limit belirtilmeden userId ile tüm entry'ler silinir.
+ */
+export function invalidatePersonCache(userId: string): void {
+  for (const key of personCache.keys()) {
+    if (key.startsWith(`${userId}:`)) {
+      personCache.delete(key);
+    }
+  }
+}
+
+/** DB'ye doğrudan giden iç implementasyon (test/bypass için export). */
+export async function _getUserTopPersonsImpl(
   userId: string,
   personType: PersonType,
-  limit: number = 20
-): Promise<Array<{ extId: string; affinityScore: number; interactionCount: number }>> {
+  limit: number,
+): Promise<PersonAffinity[]> {
   const sb = getSupabaseAdmin();
   if (!sb) return [];
   try {
@@ -250,4 +277,41 @@ export async function getUserTopPersons(
   } catch {
     return [];
   }
+}
+
+/** Kullanıcının top N person'ını affinity'ye göre döner (örn: top 20 yönetmen).
+ *
+ * W13.1: In-memory LRU cache (100 entry, 10 dk TTL) — cache hit'te DB sorgusu atlanır.
+ * Invalidation: invalidatePersonCache(userId) — Wave 9'da rateMovie/rateSeries'e eklenecek.
+ */
+export async function getUserTopPersons(
+  userId: string,
+  personType: PersonType,
+  limit: number = 20,
+): Promise<PersonAffinity[]> {
+  const key = `${userId}:${personType}:${limit}`;
+
+  // Cache hit kontrolü
+  const hit = personCache.get(key);
+  if (hit && Date.now() - hit.at < PERSON_TTL) {
+    // Recency güncelle
+    personCache.delete(key);
+    personCache.set(key, hit);
+    return hit.data;
+  }
+
+  // Cache miss → DB sorgusu
+  const data = await _getUserTopPersonsImpl(userId, personType, limit);
+
+  // Kapasite kontrolü
+  if (personCache.size >= PERSON_CACHE_MAX && !personCache.has(key)) {
+    let evicted = 0;
+    for (const oldKey of personCache.keys()) {
+      personCache.delete(oldKey);
+      evicted++;
+      if (evicted >= PERSON_CACHE_EVICT) break;
+    }
+  }
+  personCache.set(key, { data, at: Date.now() });
+  return data;
 }

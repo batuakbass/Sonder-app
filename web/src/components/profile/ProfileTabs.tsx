@@ -1,0 +1,134 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import ProfileDnaCard from "./ProfileDnaCard";
+import TopPersonsList from "./TopPersonsList";
+import LetterboxdImpactCard from "./LetterboxdImpactCard";
+import CrossDomainBridge from "./CrossDomainBridge";
+import TasteStatement from "./TasteStatement";
+import TagCloud from "@/components/TagCloud";
+
+type Scope = "movies" | "series" | "music" | "cross-domain";
+
+const TABS: { id: Scope; label: string }[] = [
+  { id: "movies", label: "Filmler" },
+  { id: "series", label: "Diziler" },
+  { id: "music", label: "Müzik" },
+  { id: "cross-domain", label: "Cross-Domain" },
+];
+
+interface ProfileData {
+  cached: boolean;
+  cachedAt?: string;
+  partial: boolean;
+  failures?: string[];
+  aggregateDna: unknown;
+  radarAxes: Record<string, number> | null;
+  topDirectors: Array<{ extId: string; name: string; avatar?: string | null; affinityScore: number; workCount: number }>;
+  topActors: Array<{ extId: string; name: string; avatar?: string | null; affinityScore: number; workCount: number }>;
+  letterboxdStats: { totalRatings: number; avgRating: number; topGenres: string[]; decadeDistribution: Record<string, number> } | null;
+  crossDomainBridges: Array<{ sourceScope: string; targetScope: string; similarity: number; exampleItems?: unknown[] }> | null;
+  dominantTags: { atmosphere: string[]; themes: string[]; cinematography: string[] } | null;
+  tasteStatement: string | null;
+}
+
+export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
+  const router = useRouter();
+  const sp = useSearchParams();
+  const [tab, setTab] = useState<Scope>(initialTab);
+  const [data, setData] = useState<ProfileData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch(`/api/profile/aggregate?scope=${tab}`, { method: "POST" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: ProfileData | null) => setData(d))
+      .catch(() => setData(null))
+      .finally(() => setLoading(false));
+  }, [tab]);
+
+  function changeTab(next: Scope) {
+    setTab(next);
+    const params = new URLSearchParams(sp?.toString() ?? "");
+    params.set("tab", next);
+    router.replace(`/profile?${params.toString()}`);
+  }
+
+  return (
+    <div>
+      {/* Tab bar */}
+      <div className="flex gap-1 mb-6 border-b border-white/10 overflow-x-auto">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => changeTab(t.id)}
+            className={`px-4 py-2 text-sm transition whitespace-nowrap ${
+              tab === t.id
+                ? "text-white border-b-2 border-white"
+                : "text-white/60 hover:text-white"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="text-white/50">Yükleniyor…</div>
+      ) : data ? (
+        <div className="space-y-6">
+          {data.cached && data.cachedAt && (
+            <p className="text-xs text-white/40">
+              Önbellekten — {new Date(data.cachedAt).toLocaleString("tr-TR")}
+            </p>
+          )}
+          {data.partial && (
+            <p className="text-xs text-amber-400">
+              Bazı bilgiler şu an mevcut değil — tekrar deneyin.
+            </p>
+          )}
+          <ProfileDnaCard
+            radarAxes={data.radarAxes}
+            dominantTags={data.dominantTags ?? undefined}
+          />
+          <TasteStatement statement={data.tasteStatement} />
+          <div className="grid md:grid-cols-2 gap-6">
+            <TopPersonsList
+              title="Top Yönetmenler"
+              persons={data.topDirectors ?? []}
+              type="director"
+            />
+            <TopPersonsList
+              title="Top Oyuncular"
+              persons={data.topActors ?? []}
+              type="actor"
+            />
+          </div>
+          {tab === "movies" && (
+            <LetterboxdImpactCard stats={data.letterboxdStats} />
+          )}
+          {tab === "cross-domain" && (
+            <CrossDomainBridge bridges={data.crossDomainBridges ?? []} />
+          )}
+          {data.dominantTags && (
+            <div className="space-y-4">
+              <h3 className="text-sm uppercase tracking-wider text-white/50">
+                Dominant Tag'ler
+              </h3>
+              <TagCloud type="atmosphere" tags={data.dominantTags.atmosphere ?? []} />
+              <TagCloud type="themes" tags={data.dominantTags.themes ?? []} />
+              <TagCloud
+                type="cinematography"
+                tags={data.dominantTags.cinematography ?? []}
+              />
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="text-white/50">Profil verisi yüklenemedi.</div>
+      )}
+    </div>
+  );
+}

@@ -4,6 +4,7 @@
 
 import { acquireSlot } from "./throttle";
 import { withCircuitBreaker } from "./circuitBreaker";
+import { cacheOrFetch } from "@/lib/cache/external";
 
 const BASE_URL = "https://www.omdbapi.com/";
 const SOURCE = "omdb";
@@ -122,7 +123,9 @@ export async function getOmdbByImdbId(imdbId: string): Promise<OmdbDetails | nul
 }
 
 // Başlık (ve opsiyonel yıl) ile arama — IMDb ID bilinmediğinde fallback
-export async function getOmdbBySearch(title: string, year?: number): Promise<OmdbDetails | null> {
+
+/** İç implementasyon — doğrudan OMDb API'sine gider (cacheOrFetch tarafından çağrılır). */
+async function _getOmdbBySearchImpl(title: string, year?: number): Promise<OmdbDetails | null> {
   const apiKey = process.env.OMDB_API_KEY;
   if (!apiKey) return null;
 
@@ -154,6 +157,19 @@ export async function getOmdbBySearch(title: string, year?: number): Promise<Omd
       const data: unknown = await res.json();
       return parseOmdbResponse(data);
     },
-    null as OmdbDetails | null
+    null as OmdbDetails | null,
+  );
+}
+
+/**
+ * Başlık (ve opsiyonel yıl) ile arama — IMDb ID bilinmediğinde fallback.
+ *
+ * W13.1: cacheOrFetch ile sarmalandı (30 gün TTL, in-memory + Supabase 2-katman cache).
+ * Invalidation: TTL bazlı; manuel invalidation gereksiz (OMDb verileri nadiren değişir).
+ */
+export async function getOmdbBySearch(title: string, year?: number): Promise<OmdbDetails | null> {
+  return cacheOrFetch(
+    { source: "omdb", key: `search:${title}:${year ?? ""}`, ttlSeconds: 2_592_000 }, // 30 gün
+    () => _getOmdbBySearchImpl(title, year),
   );
 }
