@@ -789,6 +789,7 @@ export async function rankDiscoverCandidates(
       extId: c.extId,
       directorId: (c.item as Record<string, unknown>).directorId as string | undefined,
       genres: (c.item as Record<string, unknown>).genres as number[] | undefined,
+      year: parseItemYear(c.item) ?? undefined,
       signals: {
         person: c.scoreBreakdown?.person ?? 0,
         cf: c.scoreBreakdown?.cf ?? 0,
@@ -987,21 +988,25 @@ async function fetchCandidatePersons(
     const { getMovieCredits } = await import("@/lib/external/tmdb");
     // W20-fix: 50 → 100 — tüm adayları kontrol et (cache hit'lerde maliyet sıfır)
     const slice = extIds.slice(0, 100);
-    const results = await Promise.allSettled(
-      slice.map(async (extId) => {
-        const idNum = Number(extId);
-        if (!Number.isFinite(idNum)) return null;
-        const credits = await getMovieCredits(idNum);
-        const personIds: string[] = [];
-        // Director varsa ekle
-        if (credits.director?.id) personIds.push(String(credits.director.id));
-        // Top 5 cast ekle
-        for (const c of credits.cast ?? []) {
-          if (c.id) personIds.push(String(c.id));
-        }
-        return personIds.length > 0 ? { extId, personIds } : null;
-      }),
-    );
+    const results: PromiseSettledResult<{ extId: string; personIds: string[] } | null>[] = [];
+    const chunkSize = 10;
+    for (let i = 0; i < slice.length; i += chunkSize) {
+      const chunk = slice.slice(i, i + chunkSize);
+      const chunkResults = await Promise.allSettled(
+        chunk.map(async (extId) => {
+          const idNum = Number(extId);
+          if (!Number.isFinite(idNum)) return null;
+          const credits = await getMovieCredits(idNum);
+          const personIds: string[] = [];
+          if (credits.director?.id) personIds.push(String(credits.director.id));
+          for (const c of credits.cast ?? []) {
+            if (c.id) personIds.push(String(c.id));
+          }
+          return personIds.length > 0 ? { extId, personIds } : null;
+        }),
+      );
+      results.push(...chunkResults);
+    }
     for (const r of results) {
       if (r.status === "fulfilled" && r.value) {
         map.set(r.value.extId, r.value.personIds);

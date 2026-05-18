@@ -179,7 +179,7 @@ export async function cfScore(
     }
   }
 
-  const threshold = 3.0;
+  const threshold = 1.2;
   return Math.max(-1, Math.min(1, weightedScore / threshold));
 }
 
@@ -223,10 +223,9 @@ export async function cfScoreBatch(
 
   for (const cand of candidateExtIds) {
     const raw = sums.get(cand) ?? 0;
-    // CRITICAL FIX: Don't divide by the entire history's weight sum.
-    // A raw score of 2.5 means the candidate was highly similar to 3+ highly rated movies.
-    // We normalize against a threshold of 3.0 to let good CF candidates reach 1.0.
-    const threshold = 3.0; 
+    // CRITICAL FIX: Normalization threshold lowered to 1.2 so that candidates highly
+    // similar to even 1 or 2 loved movies can achieve strong CF signals.
+    const threshold = 1.2; 
     out.set(cand, Math.max(-1, Math.min(1, raw / threshold)));
   }
   return out;

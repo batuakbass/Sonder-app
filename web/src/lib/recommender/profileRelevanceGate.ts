@@ -17,6 +17,7 @@ export interface ScoredCandidateForGate {
   extId: string;
   directorId?: string;
   genres?: number[];
+  year?: number;
   signals: {
     person: number;
     cf: number;
@@ -70,14 +71,18 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
   const gated = scored.filter(item => {
     const s = item.signals;
     
-    // Rule 1: En az bir profil sinyali yeterince güçlü olmalı
-    const maxProfileSignal = Math.max(
+    // Rule 1: En az bir profil sinyali (veya exception olarak yüksek embedding/genre) yeterince güçlü olmalı
+    const hardProfileSignal = Math.max(
       s.person ?? 0,
       s.cf ?? 0,
-      s.embedding ?? 0,
       s.crossDomain ?? 0,
       s.customList ?? 0
     );
+    // Embedding çok smooth olduğu için tek başına 0.15'i aşması çok kolay.
+    // O yüzden sadece embedding'e dayanarak geçecekse çok yüksek bir benzerlik (>=0.75) isteriz.
+    const softProfileSignal = (s.embedding ?? 0) >= 0.75 ? 0.2 : 0;
+    
+    const maxProfileSignal = Math.max(hardProfileSignal, softProfileSignal);
     if (maxProfileSignal < GATE_THRESHOLD) return false;
 
     // Rule 2: Negative profile — disliked director veto
@@ -93,6 +98,15 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
       }
     }
 
+    // Rule 4: Rigid Age Filter — 1970 öncesi filmler eğer güçlü bir CF kanıtı yoksa ACIMASIZCA elenir.
+    // Kullanıcı çok eski filmleri sevmediği için, AI'ın rastgele getirdiği veya TMDB'nin araya soktuğu
+    // eski filmleri filtreliyoruz.
+    if (item.year && item.year < 1970) {
+      if ((s.cf ?? 0) < 0.2 && (s.person ?? 0) < 0.2) {
+        return false;
+      }
+    }
+
     return true;
   });
 
@@ -102,14 +116,24 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
     
     const relaxed = scored.filter(item => {
       const s = item.signals;
-      const maxProfileSignal = Math.max(
+      const hardProfileSignal = Math.max(
         s.person ?? 0,
         s.cf ?? 0,
-        s.embedding ?? 0,
         s.crossDomain ?? 0,
         s.customList ?? 0
       );
-      return maxProfileSignal >= RELAXED_THRESHOLD;
+      const softProfileSignal = (s.embedding ?? 0) >= 0.65 ? 0.2 : 0; // relaxed for embedding
+      const maxProfileSignal = Math.max(hardProfileSignal, softProfileSignal);
+
+      if (maxProfileSignal < RELAXED_THRESHOLD) return false;
+
+      // Relaxed mode'da bile 1970 öncesi filmler CF/Person desteği olmadan elenmeli
+      if (item.year && item.year < 1970) {
+        if ((s.cf ?? 0) < 0.1 && (s.person ?? 0) < 0.1) {
+          return false;
+        }
+      }
+      return true;
     });
 
     console.log(`[discover:gate] RELAXED result: ${relaxed.length}/${beforeCount} candidates`);
