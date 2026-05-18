@@ -348,6 +348,7 @@ export async function rankDiscoverCandidates(
   // Bu, kütüphanede olmayan discover önerilerinin embedding sinyali almasını sağlar.
   if (centroid && centroid.length > 0) {
     const missingExtIds = candidateExtIds.filter((id) => !safeEmbeddingMap.has(id));
+    console.log("[discoverPipeline:EMB] centroidDim:", centroid.length, "embMapSize:", safeEmbeddingMap.size, "missing:", missingExtIds.length);
     if (missingExtIds.length > 0) {
       try {
         const { embedTexts } = await import("@/lib/external/geminiEmbed");
@@ -364,12 +365,16 @@ export async function rankDiscoverCandidates(
           return `${title} (${year}). ${genres}. ${overview}`.slice(0, 1000);
         });
 
+        console.log("[discoverPipeline:EMB] generating", texts.length, "embeddings, sample:", texts[0]?.slice(0, 80));
+
         // Batch embed (Gemini cache'li — 30 gün TTL)
         const vectors = await withTimeout(
           embedTexts(texts),
-          10000,
+          15000, // Vercel cold start'ta 10s yetmeyebilir
           [] as number[][],
         );
+
+        console.log("[discoverPipeline:EMB] vectors received:", vectors.length, "expected:", missingCandidates.length, "dim:", vectors[0]?.length ?? 0);
 
         if (vectors.length === missingCandidates.length) {
           const records: Array<{ scope: "movie" | "series"; extId: string; embedding: number[]; modelVersion: string; textUsed: string }> = [];
@@ -385,15 +390,20 @@ export async function rankDiscoverCandidates(
               });
             }
           }
+          console.log("[discoverPipeline:EMB] stored", records.length, "embeddings in map, total map size:", safeEmbeddingMap.size);
           // Fire-and-forget: DB'ye kaydet (gelecek sefere cache hit olur)
           if (records.length > 0) {
-            void upsertEmbeddingsBatch(records).catch(() => {});
+            void upsertEmbeddingsBatch(records).catch((e) => {
+              console.error("[discoverPipeline:EMB] upsert error:", e);
+            });
           }
         }
-      } catch {
-        // Best-effort — embedding yoksa diğer sinyaller devam eder
+      } catch (embErr) {
+        console.error("[discoverPipeline:EMB] on-the-fly embedding FAILED:", embErr);
       }
     }
+  } else {
+    console.warn("[discoverPipeline:EMB] NO centroid found for user", opts.userId, "scope", opts.scope);
   }
 
   // W19: User decade distribution — letterboxd_stats.decadeDistribution alanından oku

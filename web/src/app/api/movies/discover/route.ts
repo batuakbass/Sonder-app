@@ -153,10 +153,11 @@ export async function POST(request: NextRequest) {
           rating: r.rating,
         }));
       }
-    } catch {
-      // Best-effort — cf sinyali olmadan devam
+    } catch (cfErr) {
+      console.error("[discover:CF] userRatings fetch error:", cfErr);
     }
   }
+  console.log("[discover:CF] userId:", user.id, "adminSb:", !!adminSb, "userRatings:", userRatings.length);
 
   // Wave 17: Son 30 günde gösterilen film başlıklarını Gemini prompt'una ekle
   let recentlyShownTitles: string[] = [];
