@@ -22,6 +22,8 @@ import {
 } from "@/lib/dna/batchAnalyze";
 import { runBackfillBatch } from "@/lib/admin/backfillExternalRatings";
 import { generateEmbeddingsForUser } from "@/lib/embeddings/generator";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { randomUUID } from "crypto";
 
 const DNA_BATCH_SIZE = 25;
 
@@ -77,18 +79,30 @@ export const libraryEnrichment = inngest.createFunction(
       });
 
       // ── Step 5: Person signature recompute ────────────────────────────────
+      // FIX 2026-05: event name "persons.recompute" → "person.signatures.recompute"
+      // (computePersonSignaturesFn'in dinlediği isim). Eski isim hiç eşleşmediği
+      // için library import sonrası director/actor affinity güncellenmiyordu.
       if (scope === "movies" || scope === "series") {
         await step.run("recompute-persons", async () => {
-          await inngest.send([
-            {
-              name: "persons.recompute" as never,
-              data: { userId, personType: "director" },
-            },
-            {
-              name: "persons.recompute" as never,
-              data: { userId, personType: "actor" },
-            },
-          ]);
+          const sbAdmin = getSupabaseAdmin();
+          const events: Array<{ name: "person.signatures.recompute"; data: { jobId: string; userId: string; personType: "director" | "actor" } }> = [];
+          for (const personType of ["director", "actor"] as const) {
+            const jobId = randomUUID();
+            if (sbAdmin) {
+              await sbAdmin.from("jobs").insert({
+                id: jobId,
+                user_id: userId,
+                kind: personType === "director" ? "person-sig-director" : "person-sig-actor",
+                status: "queued",
+                payload: { personType },
+              }).then(() => {}, () => {}); // best-effort
+            }
+            events.push({
+              name: "person.signatures.recompute",
+              data: { jobId, userId, personType },
+            });
+          }
+          await inngest.send(events);
         });
       }
 

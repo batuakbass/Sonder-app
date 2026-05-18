@@ -142,7 +142,7 @@ export const computePersonSignaturesFn = inngest.createFunction(
       return { ok: false, reason: "supabase-admin-unavailable" };
     }
 
-    if (personType === "director") {
+    if (personType === "director" || personType === "actor") {
       // 1. Kullanıcının izlediği rating ≥ 6 + dna != null filmleri çek
       const movies = await step.run("fetch-user-movies", async () => {
         const { data, error } = await sb
@@ -170,45 +170,56 @@ export const computePersonSignaturesFn = inngest.createFunction(
         return { ok: true, processed: 0 };
       }
 
-      // 2. Her film için TMDB credits → director map
-      const directorMap = await step.run("fetch-credits", async () => {
+      // 2. Her film için TMDB credits → person map
+      //    director: tek kişi; actor: top 5 cast — her birini ayrı person olarak işle
+      const personMap = await step.run("fetch-credits", async () => {
         const map = new Map<number, DirectorAggregate>();
         for (const movie of movies) {
           if (!movie.dna) continue;
           const credits = await getMovieCredits(movie.tmdb_id);
-          if (!credits.director) continue;
 
-          const key = credits.director.id;
-          const existing = map.get(key);
-          const work = {
-            id: String(movie.tmdb_id),
-            title: movie.title,
-            rating: movie.rating,
-            dna: movie.dna,
-          };
-          if (existing) {
-            existing.works.push(work);
+          // personType === "director" → tek kişi; "actor" → top 5 cast
+          const people: Array<{ id: number; name: string }> = [];
+          if (personType === "director") {
+            if (credits.director) people.push(credits.director);
           } else {
-            map.set(key, {
-              personId: credits.director.id,
-              name: credits.director.name,
-              works: [work],
-            });
+            for (const c of credits.cast ?? []) {
+              if (c.id && c.name) people.push({ id: c.id, name: c.name });
+            }
+          }
+
+          for (const person of people) {
+            const key = person.id;
+            const existing = map.get(key);
+            const work = {
+              id: String(movie.tmdb_id),
+              title: movie.title,
+              rating: movie.rating,
+              dna: movie.dna,
+            };
+            if (existing) {
+              existing.works.push(work);
+            } else {
+              map.set(key, {
+                personId: person.id,
+                name: person.name,
+                works: [work],
+              });
+            }
           }
         }
-        // Sadece ≥1 işi olan director'lar zaten otomatik filtrelenmiş;
-        // en çok eseri olan top N'i alalım
+        // Top N en çok eseri olan person
         return Array.from(map.values())
           .sort((a, b) => b.works.length - a.works.length)
           .slice(0, MAX_DIRECTORS_TO_PROCESS);
       });
 
-      // 3. Her director için signature hesapla + kaydet + affinity update
+      // 3. Her person için signature hesapla + kaydet + affinity update
       const persisted = await step.run("compute-and-save", async () => {
         const results: Array<{ extId: string; name: string; works: number }> = [];
-        for (const dir of directorMap) {
+        for (const dir of personMap) {
           const record: PersonSignatureRecord = computePersonSignature(
-            "director",
+            personType,
             String(dir.personId),
             dir.name,
             dir.works,
@@ -221,7 +232,7 @@ export const computePersonSignaturesFn = inngest.createFunction(
           const affinity = totalRating / dir.works.length;
           await updateUserPersonAffinity(
             userId,
-            "director",
+            personType,
             String(dir.personId),
             affinity,
             dir.works.length,
@@ -241,7 +252,7 @@ export const computePersonSignaturesFn = inngest.createFunction(
               personType,
               processed: persisted.length,
               moviesScanned: movies.length,
-              directors: persisted.slice(0, 20),
+              persons: persisted.slice(0, 20),
             },
             finished_at: new Date().toISOString(),
           })

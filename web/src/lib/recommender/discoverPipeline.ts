@@ -45,6 +45,7 @@ import {
 } from "./crossDomain";
 import { withTimeout } from "@/lib/util/withTimeout";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { cosineSimilarity } from "./cosine";
 
 /** Wave 10 — skor bileşen dökümü. */
 export interface ScoreBreakdown {
@@ -336,6 +337,8 @@ export async function rankDiscoverCandidates(
     ),
 
     // FAZ 2-A2: Cross-domain komşuluk haritası (extId → similarity)
+    // 2026-05 fix: dna_profiles bazlı arama + embedding-bazlı fallback birleştirilir.
+    // Yeni TMDB adaylarının DNA'sı olmadığı için sadece DNA bazlı arama 0 dönerdi.
     withTimeout(
       crossDomainScopes.length > 0
         ? buildCrossDomainNeighborMap(opts.userId, opts.scope as MediaScope, crossDomainScopes, candidateExtIds)
@@ -483,6 +486,36 @@ export async function rankDiscoverCandidates(
     personAffinityMap.set(id, Math.max(personAffinityMap.get(id) ?? 0, score));
   }
 
+  // === 2026-05 FIX: Embedding-bazlı cross-domain fallback ===
+  // dna_profiles tabanlı arama yalnızca user'ın zaten analiz ettiği filmlerle
+  // eşleşir; yeni TMDB adayları için 0 döner. Burada user'ın diğer scope
+  // (movie→series, series→movie) centroid'i ile aday embeddinglerini cosine'le
+  // karşılaştırarak ek sinyal üretiyoruz.
+  const crossDomainMap = crossDomainNeighborMap ?? new Map<string, number>();
+  if (crossDomainScopes.length > 0 && safeEmbeddingMap.size > 0) {
+    const embedCDPairs = await Promise.allSettled(
+      crossDomainScopes
+        .filter((s): s is "movie" | "series" => s === "movie" || s === "series")
+        .map((targetScope) =>
+          getUserCentroid(opts.userId, targetScope).catch(() => null),
+        ),
+    );
+    for (const r of embedCDPairs) {
+      if (r.status !== "fulfilled" || !r.value) continue;
+      const otherCentroid = r.value.embedding;
+      if (!otherCentroid || otherCentroid.length === 0) continue;
+      for (const cand of workCandidates) {
+        const emb = safeEmbeddingMap.get(cand.extId);
+        if (!emb || emb.length === 0 || emb.length !== otherCentroid.length) continue;
+        // cosine -1..1 → 0..1
+        const cos = cosineSimilarity(emb, otherCentroid);
+        const sim = Math.max(0, Math.min(1, (cos + 1) / 2));
+        const existing = crossDomainMap.get(cand.extId) ?? 0;
+        if (sim > existing) crossDomainMap.set(cand.extId, sim);
+      }
+    }
+  }
+
   // === DIAGNOSTIC LOG (geçici, sonra silinir) ===
   // CF eşleşme analizi
   const safeCfScores = cfScores ?? new Map<string, number>();
@@ -502,6 +535,8 @@ export async function rankDiscoverCandidates(
   const _diag = {
     userId: opts.userId,
     scope: opts.scope,
+    variant,
+    weights,
     candidateCount: workCandidates.length,
     centroidFound: !!centroid,
     centroidDim: centroid?.length ?? 0,
@@ -516,7 +551,8 @@ export async function rankDiscoverCandidates(
     candidatePersonsMapSize: safeCandPersonsMap.size,
     personMatchCount: personMatches.length,
     personMatchSample: personMatches.slice(0, 8),
-    crossDomainMapSize: (crossDomainNeighborMap ?? new Map()).size,
+    crossDomainMapSize: crossDomainMap.size,
+    crossDomainDnaSize: (crossDomainNeighborMap ?? new Map()).size,
     decadeDistKeys: decadeDist ? Object.keys(decadeDist) : null,
   };
   console.log("[discoverPipeline:DIAG]", _diag);
@@ -557,7 +593,8 @@ export async function rankDiscoverCandidates(
       const personSignatureSim = computePersonSim(cand.extId, candidatePersonsMap ?? new Map(), personAffinityMap);
 
       // FAZ 2-A2: cross_domain_signal — aday cross-domain komşu listesinde mi?
-      const crossDomainSignal = (crossDomainNeighborMap ?? new Map<string, number>()).get(cand.extId) ?? 0;
+      // 2026-05 fix: dna_profiles bazlı + embedding-bazlı birleştirilmiş map.
+      const crossDomainSignal = crossDomainMap.get(cand.extId) ?? 0;
 
       // W19: decade match — user letterboxd decade dağılımına göre skor
       const itemYear = parseItemYear(cand.item);

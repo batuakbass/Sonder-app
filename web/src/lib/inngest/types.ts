@@ -15,7 +15,7 @@ export interface AnalyzeDnaBatchPayload {
 export interface PersonSignaturesRecomputePayload {
   jobId: string;
   userId: string;
-  personType: "director" | "artist";
+  personType: "director" | "artist" | "actor";
 }
 
 export interface EmbedItemPayload {

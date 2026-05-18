@@ -6,7 +6,7 @@ import { randomUUID } from "crypto";
 import type { PersonType } from "@/lib/recommender/personSignature";
 
 type Body = {
-  personType: "director" | "artist";
+  personType: "director" | "artist" | "actor";
 };
 
 export async function POST(request: NextRequest) {
@@ -21,9 +21,9 @@ export async function POST(request: NextRequest) {
   }
 
   const personType = body.personType;
-  if (personType !== "director" && personType !== "artist") {
+  if (personType !== "director" && personType !== "artist" && personType !== "actor") {
     return NextResponse.json(
-      { error: "personType 'director' veya 'artist' olmalı." },
+      { error: "personType 'director', 'actor' veya 'artist' olmalı." },
       { status: 400 }
     );
   }
@@ -33,7 +33,11 @@ export async function POST(request: NextRequest) {
 
   const jobId = randomUUID();
   const kind =
-    personType === "director" ? "person-sig-director" : "person-sig-artist";
+    personType === "director"
+      ? "person-sig-director"
+      : personType === "actor"
+      ? "person-sig-actor"
+      : "person-sig-artist";
 
   const { error } = await sb.from("jobs").insert({
     id: jobId,
