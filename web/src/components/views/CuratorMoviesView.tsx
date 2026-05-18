@@ -794,15 +794,25 @@ function DiscoverTab() {
 
   const excludeIds = [...movieLibrary.map((m) => m.tmdbId), ...(rejectedMovies || [])];
 
-  // Wave 14 polish: rating eşiği 7→8 (plan'da "favoriler"de alakasız filmler şikayeti)
-  // Director field movie type'ında olmadığı için "distinct director" filtresi backend (person signature) tarafında.
+  // W14.1 fix: status === "completed" filtresi çok katıydı — Letterboxd import'larında
+  // bazı filmler "backlog" veya "in_progress" olarak gelir ama yüksek rating'e sahip olabilir.
+  // Düzeltme: rating >= 8 olan herkesi dahil et (status'tan bağımsız), completed olanları öncelikle al.
   const favoriteHighRated = movieLibrary
-    .filter((m) => m.status === "completed" && (m.rating || 0) >= 8)
-    .sort(() => 0.5 - Math.random()) // Randomize the seeds each time
-    .slice(0, 5); // FAZ 1.6: TMDB recs için 5 seed
+    .filter((m) => (m.rating || 0) >= 8)
+    .sort((a, b) => {
+      // completed önce, sonra rating desc
+      const aCompleted = a.status === "completed" ? 1 : 0;
+      const bCompleted = b.status === "completed" ? 1 : 0;
+      if (bCompleted !== aCompleted) return bCompleted - aCompleted;
+      return (b.rating || 0) - (a.rating || 0);
+    })
+    .slice(0, 20); // top 20 favori — discover seed için random 5 seç
 
-  const favoriteMovies = favoriteHighRated.slice(0, 3).map((m) => m.title);
-  const favoriteTmdbIds = favoriteHighRated
+  // Discover seed: 20 içinden rastgele 5 (çeşitlilik için)
+  const favoriteShuffled = [...favoriteHighRated].sort(() => 0.5 - Math.random()).slice(0, 5);
+
+  const favoriteMovies = favoriteShuffled.slice(0, 3).map((m) => m.title);
+  const favoriteTmdbIds = favoriteShuffled
     .map((m) => m.tmdbId)
     .filter((id): id is number => typeof id === "number");
 

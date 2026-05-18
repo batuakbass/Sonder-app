@@ -796,14 +796,25 @@ function DiscoverTab() {
 
   const excludeIds = [...seriesLibrary.map((m) => m.tmdbId), ...(rejectedSeries || [])];
 
-  // Wave 14 polish: rating eşiği 7→8 (alakasız dizi seçimi şikayeti)
+  // W14.1 fix: status === "completed" filtresi çok katıydı — yüksek puanlı diziler
+  // import sonrası "backlog"/"in_progress" statüsüyle gelebilir.
+  // Düzeltme: rating >= 8 olan herkesi dahil et (status'tan bağımsız), completed olanları öncelikle al.
   const favoriteHighRated = seriesLibrary
-    .filter((m) => m.status === "completed" && (m.rating || 0) >= 8)
-    .sort(() => 0.5 - Math.random()) // Randomize the seeds each time
-    .slice(0, 5); // FAZ 1.6: TMDB recs için 5 seed
+    .filter((m) => (m.rating || 0) >= 8)
+    .sort((a, b) => {
+      // completed önce, sonra rating desc
+      const aCompleted = a.status === "completed" ? 1 : 0;
+      const bCompleted = b.status === "completed" ? 1 : 0;
+      if (bCompleted !== aCompleted) return bCompleted - aCompleted;
+      return (b.rating || 0) - (a.rating || 0);
+    })
+    .slice(0, 20); // top 20 favori — discover seed için random 5 seç
 
-  const favoriteSeriess = favoriteHighRated.slice(0, 3).map((m) => m.title);
-  const favoriteTmdbIds = favoriteHighRated
+  // Discover seed: 20 içinden rastgele 5 (çeşitlilik için)
+  const favoriteShuffled = [...favoriteHighRated].sort(() => 0.5 - Math.random()).slice(0, 5);
+
+  const favoriteSeriess = favoriteShuffled.slice(0, 3).map((m) => m.title);
+  const favoriteTmdbIds = favoriteShuffled
     .map((m) => m.tmdbId)
     .filter((id): id is number => typeof id === "number");
 
