@@ -669,46 +669,60 @@ async function fetchCandidateDirectors(
   const map = new Map<string, string>();
   if (extIds.length === 0) return map;
 
+  // FIX: Discover candidate'ları TMDB'den fresh gelir (Inception 27205 vb.),
+  // kullanıcının movies tablosunda olmayabilir → DB lookup boş döndürürdü → person=0.
+  // Çözüm: TMDB credits API (cache'li, 7gün TTL). Movies için zaten getMovieCredits var.
+  // Series için sb fallback (creator_id metadata).
+  if (scope === "movie") {
+    const { getMovieCredits } = await import("@/lib/external/tmdb");
+    // Cost-aware: sadece top 50 candidate (cache hit'lerde maliyet sıfır)
+    const slice = extIds.slice(0, 50);
+    const results = await Promise.allSettled(
+      slice.map(async (extId) => {
+        const idNum = Number(extId);
+        if (!Number.isFinite(idNum)) return null;
+        const credits = await getMovieCredits(idNum);
+        const directorId = credits.director?.id;
+        return directorId ? { extId, directorId: String(directorId) } : null;
+      }),
+    );
+    for (const r of results) {
+      if (r.status === "fulfilled" && r.value) {
+        map.set(r.value.extId, r.value.directorId);
+      }
+    }
+    return map;
+  }
+
+  // SERIES fallback — eski DB-based davranış (creator_id metadata varsa)
   const sb = getSupabaseAdmin();
   if (!sb) return map;
-
   try {
-    const tableName = scope === "movie" ? "movies" : "series";
-    // director_id veya creator_id kolonunu dene; yoksa metadata JSON'dan çek
-    const directorCol = scope === "movie" ? "director_id" : "creator_id";
-
     const { data, error } = await sb
-      .from(tableName)
-      .select(`tmdb_id, ${directorCol}, metadata`)
+      .from("series")
+      .select("tmdb_id, creator_id, metadata")
       .in("tmdb_id", extIds);
-
     if (error || !data) return map;
-
     for (const row of data) {
       const tmdbId = String(row.tmdb_id ?? "");
       if (!tmdbId) continue;
-
-      // Önce ayrı kolonu dene
-      const colVal = (row as Record<string, unknown>)[directorCol];
+      const colVal = (row as Record<string, unknown>)["creator_id"];
       if (typeof colVal === "string" && colVal.trim()) {
         map.set(tmdbId, colVal.trim());
         continue;
       }
-
-      // Kolon yoksa metadata JSON'da ara
       const meta = (row as Record<string, unknown>).metadata;
       if (meta && typeof meta === "object") {
         const metaObj = meta as Record<string, unknown>;
-        const metaVal = metaObj[directorCol] ?? metaObj["director_id"] ?? metaObj["creator_id"];
+        const metaVal = metaObj["creator_id"] ?? metaObj["director_id"];
         if (typeof metaVal === "string" && metaVal.trim()) {
           map.set(tmdbId, metaVal.trim());
         }
       }
     }
   } catch {
-    // Sessizce boş map döner
+    // sessiz
   }
-
   return map;
 }
 

@@ -16,14 +16,12 @@ if (-not (Test-Path $envFile)) {
     exit 1
 }
 
-Get-Content $envFile | ForEach-Object {
-    $line = $_.Trim()
-    if ($line -eq "" -or $line.StartsWith("#")) { return }
-    if ($line -match "^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$") {
-        $name = $matches[1]
-        $value = $matches[2].Trim().Trim('"').Trim("'")
-        [System.Environment]::SetEnvironmentVariable($name, $value, "Process")
-    }
+$envContent = Get-Content $envFile -Raw
+if ($envContent -match "NEXT_PUBLIC_SUPABASE_URL\s*=\s*([^\r\n]+)") {
+    $env:SUPABASE_URL = $matches[1].Trim('"' + "'")
+}
+if ($envContent -match "SUPABASE_SERVICE_ROLE_KEY\s*=\s*([^\r\n]+)") {
+    $env:SUPABASE_SERVICE_ROLE_KEY = $matches[1].Trim('"' + "'")
 }
 
 # 2) Doğrula
