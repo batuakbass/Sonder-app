@@ -496,18 +496,36 @@ export async function rankDiscoverCandidates(
   // (movie→series, series→movie) centroid'i ile aday embeddinglerini cosine'le
   // karşılaştırarak ek sinyal üretiyoruz.
   const crossDomainMap = crossDomainNeighborMap ?? new Map<string, number>();
-  if (crossDomainScopes.length > 0 && safeEmbeddingMap.size > 0) {
+
+  // 2026-05 FIX: Cross-domain'e same-scope centroid da ekle. Kullanıcının movie
+  // centroid'i varken series centroid'i olmayabilir. Aynı scope centroid'i aday
+  // embedding'leriyle karşılaştırmak da kuvvetli bir benzerlik sinyali verir.
+  const cdScopesToTry: ("movie" | "series")[] = [
+    ...crossDomainScopes.filter((s): s is "movie" | "series" => s === "movie" || s === "series"),
+  ];
+  // Same-scope centroid'i de ekle (cross-domain olarak da kullanılır)
+  if (opts.scope === "movie" || opts.scope === "series") {
+    cdScopesToTry.push(opts.scope as "movie" | "series");
+  }
+  // Deduplicate
+  const uniqueScopes = [...new Set(cdScopesToTry)];
+
+  if (uniqueScopes.length > 0 && safeEmbeddingMap.size > 0) {
     const embedCDPairs = await Promise.allSettled(
-      crossDomainScopes
-        .filter((s): s is "movie" | "series" => s === "movie" || s === "series")
-        .map((targetScope) =>
-          getUserCentroid(opts.userId, targetScope).catch(() => null),
-        ),
+      uniqueScopes.map((targetScope) =>
+        getUserCentroid(opts.userId, targetScope).catch(() => null),
+      ),
     );
-    for (const r of embedCDPairs) {
-      if (r.status !== "fulfilled" || !r.value) continue;
+    let cdHits = 0;
+    for (let si = 0; si < embedCDPairs.length; si++) {
+      const r = embedCDPairs[si];
+      if (r.status !== "fulfilled" || !r.value) {
+        console.log(`[discoverPipeline:CD] scope=${uniqueScopes[si]} — centroid NOT FOUND`);
+        continue;
+      }
       const otherCentroid = r.value.embedding;
       if (!otherCentroid || otherCentroid.length === 0) continue;
+      console.log(`[discoverPipeline:CD] scope=${uniqueScopes[si]} — centroid found, dim=${otherCentroid.length}, computing cosine for ${safeEmbeddingMap.size} candidates`);
       for (const cand of workCandidates) {
         const emb = safeEmbeddingMap.get(cand.extId);
         if (!emb || emb.length === 0 || emb.length !== otherCentroid.length) continue;
@@ -515,9 +533,13 @@ export async function rankDiscoverCandidates(
         const cos = cosineSimilarity(emb, otherCentroid);
         const sim = Math.max(0, Math.min(1, (cos + 1) / 2));
         const existing = crossDomainMap.get(cand.extId) ?? 0;
-        if (sim > existing) crossDomainMap.set(cand.extId, sim);
+        if (sim > existing) {
+          crossDomainMap.set(cand.extId, sim);
+          cdHits++;
+        }
       }
     }
+    console.log(`[discoverPipeline:CD] crossDomainMap populated: ${crossDomainMap.size} entries, ${cdHits} updates`);
   }
 
   // === DIAGNOSTIC LOG (geçici, sonra silinir) ===
@@ -557,7 +579,14 @@ export async function rankDiscoverCandidates(
     personMatchSample: personMatches.slice(0, 8),
     crossDomainMapSize: crossDomainMap.size,
     crossDomainDnaSize: (crossDomainNeighborMap ?? new Map()).size,
+    crossDomainNonZeroSample: Array.from(crossDomainMap.entries()).filter(([,v]) => v > 0.55).slice(0, 5).map(([k,v]) => `${k}:${v.toFixed(3)}`),
     decadeDistKeys: decadeDist ? Object.keys(decadeDist) : null,
+    // T10 profil verileri
+    hasTasteProfile: !!opts.userTasteProfile,
+    tasteProfileGenreMapSize: opts.userTasteProfile?.genreAffinity.affinityMap.size ?? 0,
+    negativeGenresCount: opts.userTasteProfile?.negativeProfile.dislikedGenres.size ?? 0,
+    negativeDirectorsCount: opts.userTasteProfile?.negativeProfile.dislikedDirectors.size ?? 0,
+    userTagCount: opts.userTasteProfile?.userTagFrequency.size ?? 0,
   };
   console.log("[discoverPipeline:DIAG]", _diag);
   // Geçici: ilk candidate'ın scoreBreakdown'ına _diag ekle ki client görsün
@@ -604,6 +633,89 @@ export async function rankDiscoverCandidates(
       const itemYear = parseItemYear(cand.item);
       const decadeMatch = decadeMatchScore(itemYear, decadeDist);
 
+      // ═══ T10: Yeni sinyalleri profil verisinden hesapla ═══
+      const itemData = cand.item as Record<string, unknown>;
+      const candidateGenres = (Array.isArray(itemData.genre_ids) ? itemData.genre_ids : Array.isArray(itemData.genres) ? itemData.genres : []) as number[];
+      let genreMatchScore = 0;
+      let customListMatchScore = 0;
+      let tagOverlapScore = 0;
+      let negativePenaltyScore = 1.0; // default: ceza yok
+
+      if (opts.userTasteProfile) {
+        const tp = opts.userTasteProfile;
+
+        // T3: Genre affinity — adayın genre'ları kullanıcının top genre'larıyla eşleşiyor mu?
+        if (candidateGenres.length > 0 && tp.genreAffinity.affinityMap.size > 0) {
+          let maxGenreAff = 0;
+          for (const gid of candidateGenres) {
+            const aff = tp.genreAffinity.affinityMap.get(gid);
+            if (aff !== undefined && aff > maxGenreAff) maxGenreAff = aff;
+          }
+          genreMatchScore = maxGenreAff;
+        }
+
+        // T6: Custom list high-trust match
+        const dirId = (itemData.directorId ?? "") as string;
+        const castIds = (Array.isArray(itemData.castIds) ? itemData.castIds : []) as string[];
+        if (tp.customListNames.length > 0) {
+          // High-trust director/actor from profile
+          const htDirs = new Set(tp.topDirectors.filter(d => d.affinityScore >= 7).map(d => d.extId));
+          const htActors = new Set(tp.topActors.filter(a => a.affinityScore >= 7).map(a => a.extId));
+          if (dirId && htDirs.has(dirId)) customListMatchScore = 1.0;
+          for (const aid of castIds) {
+            if (htActors.has(aid)) { customListMatchScore = 1.0; break; }
+          }
+        }
+
+        // T6: Tag overlap (Jaccard) — DNA tag benzerliği
+        const candTags: string[] = [];
+        if (Array.isArray(itemData.atmosphere)) candTags.push(...itemData.atmosphere as string[]);
+        if (Array.isArray(itemData.themes)) candTags.push(...itemData.themes as string[]);
+        if (candTags.length === 0 && typeof itemData.overview === "string") {
+          // Fallback: overview'dan basit keyword'ler
+          const words = (itemData.overview as string).toLowerCase().split(/\s+/).filter(w => w.length > 4).slice(0, 10);
+          candTags.push(...words);
+        }
+        if (candTags.length > 0 && tp.userTagFrequency.size > 0) {
+          const userTopTags = new Set(
+            [...tp.userTagFrequency.entries()]
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 20)
+              .map(([tag]) => tag.toLowerCase())
+          );
+          const candSet = new Set(candTags.map(t => t.toLowerCase()));
+          let intersection = 0;
+          for (const t of candSet) { if (userTopTags.has(t)) intersection++; }
+          const union = new Set([...candSet, ...userTopTags]).size;
+          tagOverlapScore = union > 0 ? intersection / union : 0;
+        }
+
+        // T2: Negative profile penalty — disliked genres/directors cezası
+        if (tp.negativeProfile.dislikedGenres.size > 0 || tp.negativeProfile.dislikedDirectors.size > 0) {
+          let penalties = 0;
+          let penaltyChecks = 0;
+          // Genre penalty
+          for (const gid of candidateGenres) {
+            const conf = tp.negativeProfile.dislikedGenres.get(gid);
+            if (conf !== undefined && conf >= 0.5) {
+              penalties += conf;
+              penaltyChecks++;
+            }
+          }
+          // Director penalty
+          if (dirId) {
+            if (tp.negativeProfile.dislikedDirectors.has(dirId)) {
+              penalties += 1.0; // Set olduğu için max ceza
+              penaltyChecks++;
+            }
+          }
+          // Normalize: 0 penalty → 1.0 (no effect), max penalty → 0.0
+          if (penaltyChecks > 0) {
+            negativePenaltyScore = Math.max(0, 1.0 - (penalties / penaltyChecks));
+          }
+        }
+      }
+
       const input: HybridScoreInput = {
         candidateEmbedding,
         userCentroid: centroid,
@@ -614,6 +726,10 @@ export async function rankDiscoverCandidates(
         personSignatureSim,
         crossDomainSignal,
         decadeMatch,
+        genreMatch: genreMatchScore,
+        customListMatch: customListMatchScore,
+        tagOverlap: tagOverlapScore,
+        negativePenalty: negativePenaltyScore,
       };
 
       // FAZ 6-A: OMDb kalite çarpanı — [0.8x, 1.2x] aralığı.

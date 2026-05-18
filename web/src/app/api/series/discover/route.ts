@@ -48,6 +48,8 @@ interface DiscoverResponseSeries {
     | "cross-domain";
   /** Wave 22: movies parity — skor bileşen dökümü */
   scoreBreakdown?: ScoreBreakdown;
+  /** T10: TMDB genre ID'leri — genre affinity ve negative profile için */
+  genre_ids?: number[];
 }
 
 type DiscoverBody = {
@@ -80,6 +82,7 @@ function tmdbToSeries(
     overview: item.overview || "",
     reason,
     source,
+    genre_ids: (item as unknown as { genre_ids?: number[] }).genre_ids ?? [],
   };
 }
 
@@ -110,8 +113,9 @@ async function traktShowsToDiscoverSeries(
           posterUrl: `${TMDB_IMG}${data.poster_path}`,
           year: (data.first_air_date || String(s.year || ""))?.split("-")[0] || "",
           overview: data.overview || "",
-          reason: "Trakt topluluğu: bu diziyi sevenler favori dizilerinizi de çok sevdi.",
+          reason: "İzlediğin dizilerle ilişkili olarak Trakt üzerinden bulundu.",
           source: "trakt-related",
+          genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
         });
       })
   );
@@ -302,6 +306,7 @@ export async function POST(request: NextRequest) {
               overview: item.overview,
               reason: "DNA keyword eşleşmesi: yüksek puan verdiğin dizilerin ortak temalarına göre seçildi.",
               source: "tmdb-discover-keywords" as const,
+              genre_ids: (item as unknown as { genre_ids?: number[] }).genre_ids ?? [],
             }));
         } catch (e) {
           console.warn("[discover-keywords] failed", e);
@@ -369,6 +374,7 @@ export async function POST(request: NextRequest) {
     overview: item.overview ?? "",
     reason: "Profil eşleşmesi: senin zevk profiline göre seçildi.",
     source: "tmdb-discover-keywords" as const,
+    genre_ids: item.genre_ids ?? [],
   }));
   // 2026-05: yeni kaynaklar
   const cfDerived: DerivedCandidate[] = cfDrivenResult.status === "fulfilled" ? cfDrivenResult.value : [];
@@ -417,6 +423,7 @@ export async function POST(request: NextRequest) {
           overview: tmdbMatch.overview || "",
           reason: suggestion.reason,
           source: "gemini",
+          genre_ids: tmdbMatch.genre_ids ?? [],
         });
       }
     })

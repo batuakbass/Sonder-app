@@ -48,7 +48,10 @@ interface DiscoverResponseMovie {
     | "cf-neighbors"
     | "embedding-knn"
     | "cross-domain";
+  /** Wave 22: movies parity — skor bileşen dökümü */
   scoreBreakdown?: ScoreBreakdown;
+  /** T10: TMDB genre ID'leri — genre affinity ve negative profile için */
+  genre_ids?: number[];
 }
 
 type DiscoverBody = {
@@ -81,6 +84,7 @@ function tmdbToMovie(
     overview: item.overview || "",
     reason,
     source,
+    genre_ids: (item as unknown as { genre_ids?: number[] }).genre_ids ?? [],
   };
 }
 
@@ -321,6 +325,7 @@ export async function POST(request: NextRequest) {
               overview: item.overview,
               reason: "DNA keyword eşleşmesi: yüksek puan verdiğin filmlerin ortak temalarına göre seçildi.",
               source: "tmdb-discover-keywords" as const,
+              genre_ids: (item as unknown as { genre_ids?: number[] }).genre_ids ?? [],
             }));
         } catch (e) {
           console.warn("[discover-keywords] failed", e);
@@ -399,6 +404,7 @@ export async function POST(request: NextRequest) {
       overview: item.overview ?? "",
       reason: "Profil genre eşleşmesi: senin en sevdiğin türlere göre seçildi.",
       source: "tmdb-discover-keywords" as const, // reuse existing source type
+      genre_ids: item.genre_ids ?? [],
     })),
     ...personalizedRaw.keywordDriven.map(item => ({
       tmdbId: item.id,
@@ -408,6 +414,7 @@ export async function POST(request: NextRequest) {
       overview: item.overview ?? "",
       reason: "Profil tema eşleşmesi: DNA temaların ve anahtar kelimelere göre seçildi.",
       source: "tmdb-discover-keywords" as const,
+      genre_ids: item.genre_ids ?? [],
     })),
     ...personalizedRaw.peopleDriven.map(item => ({
       tmdbId: item.id,
@@ -417,6 +424,7 @@ export async function POST(request: NextRequest) {
       overview: item.overview ?? "",
       reason: "Favori yönetmen filmografisi: en sevdiğin yönetmenlerin diğer eserleri.",
       source: "person-driven" as const,
+      genre_ids: item.genre_ids ?? [],
     })),
   ].filter(m => m.posterUrl && !excludeSet.has(m.tmdbId));
   // 2026-05: yeni kaynaklar — DerivedCandidate[] (henüz TMDB enrich edilmedi)
@@ -470,6 +478,7 @@ export async function POST(request: NextRequest) {
           overview: tmdbMatch.overview || "",
           reason: suggestion.reason,
           source: "gemini",
+          genre_ids: tmdbMatch.genre_ids ?? [],
         });
       }
     })
