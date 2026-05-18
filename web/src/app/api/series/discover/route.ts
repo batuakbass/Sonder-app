@@ -12,6 +12,7 @@ import { getTraktRelatedByTmdbId, getTraktTrendingShows, getTraktPopularShows, t
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const maxDuration = 55;
+// HMR-bust: force recompile (scoring fixes)
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
 
