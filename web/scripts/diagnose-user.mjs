@@ -115,7 +115,8 @@ const tmdbIds = (movieIds ?? []).map(r => String(r.tmdb_id));
 
 let embCount = 0;
 if (tmdbIds.length > 0) {
-  const { data: embs } = await sb.from("embeddings").select("external_id", { count: "exact" }).in("external_id", tmdbIds).eq("scope", "movie");
+  // Schema (migration 0007): ext_id (not external_id), PK (scope, ext_id)
+  const { data: embs } = await sb.from("embeddings").select("ext_id").in("ext_id", tmdbIds).eq("scope", "movie");
   embCount = embs?.length ?? 0;
 }
 console.log(fmt("Movies için embedding sayısı", embCount, tmdbIds.length));
