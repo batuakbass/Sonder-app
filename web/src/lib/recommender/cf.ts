@@ -141,7 +141,9 @@ export interface UserHistoryItem {
  * cfScore(candidate): user history'sindeki her item'ın neighbor listesinde
  * candidateExtId varsa o neighbor.score × normalized_rating toplamı.
  *
- * Skor 0-1 arası normalize.
+ * W21: bipolar normalization. rating 1-10 → -0.8..+1.0 range
+ * rating 5 = neutral, low ratings produce negative signal (anti-similar filter)
+ * Skor -1..+1 arası (negatif = uzaklaştırıcı sinyal).
  */
 export async function cfScore(
   history: UserHistoryItem[],
@@ -160,21 +162,25 @@ export async function cfScore(
   let weightTotal = 0;
 
   for (let i = 0; i < history.length; i++) {
-    const ratingNorm = history[i].rating / 10; // 0-1
+    // W21: bipolar normalization. rating 1-10 → -0.8..+1.0 range
+    // rating 5 = neutral, low ratings produce negative signal (anti-similar filter)
+    const ratingNorm = history[i].rating != null ? (history[i].rating - 5) / 5 : 0;
     const neighbor = neighborLists[i].find((n) => n.extId === candidateExtId);
     if (neighbor) {
       weightedScore += neighbor.score * ratingNorm;
     }
-    weightTotal += ratingNorm;
+    weightTotal += Math.abs(ratingNorm);
   }
 
   if (weightTotal === 0) return 0;
-  return Math.max(0, Math.min(1, weightedScore / weightTotal));
+  return Math.max(-1, Math.min(1, weightedScore / weightTotal));
 }
 
 /**
  * Toplu cfScore — N candidate için tek seferde neighbor listelerini paylaşır.
- * Geri dönüş: candidate extId → score (0-1).
+ * W21: bipolar normalization. rating 1-10 → -0.8..+1.0 range
+ * rating 5 = neutral, low ratings produce negative signal (anti-similar filter)
+ * Geri dönüş: candidate extId → score (-1..+1).
  */
 export async function cfScoreBatch(
   history: UserHistoryItem[],
@@ -197,8 +203,10 @@ export async function cfScoreBatch(
   let weightTotal = 0;
 
   for (let i = 0; i < history.length; i++) {
-    const ratingNorm = history[i].rating / 10;
-    weightTotal += ratingNorm;
+    // W21: bipolar normalization. rating 1-10 → -0.8..+1.0 range
+    // rating 5 = neutral, low ratings produce negative signal (anti-similar filter)
+    const ratingNorm = history[i].rating != null ? (history[i].rating - 5) / 5 : 0;
+    weightTotal += Math.abs(ratingNorm);
     for (const neighbor of neighborLists[i]) {
       if (!candidateSet.has(neighbor.extId)) continue;
       sums.set(neighbor.extId, (sums.get(neighbor.extId) ?? 0) + neighbor.score * ratingNorm);
@@ -207,7 +215,7 @@ export async function cfScoreBatch(
 
   for (const cand of candidateExtIds) {
     const raw = sums.get(cand) ?? 0;
-    out.set(cand, weightTotal > 0 ? Math.max(0, Math.min(1, raw / weightTotal)) : 0);
+    out.set(cand, weightTotal > 0 ? Math.max(-1, Math.min(1, raw / weightTotal)) : 0);
   }
   return out;
 }

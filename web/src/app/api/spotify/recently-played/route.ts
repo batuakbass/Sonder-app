@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSpotifyAccessToken } from "@/lib/spotify-auth";
+import { spotifyFetchWithRetry } from "@/lib/external/spotify";
 
 export async function GET(req: NextRequest) {
   const accessToken = await getSpotifyAccessToken(req);
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
   if (after && /^\d+$/.test(after)) qs.set("after", after);
 
   try {
-    const res = await fetch(
+    const res = await spotifyFetchWithRetry(
       `https://api.spotify.com/v1/me/player/recently-played?${qs.toString()}`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );

@@ -120,6 +120,16 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
     const result = await importSeries(seriesToImport);
     setImportResult({ added: result.added, skipped: result.skipped, failed: failedCount });
     setStep("done");
+
+    // Wave 16: Trigger background enrichment pipeline (DNA + embeddings + backfill)
+    if (result.added > 0) {
+      fetch("/api/library/trigger-enrichment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ scope: "series" }),
+      }).catch(() => {});
+    }
   }, [parseResult, importSeries]);
 
   // ── Auto DNA ──
@@ -364,6 +374,14 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
                     <p className="font-sans text-[11px] text-emerald-600">✓ {dnaProgress.current} dizinin DNA'sı analiz edildi</p>
                   </div>
                 )}
+                {importResult.added > 0 && (
+                  <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                    <p className="font-sans text-[11px] text-amber-700 leading-relaxed">
+                      {importResult.added} dizi içeri aktarıldı. Zenginleştirme arka planda başladı (~30dk).
+                    </p>
+                  </div>
+                )}
+
                 <button onClick={onClose}
                   className="w-full py-3 border border-[#E5E7EB] text-[#374151] rounded-xl text-[12px] font-sans font-medium hover:bg-[#F8F9FA] transition-colors"
                 >

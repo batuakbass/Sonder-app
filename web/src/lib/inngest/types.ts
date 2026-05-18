@@ -32,10 +32,18 @@ export interface CentroidRecomputePayload {
   scope: "movie" | "series" | "music" | "book";
 }
 
+export interface LibraryImportedPayload {
+  userId: string;
+  scope: "movies" | "series" | "music";
+  /** Number of items added in this import batch (optional, informational). */
+  count?: number;
+}
+
 /** Inngest event registry (typed events). */
 export type Events = {
   "dna.batch.requested": { data: AnalyzeDnaBatchPayload };
   "person.signatures.recompute": { data: PersonSignaturesRecomputePayload };
   "embed.item.requested": { data: EmbedItemPayload };
   "centroid.recompute.requested": { data: CentroidRecomputePayload };
+  "library.imported": { data: LibraryImportedPayload };
 };

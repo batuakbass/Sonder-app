@@ -1,8 +1,9 @@
 """
-MovieLens 100K -> item_neighbors (Supabase) ETL.
+MovieLens 25M -> item_neighbors (Supabase) ETL.
+# W20: upgraded to ml-25m (was ml-latest-small/9K) — 62K movies coverage
 
 Akis:
-1. https://files.grouplens.org/datasets/movielens/ml-latest-small.zip indir
+1. https://files.grouplens.org/datasets/movielens/ml-25m.zip indir
 2. ratings.csv yukle (userId, movieId, rating, timestamp)
 3. movies.csv yukle (movieId, title, tmdbId via links.csv)
 4. links.csv -> MovieLens movieId -> TMDB id mapping
@@ -14,13 +15,19 @@ Kullanim:
   pip install -r requirements.txt
   export SUPABASE_URL=https://...
   export SUPABASE_SERVICE_ROLE_KEY=eyJ...
+  # Yeni dataset icin once --reset ile temizle:
+  python movielens_to_neighbors.py --reset
   python movielens_to_neighbors.py
+
+NOT: ml-25m.zip ~250MB, ALS hesaplama ~2-4 saat surer.
 """
 
 import os
 import io
+import sys
 import zipfile
 import json
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -29,28 +36,54 @@ from scipy.sparse import csr_matrix
 import implicit
 import requests
 
-DATASET_URL = "https://files.grouplens.org/datasets/movielens/ml-latest-small.zip"
+# W20: upgraded to ml-25m (was ml-latest-small/9K) — 62K movies coverage
+DATASET_URL = "https://files.grouplens.org/datasets/movielens/ml-25m.zip"
+DATASET_NAME = "ml-25m"  # zip icerideki klasor adi
+
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 DATA_DIR = Path(__file__).parent / "ml-data"
 TOP_K = 50
 
 
-def download_and_extract() -> None:
+def download_and_extract(reset: bool = False) -> None:
     if DATA_DIR.exists():
-        print(f"[skip] {DATA_DIR} mevcut")
-        return
-    print(f"Indiriliyor: {DATASET_URL}")
-    r = requests.get(DATASET_URL, timeout=60)
-    r.raise_for_status()
+        if reset:
+            print(f"[reset] {DATA_DIR} siliniyor...")
+            shutil.rmtree(DATA_DIR)
+        else:
+            print(f"[skip] {DATA_DIR} mevcut (--reset ile yeniden indir)")
+            return
+    print(f"Indiriliyor: {DATASET_URL}  (~250MB, bekleyin...)")
+    # Stream download — 250MB+ icin bellek tasarrufu
     extract_root = Path(__file__).parent
-    with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+    tmp_zip = extract_root / "ml-25m_tmp.zip"
+    with requests.get(DATASET_URL, stream=True, timeout=300) as r:
+        r.raise_for_status()
+        total = int(r.headers.get("content-length", 0))
+        downloaded = 0
+        with open(tmp_zip, "wb") as f:
+            for chunk in r.iter_content(chunk_size=1024 * 1024):  # 1MB chunks
+                f.write(chunk)
+                downloaded += len(chunk)
+                if total:
+                    pct = downloaded / total * 100
+                    print(f"\r  {pct:.1f}% ({downloaded // 1024 // 1024}MB / {total // 1024 // 1024}MB)", end="", flush=True)
+    print()
+    print("Cikartiliyor...")
+    with zipfile.ZipFile(tmp_zip) as zf:
         zf.extractall(extract_root)
-    # ml-latest-small/ gibi bir klasore cikartiyor — rename et
-    inner = next(
-        p for p in extract_root.iterdir() if p.is_dir() and p.name.startswith("ml-")
-    )
-    inner.rename(DATA_DIR)
+    tmp_zip.unlink()
+    # ml-25m/ klasorunu ml-data/ olarak rename et
+    inner = extract_root / DATASET_NAME
+    if inner.exists():
+        inner.rename(DATA_DIR)
+    else:
+        # Fallback: herhangi ml- ile baslayan klasoru bul
+        inner = next(
+            p for p in extract_root.iterdir() if p.is_dir() and p.name.startswith("ml-")
+        )
+        inner.rename(DATA_DIR)
     print(f"Cikartildi: {DATA_DIR}")
 
 
@@ -85,8 +118,9 @@ def build_similarity(
         f"density {matrix.nnz / (n_users * n_items):.4%}"
     )
 
+    # W20: factors 64→96, iterations 15→20 (ml-25m daha buyuk latent space)
     model = implicit.als.AlternatingLeastSquares(
-        factors=64, regularization=0.01, iterations=15, use_gpu=False
+        factors=96, regularization=0.01, iterations=20, use_gpu=False
     )
     # implicit >= 0.6 user-item matrix (rows=users) bekler
     model.fit(matrix)
@@ -130,7 +164,7 @@ def compute_neighbors(
                     "scope": "movie",
                     "item_ext_id": str(tmdb_id),
                     "neighbors": neighbors,
-                    "source": "movielens-100k",
+                    "source": "movielens-25m",  # W20: was movielens-100k
                 }
             )
 
@@ -159,7 +193,10 @@ def upload_to_supabase(rows: list[dict], batch_size: int = 500) -> None:
 
 
 if __name__ == "__main__":
-    download_and_extract()
+    reset = "--reset" in sys.argv
+    if reset:
+        print("[reset] ml-data dizini sifirlanacak ve dataset yeniden indirilecek.")
+    download_and_extract(reset=reset)
     ratings, links, movies = load_data()
     model, item_id_map = build_similarity(ratings)
     rows = compute_neighbors(model, item_id_map, links)

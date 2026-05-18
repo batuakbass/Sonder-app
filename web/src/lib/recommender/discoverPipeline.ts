@@ -19,10 +19,13 @@
 import {
   hybridScore,
   hybridScoreBreakdown,
+  decadeMatchScore,
   WEIGHTS_BY_VARIANT,
   type HybridScoreInput,
   type HybridScoreWeights,
 } from "./hybridScorer";
+import { getTmdbWatchProvidersBatch } from "@/lib/external/tmdb";
+import { mmrRerank, type MmrCandidate } from "./mmr";
 import {
   pickExplorationItems,
   createBanditStore,
@@ -53,6 +56,10 @@ export interface ScoreBreakdown {
   ai: number;
   novelty: number;
   qualityMultiplier: number;
+  /** W19: Kullanıcının decade dağılımına göre eğilim skoru (0-1). Opsiyonel — geriye uyumlu. */
+  decadeMatch?: number;
+  /** W19: Kullanıcının abone olduğu platformda mevcut mu (0 veya 1). Opsiyonel — geriye uyumlu. */
+  streamingMatch?: number;
 }
 
 /** Wave 10 — Discover filter/sort seçenekleri. */
@@ -218,6 +225,32 @@ export async function rankDiscoverCandidates(
 ): Promise<DiscoverCandidate[]> {
   if (candidates.length === 0) return [];
 
+  // Wave 17: Anti-repetition — son 30 günde gösterilenleri exclude et
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const cutoff = new Date(Date.now() - 30 * 86400_000).toISOString();
+    let recentShownRes: { data: Array<{ ext_id: string }> | null } = { data: null };
+    try {
+      recentShownRes = await sb
+        .from("shown_recommendations")
+        .select("ext_id")
+        .eq("user_id", opts.userId)
+        .eq("scope", opts.scope)
+        .gte("shown_at", cutoff)
+        .limit(1000);
+    } catch {
+      // Best-effort — silently ignore
+    }
+
+    if (recentShownRes.data && recentShownRes.data.length > 0) {
+      const recentlyShownIds = new Set(
+        recentShownRes.data.map((r: { ext_id: string }) => String(r.ext_id))
+      );
+      // Merge with userHistoryExtIds (novelty set) — exclude from candidates
+      candidates = candidates.filter((c) => !recentlyShownIds.has(String(c.extId)));
+    }
+  }
+
   // Wave 10: genre + imdb + year filtrelerini rank öncesi uygula
   const filtered = applyFilters(candidates, opts.filters);
   const workCandidates = filtered.length > 0 ? filtered : candidates;
@@ -311,6 +344,57 @@ export async function rankDiscoverCandidates(
   // W13.1: batch map null guard — withTimeout fallback new Map() döner
   const safeEmbeddingMap = embeddingBatchMap ?? new Map<string, number[]>();
 
+  // W19: User decade distribution — letterboxd_stats.decadeDistribution alanından oku
+  let decadeDist: Record<string, number> | null = null;
+  if (sb) {
+    try {
+      const profileCache = await sb
+        .from("user_profile_cache")
+        .select("letterboxd_stats")
+        .eq("user_id", opts.userId)
+        .eq("scope", opts.scope === "series" ? "series" : "movies")
+        .maybeSingle();
+      const stats = profileCache.data?.letterboxd_stats as Record<string, unknown> | null | undefined;
+      if (stats && typeof stats === "object" && "decadeDistribution" in stats) {
+        decadeDist = stats["decadeDistribution"] as Record<string, number>;
+      }
+    } catch {
+      // Best-effort — silently ignore
+    }
+  }
+
+  // W19: User streaming prefs
+  let userPlatforms: string[] = [];
+  let region = "TR";
+  if (sb) {
+    try {
+      const prefs = await sb
+        .from("user_preferences")
+        .select("streaming_providers, region")
+        .eq("user_id", opts.userId)
+        .maybeSingle();
+      userPlatforms = (prefs.data?.streaming_providers as string[] | null) ?? [];
+      region = (prefs.data?.region as string | null) ?? "TR";
+    } catch {
+      // Best-effort — silently ignore
+    }
+  }
+
+  // W19: Batch fetch watch providers (sadece top 50 candidate — cost-aware)
+  type TvScope = "movie" | "tv";
+  let providersMap = new Map<number, import("@/lib/external/tmdb").TmdbWatchProviders | null>();
+  if (userPlatforms.length > 0) {
+    try {
+      const top50 = workCandidates.slice(0, 50).map((c) => ({
+        tmdbId: Number(c.extId),
+        scope: (opts.scope === "series" ? "tv" : "movie") as TvScope,
+      }));
+      providersMap = await getTmdbWatchProvidersBatch(top50, region);
+    } catch {
+      // Best-effort — silently ignore
+    }
+  }
+
   // FAZ 2-A2: Kullanıcının affinity'li yönetmenlerini hızlı arama için Set'e al
   // extId → affinityScore (0-1 normalleştirilmiş)
   const directorAffinityMap = buildDirectorAffinityMap(userTopDirectors ?? []);
@@ -351,6 +435,10 @@ export async function rankDiscoverCandidates(
       // FAZ 2-A2: cross_domain_signal — aday cross-domain komşu listesinde mi?
       const crossDomainSignal = (crossDomainNeighborMap ?? new Map<string, number>()).get(cand.extId) ?? 0;
 
+      // W19: decade match — user letterboxd decade dağılımına göre skor
+      const itemYear = parseItemYear(cand.item);
+      const decadeMatch = decadeMatchScore(itemYear, decadeDist);
+
       const input: HybridScoreInput = {
         candidateEmbedding,
         userCentroid: centroid,
@@ -360,6 +448,7 @@ export async function rankDiscoverCandidates(
         novelty,
         personSignatureSim,
         crossDomainSignal,
+        decadeMatch,
       };
 
       // FAZ 6-A: OMDb kalite çarpanı — [0.8x, 1.2x] aralığı.
@@ -368,7 +457,14 @@ export async function rankDiscoverCandidates(
 
       // Wave 10: scoreBreakdown — hybridScoreBreakdown ile bileşenleri çıkar
       const breakdown = hybridScoreBreakdown(input, weights);
-      const finalScore = breakdown.final * qualityMultiplier;
+
+      // W19: streaming boost — kullanıcının platformunda mevcut ise %15 bonus
+      const providers = providersMap.get(Number(cand.extId));
+      const itemPlatforms = providers?.flatrate?.map((p) => p.provider_name) ?? [];
+      const hasStreamingMatch = userPlatforms.length > 0 && itemPlatforms.some((p) => userPlatforms.includes(p));
+      const streamingMultiplier = hasStreamingMatch ? 1.15 : 1.0;
+
+      const finalScore = breakdown.final * qualityMultiplier * streamingMultiplier;
 
       // Candidate'e scoreBreakdown ekle (mutasyon — opaque item korunur)
       const candWithBreakdown: DiscoverCandidate = {
@@ -382,6 +478,8 @@ export async function rankDiscoverCandidates(
           ai: breakdown.components.ai,
           novelty: breakdown.components.novelty,
           qualityMultiplier,
+          decadeMatch: breakdown.components.decadeMatch,
+          streamingMatch: hasStreamingMatch ? 1 : 0,
         },
       };
 
@@ -402,12 +500,37 @@ export async function rankDiscoverCandidates(
     deduped.push(c);
   }
 
-  if (deduped.length <= finalSize) return deduped;
+  // 4a. MMR re-rank — sadece "ai" sort modunda uygula; diğer sort'lar kullanıcı tercihini korur.
+  // Embedding'i null olan candidate'lar MMR dışına alınır ve sona eklenir.
+  let mmrDeduped = deduped;
+  if (!opts.filters?.sort || opts.filters.sort === "ai") {
+    const withVec: MmrCandidate<DiscoverCandidate>[] = [];
+    const withoutVec: DiscoverCandidate[] = [];
+    for (const c of deduped) {
+      const vec = safeEmbeddingMap.get(c.extId);
+      if (vec && vec.length > 0) {
+        withVec.push({ item: c, relevance: c.scoreBreakdown ? c.scoreBreakdown.embedding : 0, vector: vec });
+      } else {
+        withoutVec.push(c);
+      }
+    }
+    if (withVec.length > 0) {
+      const reranked = mmrRerank(withVec, Math.min(withVec.length, finalSize + (opts.explorationCount ?? 2)), 0.7);
+      mmrDeduped = [...reranked, ...withoutVec];
+    }
+  }
+
+  if (mmrDeduped.length <= finalSize) {
+    // Wave 17: shown_recommendations'a yaz (fire-and-forget)
+    insertShownRecommendations(mmrDeduped, opts.userId, opts.scope);
+    return mmrDeduped;
+  }
 
   // 4. Bandit exploration — son N slot için source rotation
-  const topN = deduped.slice(0, finalSize);
-  if (explorationCount > 0 && deduped.length > finalSize) {
-    const rest = deduped.slice(finalSize);
+  const topN = mmrDeduped.slice(0, finalSize);
+  let finalResult = topN;
+  if (explorationCount > 0 && mmrDeduped.length > finalSize) {
+    const rest = mmrDeduped.slice(finalSize);
     const bandit = opts.banditStore ?? DEFAULT_BANDIT;
     const exploration = pickExplorationItems(
       rest,
@@ -417,15 +540,49 @@ export async function rankDiscoverCandidates(
     );
     // En düşük skorlu N item'ı exploration ile değiştir
     if (exploration.length > 0) {
-      const explorationExtIds = new Set(exploration.map((e) => e.extId));
       const filteredTop = topN.slice(0, finalSize - exploration.length);
       // Top'ta zaten varsa filtrele
       const explorationFresh = exploration.filter((e) => !filteredTop.some((t) => t.extId === e.extId));
-      return [...filteredTop, ...explorationFresh].slice(0, finalSize);
+      finalResult = [...filteredTop, ...explorationFresh].slice(0, finalSize);
     }
   }
 
-  return topN;
+  // Wave 17: shown_recommendations'a yaz (fire-and-forget)
+  insertShownRecommendations(finalResult, opts.userId, opts.scope);
+
+  return finalResult;
+}
+
+/**
+ * Wave 17: Final sonuçları shown_recommendations tablosuna fire-and-forget olarak yazar.
+ * Response latency'sini bloklamaz.
+ */
+function insertShownRecommendations(
+  items: DiscoverCandidate[],
+  userId: string,
+  scope: string,
+): void {
+  if (items.length === 0) return;
+  const sb = getSupabaseAdmin();
+  if (!sb) return;
+
+  void Promise.resolve(
+    sb.from("shown_recommendations").insert(
+      items.map((item) => ({
+        user_id: userId,
+        scope,
+        ext_id: String(item.extId),
+        source: item.source ?? null,
+      }))
+    )
+  ).then((result) => {
+    const { error } = result as { error: { message: string } | null };
+    if (error) {
+      console.warn("[discover] shown_recommendations insert failed", error.message);
+    }
+  }).catch((err: unknown) => {
+    console.warn("[discover] shown_recommendations insert exception", err);
+  });
 }
 
 /**
@@ -436,6 +593,29 @@ export function candidateSourceToRecSource(
 ): "ai" | "cf" | "external" | "cross_domain" | "bandit" | "person" | "cold_start" {
   // 'bandit' source'unu kullanmıyoruz; exploration zaten orijinal source'unu korur
   return source;
+}
+
+// ── W19 yardımcı fonksiyonlar ────────────────────────────────────────────────
+
+/**
+ * DiscoverCandidate'in item objesinden yayın yılını çıkarır.
+ * releaseDate, release_date, year, first_air_date alanlarını sırayla dener.
+ */
+function parseItemYear(item: Record<string, unknown>): number | null {
+  const candidates = [
+    item["releaseDate"],
+    item["release_date"],
+    item["first_air_date"],
+    item["year"],
+  ];
+  for (const v of candidates) {
+    if (typeof v === "number" && v > 1800) return v;
+    if (typeof v === "string" && v.length >= 4) {
+      const n = Number(v.slice(0, 4));
+      if (n > 1800) return n;
+    }
+  }
+  return null;
 }
 
 // ── FAZ 2-A2 yardımcı fonksiyonlar ──────────────────────────────────────────

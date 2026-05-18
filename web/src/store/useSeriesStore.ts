@@ -49,6 +49,23 @@ export interface DiscoverSeriesItem {
   year: string;
   overview: string;
   reason: string;
+  /** Wave 17: recommendation source arm (for telemetry/bandit) */
+  source?: string;
+  /** Wave 22: skor bileşen dökümü — movies parity */
+  scoreBreakdown?: {
+    embedding: number;
+    person: number;
+    crossDomain: number;
+    cf: number;
+    external: number;
+    ai: number;
+    novelty: number;
+    qualityMultiplier: number;
+    /** W19: Dönem uyum skoru (0-1). Opsiyonel. */
+    decadeMatch?: number;
+    /** W19: Platform uyum skoru (0 veya 1). Opsiyonel. */
+    streamingMatch?: number;
+  };
 }
 
 /** FAZ 2.async batch DNA analiz girdisi (id = SeriesItem.id, store'da bul-güncelle için). */
@@ -735,6 +752,19 @@ export const useSeriesStore = create<SeriesState>()(
       discoverQueue: state.discoverQueue.filter((m) => m.tmdbId !== tmdbId),
       rejectedSeries: [...new Set([...(state.rejectedSeries ?? []), tmdbId])],
     }));
+    // W21: fire-and-forget shown_recommendations dismiss (Wave 17 entegrasyonu)
+    const supabase = getSupabaseClient();
+    supabase.auth.getSession().then((res: { data: { session: { user?: { id?: string } } | null } }) => {
+      const userId = res.data.session?.user?.id;
+      if (!userId) return;
+      supabase
+        .from("shown_recommendations")
+        .update({ user_dismissed: true })
+        .eq("user_id", userId)
+        .eq("scope", "series")
+        .eq("ext_id", String(tmdbId))
+        .then(() => {});
+    });
   },
 
   addFromDiscover: async (item) => {

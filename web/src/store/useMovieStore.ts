@@ -49,6 +49,8 @@ export interface DiscoverMovieItem {
   year: string;
   overview: string;
   reason: string;
+  /** Wave 17: recommendation source arm (for telemetry/bandit) */
+  source?: string;
 }
 
 /** FAZ 2.async batch DNA analiz girdisi (id = MovieItem.id, store'da bul-güncelle için). */
@@ -785,6 +787,19 @@ export const useMovieStore = create<MovieState>()(
       discoverQueue: state.discoverQueue.filter((m) => m.tmdbId !== tmdbId),
       rejectedMovies: [...new Set([...(state.rejectedMovies ?? []), tmdbId])],
     }));
+    // W21: fire-and-forget shown_recommendations dismiss (Wave 17 entegrasyonu)
+    const supabase = getSupabaseClient();
+    supabase.auth.getSession().then((res: { data: { session: { user?: { id?: string } } | null } }) => {
+      const userId = res.data.session?.user?.id;
+      if (!userId) return;
+      supabase
+        .from("shown_recommendations")
+        .update({ user_dismissed: true })
+        .eq("user_id", userId)
+        .eq("scope", "movies")
+        .eq("ext_id", String(tmdbId))
+        .then(() => {});
+    });
   },
 
   addFromDiscover: async (item) => {

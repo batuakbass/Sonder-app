@@ -121,6 +121,16 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
     const result = await importMovies(moviesToImport);
     setImportResult({ added: result.added, skipped: result.skipped, failed: failedCount });
     setStep("done");
+
+    // Wave 16: Trigger background enrichment pipeline (DNA + embeddings + backfill)
+    if (result.added > 0) {
+      fetch("/api/library/trigger-enrichment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ scope: "movies" }),
+      }).catch(() => {});
+    }
   }, [parseResult, importMovies]);
 
   // ── Step 4: Auto DNA Analysis ──
@@ -382,6 +392,14 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                 {dnaProgress.current > 0 && !analyzingDNA && (
                   <div className="mb-3 p-3 bg-emerald-50 rounded-xl text-center">
                     <p className="font-sans text-[11px] text-emerald-600">✓ {dnaProgress.current} filmin DNA'sı analiz edildi</p>
+                  </div>
+                )}
+
+                {importResult.added > 0 && (
+                  <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                    <p className="font-sans text-[11px] text-amber-700 leading-relaxed">
+                      {importResult.added} film içeri aktarıldı. Zenginleştirme arka planda başladı (~30dk).
+                    </p>
                   </div>
                 )}
 

@@ -4,6 +4,7 @@
 
 import { acquireSlot } from "./throttle";
 import { withCircuitBreaker } from "./circuitBreaker";
+import { cacheOrFetch } from "@/lib/cache/external";
 
 const BASE_URL = "https://api.trakt.tv";
 const SOURCE = "trakt";
@@ -103,78 +104,166 @@ function parseTraktRelatedShow(item: unknown): TraktShow | null {
 // --- Dışa açık fonksiyonlar ---
 
 // GET /movies/trending — Trakt'ta şu an izlenen trend filmler
-export async function getTraktTrendingMovies(limit = 10): Promise<TraktMovie[]> {
+export async function getTraktTrendingMovies(params: { limit?: number } | number = 10): Promise<TraktMovie[]> {
+  const limit = typeof params === "number" ? params : (params.limit ?? 10);
   if (!process.env.TRAKT_CLIENT_ID) return [];
 
-  return withCircuitBreaker(
-    SOURCE,
-    async () => {
-      const ok = await acquireSlot(SOURCE, 3000);
-      if (!ok) return [];
+  return cacheOrFetch(
+    { source: "trakt", key: `movies-trending:limit=${limit}`, ttlSeconds: 6 * 3600 },
+    () => withCircuitBreaker(
+      SOURCE,
+      async () => {
+        const ok = await acquireSlot(SOURCE, 3000);
+        if (!ok) return [];
 
-      const url = `${BASE_URL}/movies/trending?limit=${limit}`;
-      const res = await fetch(url, {
-        headers: buildHeaders(),
-        signal: AbortSignal.timeout(8000),
-        next: { revalidate: 86400 },
-      } as RequestInit);
+        const url = `${BASE_URL}/movies/trending?limit=${limit}`;
+        const res = await fetch(url, {
+          headers: buildHeaders(),
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        } as RequestInit);
 
-      if (!res.ok) {
-        if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
-        return [];
-      }
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
+          return [];
+        }
 
-      const data: unknown = await res.json();
-      if (!Array.isArray(data)) return [];
+        const data: unknown = await res.json();
+        if (!Array.isArray(data)) return [];
 
-      const result: TraktMovie[] = [];
-      for (const item of data) {
-        if (!isRecord(item)) continue;
-        const watchers = typeof item["watchers"] === "number" ? item["watchers"] : 0;
-        const parsed = parseTraktMovieItem(item, watchers);
-        if (parsed) result.push(parsed);
-      }
-      return result;
-    },
-    [] as TraktMovie[]
+        const result: TraktMovie[] = [];
+        for (const item of data) {
+          if (!isRecord(item)) continue;
+          const watchers = typeof item["watchers"] === "number" ? item["watchers"] : 0;
+          const parsed = parseTraktMovieItem(item, watchers);
+          if (parsed) result.push(parsed);
+        }
+        return result;
+      },
+      [] as TraktMovie[]
+    ),
+  );
+}
+
+// GET /movies/popular — Trakt'ta en popüler filmler
+export async function getTraktPopularMovies(params: { limit?: number } = {}): Promise<TraktMovie[]> {
+  const limit = params.limit ?? 10;
+  if (!process.env.TRAKT_CLIENT_ID) return [];
+
+  return cacheOrFetch(
+    { source: "trakt", key: `movies-popular:limit=${limit}`, ttlSeconds: 6 * 3600 },
+    () => withCircuitBreaker(
+      SOURCE,
+      async () => {
+        const ok = await acquireSlot(SOURCE, 3000);
+        if (!ok) return [];
+
+        const url = `${BASE_URL}/movies/popular?limit=${limit}`;
+        const res = await fetch(url, {
+          headers: buildHeaders(),
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        } as RequestInit);
+
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
+          return [];
+        }
+
+        const data: unknown = await res.json();
+        if (!Array.isArray(data)) return [];
+
+        const result: TraktMovie[] = [];
+        for (const item of data) {
+          const parsed = parseTraktRelatedMovie(item);
+          if (parsed) result.push(parsed);
+        }
+        return result;
+      },
+      [] as TraktMovie[]
+    ),
+  );
+}
+
+// GET /shows/popular — Trakt'ta en popüler diziler
+export async function getTraktPopularShows(params: { limit?: number } = {}): Promise<TraktShow[]> {
+  const limit = params.limit ?? 10;
+  if (!process.env.TRAKT_CLIENT_ID) return [];
+
+  return cacheOrFetch(
+    { source: "trakt", key: `shows-popular:limit=${limit}`, ttlSeconds: 6 * 3600 },
+    () => withCircuitBreaker(
+      SOURCE,
+      async () => {
+        const ok = await acquireSlot(SOURCE, 3000);
+        if (!ok) return [];
+
+        const url = `${BASE_URL}/shows/popular?limit=${limit}`;
+        const res = await fetch(url, {
+          headers: buildHeaders(),
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        } as RequestInit);
+
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
+          return [];
+        }
+
+        const data: unknown = await res.json();
+        if (!Array.isArray(data)) return [];
+
+        const result: TraktShow[] = [];
+        for (const item of data) {
+          const parsed = parseTraktRelatedShow(item);
+          if (parsed) result.push(parsed);
+        }
+        return result;
+      },
+      [] as TraktShow[]
+    ),
   );
 }
 
 // GET /shows/trending — Trakt'ta şu an izlenen trend diziler
-export async function getTraktTrendingShows(limit = 10): Promise<TraktShow[]> {
+export async function getTraktTrendingShows(params: { limit?: number } | number = 10): Promise<TraktShow[]> {
+  const limit = typeof params === "number" ? params : (params.limit ?? 10);
   if (!process.env.TRAKT_CLIENT_ID) return [];
 
-  return withCircuitBreaker(
-    SOURCE,
-    async () => {
-      const ok = await acquireSlot(SOURCE, 3000);
-      if (!ok) return [];
+  return cacheOrFetch(
+    { source: "trakt", key: `shows-trending:limit=${limit}`, ttlSeconds: 6 * 3600 },
+    () => withCircuitBreaker(
+      SOURCE,
+      async () => {
+        const ok = await acquireSlot(SOURCE, 3000);
+        if (!ok) return [];
 
-      const url = `${BASE_URL}/shows/trending?limit=${limit}`;
-      const res = await fetch(url, {
-        headers: buildHeaders(),
-        signal: AbortSignal.timeout(8000),
-        next: { revalidate: 86400 },
-      } as RequestInit);
+        const url = `${BASE_URL}/shows/trending?limit=${limit}`;
+        const res = await fetch(url, {
+          headers: buildHeaders(),
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        } as RequestInit);
 
-      if (!res.ok) {
-        if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
-        return [];
-      }
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
+          return [];
+        }
 
-      const data: unknown = await res.json();
-      if (!Array.isArray(data)) return [];
+        const data: unknown = await res.json();
+        if (!Array.isArray(data)) return [];
 
-      const result: TraktShow[] = [];
-      for (const item of data) {
-        if (!isRecord(item)) continue;
-        const watchers = typeof item["watchers"] === "number" ? item["watchers"] : 0;
-        const parsed = parseTraktShowItem(item, watchers);
-        if (parsed) result.push(parsed);
-      }
-      return result;
-    },
-    [] as TraktShow[]
+        const result: TraktShow[] = [];
+        for (const item of data) {
+          if (!isRecord(item)) continue;
+          const watchers = typeof item["watchers"] === "number" ? item["watchers"] : 0;
+          const parsed = parseTraktShowItem(item, watchers);
+          if (parsed) result.push(parsed);
+        }
+        return result;
+      },
+      [] as TraktShow[]
+    ),
   );
 }
 
@@ -185,35 +274,38 @@ export async function getTraktRelatedMovies(
 ): Promise<TraktMovie[]> {
   if (!process.env.TRAKT_CLIENT_ID) return [];
 
-  return withCircuitBreaker(
-    SOURCE,
-    async () => {
-      const ok = await acquireSlot(SOURCE, 3000);
-      if (!ok) return [];
+  return cacheOrFetch(
+    { source: "trakt", key: `movies-related:${traktIdOrSlug}:limit=${limit}`, ttlSeconds: 24 * 3600 },
+    () => withCircuitBreaker(
+      SOURCE,
+      async () => {
+        const ok = await acquireSlot(SOURCE, 3000);
+        if (!ok) return [];
 
-      const url = `${BASE_URL}/movies/${encodeURIComponent(String(traktIdOrSlug))}/related?limit=${limit}`;
-      const res = await fetch(url, {
-        headers: buildHeaders(),
-        signal: AbortSignal.timeout(8000),
-        next: { revalidate: 86400 },
-      } as RequestInit);
+        const url = `${BASE_URL}/movies/${encodeURIComponent(String(traktIdOrSlug))}/related?limit=${limit}`;
+        const res = await fetch(url, {
+          headers: buildHeaders(),
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        } as RequestInit);
 
-      if (!res.ok) {
-        if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
-        return [];
-      }
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
+          return [];
+        }
 
-      const data: unknown = await res.json();
-      if (!Array.isArray(data)) return [];
+        const data: unknown = await res.json();
+        if (!Array.isArray(data)) return [];
 
-      const result: TraktMovie[] = [];
-      for (const item of data) {
-        const parsed = parseTraktRelatedMovie(item);
-        if (parsed) result.push(parsed);
-      }
-      return result;
-    },
-    [] as TraktMovie[]
+        const result: TraktMovie[] = [];
+        for (const item of data) {
+          const parsed = parseTraktRelatedMovie(item);
+          if (parsed) result.push(parsed);
+        }
+        return result;
+      },
+      [] as TraktMovie[]
+    ),
   );
 }
 
@@ -257,23 +349,26 @@ export async function getTraktRelatedByTmdbId(
 ): Promise<TraktMovie[] | TraktShow[]> {
   if (!process.env.TRAKT_CLIENT_ID) return [];
 
-  return withCircuitBreaker(
-    SOURCE,
-    async () => {
-      const ok = await acquireSlot(SOURCE, 3000);
-      if (!ok) return [];
+  return cacheOrFetch(
+    { source: "trakt", key: `related-by-tmdb:${kind}:${tmdbId}:limit=${limit}`, ttlSeconds: 24 * 3600 },
+    () => withCircuitBreaker(
+      SOURCE,
+      async () => {
+        const ok = await acquireSlot(SOURCE, 3000);
+        if (!ok) return [];
 
-      // Önce TMDB ID'yi Trakt ID'sine çevir
-      const traktId = await resolveTmdbToTraktId(tmdbId, kind);
-      if (!traktId) return [];
+        // Önce TMDB ID'yi Trakt ID'sine çevir
+        const traktId = await resolveTmdbToTraktId(tmdbId, kind);
+        if (!traktId) return [];
 
-      if (kind === "movie") {
-        return getTraktRelatedMovies(traktId, limit);
-      } else {
-        return getTraktRelatedShows(traktId, limit);
-      }
-    },
-    [] as TraktMovie[] | TraktShow[]
+        if (kind === "movie") {
+          return getTraktRelatedMovies(traktId, limit);
+        } else {
+          return getTraktRelatedShows(traktId, limit);
+        }
+      },
+      [] as TraktMovie[] | TraktShow[]
+    ),
   );
 }
 
@@ -284,34 +379,37 @@ export async function getTraktRelatedShows(
 ): Promise<TraktShow[]> {
   if (!process.env.TRAKT_CLIENT_ID) return [];
 
-  return withCircuitBreaker(
-    SOURCE,
-    async () => {
-      const ok = await acquireSlot(SOURCE, 3000);
-      if (!ok) return [];
+  return cacheOrFetch(
+    { source: "trakt", key: `shows-related:${traktIdOrSlug}:limit=${limit}`, ttlSeconds: 24 * 3600 },
+    () => withCircuitBreaker(
+      SOURCE,
+      async () => {
+        const ok = await acquireSlot(SOURCE, 3000);
+        if (!ok) return [];
 
-      const url = `${BASE_URL}/shows/${encodeURIComponent(String(traktIdOrSlug))}/related?limit=${limit}`;
-      const res = await fetch(url, {
-        headers: buildHeaders(),
-        signal: AbortSignal.timeout(8000),
-        next: { revalidate: 86400 },
-      } as RequestInit);
+        const url = `${BASE_URL}/shows/${encodeURIComponent(String(traktIdOrSlug))}/related?limit=${limit}`;
+        const res = await fetch(url, {
+          headers: buildHeaders(),
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        } as RequestInit);
 
-      if (!res.ok) {
-        if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
-        return [];
-      }
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) throw new Error(`Trakt HTTP ${res.status}`);
+          return [];
+        }
 
-      const data: unknown = await res.json();
-      if (!Array.isArray(data)) return [];
+        const data: unknown = await res.json();
+        if (!Array.isArray(data)) return [];
 
-      const result: TraktShow[] = [];
-      for (const item of data) {
-        const parsed = parseTraktRelatedShow(item);
-        if (parsed) result.push(parsed);
-      }
-      return result;
-    },
-    [] as TraktShow[]
+        const result: TraktShow[] = [];
+        for (const item of data) {
+          const parsed = parseTraktRelatedShow(item);
+          if (parsed) result.push(parsed);
+        }
+        return result;
+      },
+      [] as TraktShow[]
+    ),
   );
 }

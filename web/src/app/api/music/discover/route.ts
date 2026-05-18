@@ -4,6 +4,7 @@ import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 import { checkAndIncrementQuota } from "@/lib/quota/perUser";
 import { getSimilarArtists, getArtistTopTracks } from "@/lib/external/lastfm";
 import { cacheOrFetch } from "@/lib/cache/external";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 // TODO: ListenBrainz fresh releases + similar artists for music discover (Wave 12)
 // import { getListenBrainzFreshReleases } from "@/lib/external/listenbrainz";
 // TODO: Discogs genre enrich (when discogs.ts is created)
@@ -159,6 +160,27 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Wave 17: Son 30 günde gösterilen music ext_id'lerini çek (anti-rep için)
+  const recentlyShownMusicIds = new Set<string>();
+  const adminSb = getSupabaseAdmin();
+  if (adminSb) {
+    try {
+      const cutoff = new Date(Date.now() - 30 * 86400_000).toISOString();
+      const { data: shownData } = await adminSb
+        .from("shown_recommendations")
+        .select("ext_id")
+        .eq("user_id", user.id)
+        .eq("scope", "music")
+        .gte("shown_at", cutoff)
+        .limit(1000);
+      if (shownData) {
+        for (const r of shownData) recentlyShownMusicIds.add(String(r.ext_id));
+      }
+    } catch {
+      // Best-effort — silently ignore
+    }
+  }
+
   // Cache key for idempotency — same user + same artists → same result (24h)
   const artistKey = topArtists
     .map((a) => a.name.toLowerCase().trim())
@@ -178,23 +200,35 @@ export async function POST(request: NextRequest) {
     async () => {
       const seedArtistNames = topArtists.slice(0, 5).map((a) => a.name);
 
+      // Wave 17: shown ext_id listesini prompt exclusion için hazırla (max 50)
+      const shownIdList = Array.from(recentlyShownMusicIds).slice(0, 50);
+      const shownExclusionNote = shownIdList.length > 0
+        ? `\nASLA bu track'ları (ID veya artist:title kombinasyonu) tekrar önerme:\n${shownIdList.join(", ")}\n`
+        : "";
+
       // ─── Parallel source calls ──────────────────────────────────────────
       const [geminiResult, lastfmResult] = await Promise.allSettled([
         // 1. Gemini: 12 track suggestions from user's top artists
         (async (): Promise<GeminiTrackSuggestion[]> => {
           const artistList = seedArtistNames.join(", ");
-          const prompt = `Müzik küratörüsün. Kullanıcının favori sanatçıları: ${artistList}.
+          const tagList = filters?.genres?.length ? filters.genres.join(", ") : "belirtilmedi";
+          const prompt = `Aşağıdaki kullanıcı zevkini analiz et:
+- En çok dinlediği artist'ler: ${artistList}
+- Favori tag'leri: ${tagList}
+${filters?.yearRange ? `- Yıl aralığı: ${filters.yearRange[0]}-${filters.yearRange[1]}` : ""}
+${shownExclusionNote}
+Şu artist'lerin diskografik/tematik dünyasından **şu an Spotify'da bulunan, son 5 yılda çıkmış**, AYNI artist'leri tekrar etmeyen, ama stilistik olarak çok benzer 12 track öner.
 
-Bu sanatçıların stiline yakın ama onların dışında 12 FARKLI parça öner. Her parça farklı bir sanatçıdan olsun.
-${filters?.genres?.length ? `Türler: ${filters.genres.join(", ")}` : ""}
-${filters?.yearRange ? `Yıl aralığı: ${filters.yearRange[0]}-${filters.yearRange[1]}` : ""}
+KURALLAR:
+- Her artist'ten en fazla 1 track
+- Çok mainstream olanları (top 40 chart) tercih etme — discovery odaklı seç
+- Track adı + artist + neden bu kullanıcıya uygun (1 cümle) JSON formatında dön
 
-Sadece JSON array döndür:
-[{"title":"parça adı","artist":"sanatçı adı","reason":"neden önerildi (1 cümle Türkçe)"}]`;
+Format: [{ "title": "...", "artist": "...", "reason": "..." }]`;
 
           const raw = await callGemini(geminiKey, prompt, {
             model: "flash-lite",
-            temperature: 0.75,
+            temperature: 0.8,
             maxOutputTokens: 1600,
             jsonMode: true,
             maxRetries: 2,
@@ -206,12 +240,12 @@ Sadece JSON array döndür:
           );
         })(),
 
-        // 2. Last.fm: similar artists → top tracks
+        // 2. Last.fm: similar artists → top tracks (fan-out: 8 artists × 5 tracks in parallel)
         (async (): Promise<DiscoverCandidate[]> => {
           const apiKey = process.env.LASTFM_API_KEY;
           if (!apiKey) return [];
 
-          // For each seed artist, get similar artists, then get top tracks
+          // For each seed artist, get similar artists
           const similarResults = await Promise.allSettled(
             seedArtistNames.slice(0, 3).map((name) => getSimilarArtists(name, 5))
           );
@@ -225,17 +259,24 @@ Sadece JSON array döndür:
 
           // Dedup similar artists (exclude seeds)
           const seedSet = new Set(seedArtistNames.map((n) => n.toLowerCase()));
-          const uniqueSimilar = [
+          let uniqueSimilar = [
             ...new Set(
               similarArtistNames
                 .filter((n) => !seedSet.has(n.toLowerCase()))
-                .slice(0, 8)
+                .slice(0, 12)
             ),
           ];
 
-          // Get top tracks for each similar artist
+          // Shuffle pool for variance — different results per request
+          uniqueSimilar = uniqueSimilar
+            .map((name) => ({ name, sort: Math.random() * 0.3 + (uniqueSimilar.indexOf(name) * 0.7) / uniqueSimilar.length }))
+            .sort((a, b) => a.sort - b.sort)
+            .map((x) => x.name)
+            .slice(0, 8);
+
+          // Fan-out: get top 5 tracks for each of the 8 similar artists in parallel
           const trackResults = await Promise.allSettled(
-            uniqueSimilar.map((artistName) => getArtistTopTracks(artistName, 2))
+            uniqueSimilar.map((artistName) => getArtistTopTracks(artistName, 5))
           );
 
           const candidates: DiscoverCandidate[] = [];
@@ -280,17 +321,27 @@ Sadece JSON array döndür:
         },
       }));
 
-      // Merge and rank
+      // Merge and rank — Wave 17: recentlyShownMusicIds ile de exclude et
       const allCandidates = [...aiCandidates, ...lastfmCandidates];
-      const excludeSet = new Set(excludeTrackIds);
+      const excludeSet = new Set([...excludeTrackIds, ...Array.from(recentlyShownMusicIds)]);
       const ranked = rankMusicCandidates(allCandidates, excludeSet);
 
+      // Weighted random sample for variance — same seed doesn't always return same 20
+      // AI candidates keep priority weight (1.0), lastfm gets variance (0.7 + 0.3*random)
+      const sampledRanked = ranked
+        .map((c) => ({
+          candidate: c,
+          weight: c.source === "ai" ? 1.0 : 0.7 + Math.random() * 0.3,
+        }))
+        .sort((a, b) => b.weight - a.weight)
+        .map((x) => x.candidate);
+
       // Apply genre filter (best-effort, metadata from item)
-      let filtered = ranked;
+      let filtered = sampledRanked;
       if (filters?.genres?.length) {
         // Genre filtering is best-effort: keep all if no genre metadata available
         // For future integration with Discogs/MusicBrainz genre data
-        filtered = ranked;
+        filtered = sampledRanked;
       }
 
       // Apply sort
@@ -320,6 +371,25 @@ Sadece JSON array döndür:
       };
     }
   );
+
+  // Wave 17: shown_recommendations'a yaz (fire-and-forget — response latency'sini bloklamaz)
+  if (adminSb && cached.candidates.length > 0) {
+    void Promise.resolve(
+      adminSb.from("shown_recommendations").insert(
+        cached.candidates.map((c) => ({
+          user_id: user.id,
+          scope: "music",
+          ext_id: String(c.extId),
+          source: c.source ?? null,
+        }))
+      )
+    ).then((result) => {
+      const { error } = result as { error: { message: string } | null };
+      if (error) console.warn("[music/discover] shown_recommendations insert failed", error.message);
+    }).catch((err: unknown) => {
+      console.warn("[music/discover] shown_recommendations insert exception", err);
+    });
+  }
 
   // Mark as cached if returned from cache
   return NextResponse.json({ ...cached, cached: true });

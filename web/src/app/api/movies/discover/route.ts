@@ -2,13 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import type { MovieDNA } from "@/store/useMovieStore";
 import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
-import { getMovieRecommendations, getMovieSimilar, type TmdbItem } from "@/lib/external/tmdb";
+import { getMovieRecommendations, getMovieSimilar, getTmdbDiscover, type TmdbItem } from "@/lib/external/tmdb";
+import { getUserTopKeywords } from "@/lib/recommender/keywordExtraction";
 import { checkAndIncrementQuota } from "@/lib/quota/perUser";
 import { logRecommendationEventsBatch, type RecSource } from "@/lib/telemetry/recommendation";
 import { assignVariant } from "@/lib/experiments";
 import { rankDiscoverCandidates, type DiscoverCandidate, type DiscoverFilters, type ScoreBreakdown } from "@/lib/recommender/discoverPipeline";
-import { getTraktRelatedByTmdbId, type TraktMovie } from "@/lib/external/trakt";
+import { getTraktRelatedByTmdbId, getTraktTrendingMovies, getTraktPopularMovies, type TraktMovie } from "@/lib/external/trakt";
 import { getOmdbBySearch } from "@/lib/external/omdb";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const maxDuration = 55;
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -22,7 +24,7 @@ interface DiscoverResponseMovie {
   year: string;
   overview: string;
   reason: string;
-  source: "gemini" | "tmdb-recs" | "tmdb-similar" | "trakt-related";
+  source: "gemini" | "tmdb-recs" | "tmdb-similar" | "trakt-related" | "tmdb-discover-keywords" | "trakt-trending" | "trakt-popular";
   scoreBreakdown?: ScoreBreakdown;
 }
 
@@ -133,6 +135,45 @@ export async function POST(request: NextRequest) {
   const excludeSet = new Set(excludeTmdbIds);
   const seedTmdbIds = favoriteTmdbIds.slice(0, 5);
 
+  // Wave 17: Son 30 günde gösterilen film başlıklarını Gemini prompt'una ekle
+  let recentlyShownTitles: string[] = [];
+  const adminSb = getSupabaseAdmin();
+  if (adminSb) {
+    try {
+      const cutoff = new Date(Date.now() - 30 * 86400_000).toISOString();
+      // shown_recommendations ile movies tablosunu join et — title resolve
+      const { data: shownData } = await adminSb
+        .from("shown_recommendations")
+        .select("ext_id")
+        .eq("user_id", user.id)
+        .eq("scope", "movies")
+        .gte("shown_at", cutoff)
+        .limit(50);
+
+      if (shownData && shownData.length > 0) {
+        const extIds = shownData.map((r: { ext_id: string }) => r.ext_id);
+        // TMDB'den title'ları çöz (movies tablosundan)
+        try {
+          const { data: movieTitles } = await adminSb
+            .from("movies")
+            .select("title")
+            .in("tmdb_id", extIds);
+          if (movieTitles && movieTitles.length > 0) {
+            recentlyShownTitles = movieTitles.map((m: { title: string }) => m.title).filter(Boolean);
+          }
+        } catch {
+          // title resolve başarısız — fallback
+        }
+        // Fallback: title resolve başarısız olduysa ext_id listesi kullan
+        if (recentlyShownTitles.length === 0) {
+          recentlyShownTitles = extIds.slice(0, 50);
+        }
+      }
+    } catch {
+      // shown_recommendations sorgusu başarısız — sessizce devam et
+    }
+  }
+
   const dnaContext = userDNA
     ? `
 Atmosfer: ${userDNA.atmosphere.join(", ")}
@@ -141,13 +182,17 @@ Sinematografi: ${userDNA.cinematography.join(", ")}
 Tempo: ${userDNA.pacing}/10, Ruh Hali: ${userDNA.mood}/10, Karmaşıklık: ${userDNA.complexity}/10`
     : "Kullanıcının henüz analiz edilmiş DNA profili yok. Sadece sevdiği filmlere dayanarak zevkini tahmin et.";
 
+  const shownExclusionNote = recentlyShownTitles.length > 0
+    ? `\nASLA bu filmleri önerme (son 30 günde zaten gösterildi):\n${recentlyShownTitles.slice(0, 50).join(", ")}\n`
+    : "";
+
   const prompt = `Sen uzman bir sinema küratörüsün. Kullanıcıya birbirinden tamamen farklı (ana akım, kült, bağımsız, uluslararası), daha önce önerilmemiş 12 harika FİLM önermelisin.
 
 KULLANICI PROFİLİ:
 ${dnaContext}
 
 Kullanıcının En Sevdiği Filmler: ${favoriteMovies.length > 0 ? favoriteMovies.join(", ") : "Henüz yok. Yukarıdaki DNA'ya tam uyan başyapıtlar öner."}
-
+${shownExclusionNote}
 ÖNEMLİ KURALLAR:
 1. Her seferinde FARKLI filmler öner. Sürekli popüler olan aynı 10 filmi önerme. Ufuk açıcı ol. Dışlanacak ID'lerle ilgilenme, sadece çok taze öneriler sun.
 2. Filmlerin orijinal (İngilizce/Yerel) adlarını kullan.
@@ -166,8 +211,13 @@ Format:
   // FAZ 6-A: İlk seed TMDB ID'si Trakt için kullanılır (tek bir seed yeterli, limit 5).
   const traktSeedId = seedTmdbIds[0];
 
-  // ─── PARALEL: Gemini + TMDB recommendations + TMDB similar + Trakt related ─
-  const [aiSuggestionsResult, tmdbRecsResult, tmdbSimilarResult, traktRecsResult] =
+  // Wave 18: helper — "2023-01-15" → 2023 | null
+  function parseYear(d?: string): number | null {
+    return d ? Number(d.slice(0, 4)) || null : null;
+  }
+
+  // ─── PARALEL: Gemini + TMDB recommendations + TMDB similar + Trakt related + TMDB discover keywords + Trakt trending + Trakt popular ─
+  const [aiSuggestionsResult, tmdbRecsResult, tmdbSimilarResult, traktRecsResult, discoverKwResult, traktTrendingResult, traktPopularResult] =
     await Promise.allSettled([
       callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
         .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
@@ -183,12 +233,110 @@ Format:
       traktSeedId !== undefined
         ? getTraktRelatedByTmdbId(traktSeedId, "movie", 5).catch(() => [])
         : Promise.resolve([]),
+
+      // Wave 18: TMDB /discover/movie ile keyword-driven 5. kaynak
+      (async (): Promise<DiscoverResponseMovie[]> => {
+        try {
+          const topKeywords = await getUserTopKeywords(user.id, "movies", 30);
+          if (topKeywords.length === 0) return [];
+          const keywordIds = topKeywords.slice(0, 8).map((k) => k.id).join("|");
+          const items = await getTmdbDiscover({
+            withKeywords: keywordIds,
+            voteCountGte: 100,
+            voteAverageGte: 6.5,
+            sortBy: "vote_average.desc",
+            scope: "movie",
+          });
+          return items
+            .slice(0, 12)
+            .filter((item) => item.poster_path && !excludeSet.has(item.id))
+            .map((item) => ({
+              tmdbId: item.id,
+              title: item.title ?? item.name ?? "",
+              posterUrl: `${TMDB_IMG}${item.poster_path}`,
+              year: String(parseYear(item.release_date ?? item.first_air_date) ?? ""),
+              overview: item.overview,
+              reason: "DNA keyword eşleşmesi: yüksek puan verdiğin filmlerin ortak temalarına göre seçildi.",
+              source: "tmdb-discover-keywords" as const,
+            }));
+        } catch (e) {
+          console.warn("[discover-keywords] failed", e);
+          return [];
+        }
+      })(),
+
+      // W19: Trakt trending — 6. paralel kaynak
+      (async (): Promise<DiscoverResponseMovie[]> => {
+        try {
+          const items = await getTraktTrendingMovies({ limit: 6 });
+          const results: DiscoverResponseMovie[] = [];
+          await Promise.all(
+            items
+              .filter((m) => typeof m.tmdbId === "number")
+              .map(async (m) => {
+                const tmdbId = m.tmdbId as number;
+                if (excludeSet.has(tmdbId)) return;
+                const url = `${TMDB_BASE}/movie/${tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
+                const data = await fetchJson(url);
+                if (!data || !data.poster_path) return;
+                results.push({
+                  tmdbId,
+                  title: data.title || data.original_title || m.title,
+                  posterUrl: `${TMDB_IMG}${data.poster_path}`,
+                  year: (data.release_date || String(m.year || ""))?.split("-")[0] || "",
+                  overview: data.overview || "",
+                  reason: "Trakt trending: şu an en çok izlenen filmler arasında.",
+                  source: "trakt-trending" as const,
+                });
+              })
+          );
+          return results;
+        } catch (e) {
+          console.warn("[trakt-trending] failed", e);
+          return [];
+        }
+      })(),
+
+      // W19: Trakt popular — 7. paralel kaynak
+      (async (): Promise<DiscoverResponseMovie[]> => {
+        try {
+          const items = await getTraktPopularMovies({ limit: 4 });
+          const results: DiscoverResponseMovie[] = [];
+          await Promise.all(
+            items
+              .filter((m) => typeof m.tmdbId === "number")
+              .map(async (m) => {
+                const tmdbId = m.tmdbId as number;
+                if (excludeSet.has(tmdbId)) return;
+                const url = `${TMDB_BASE}/movie/${tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
+                const data = await fetchJson(url);
+                if (!data || !data.poster_path) return;
+                results.push({
+                  tmdbId,
+                  title: data.title || data.original_title || m.title,
+                  posterUrl: `${TMDB_IMG}${data.poster_path}`,
+                  year: (data.release_date || String(m.year || ""))?.split("-")[0] || "",
+                  overview: data.overview || "",
+                  reason: "Trakt popular: Trakt topluluğunun en beğendiği filmler.",
+                  source: "trakt-popular" as const,
+                });
+              })
+          );
+          return results;
+        } catch (e) {
+          console.warn("[trakt-popular] failed", e);
+          return [];
+        }
+      })(),
     ]);
 
   const aiSuggestions = aiSuggestionsResult.status === "fulfilled" ? aiSuggestionsResult.value : [];
   const tmdbRecsItems = tmdbRecsResult.status === "fulfilled" ? tmdbRecsResult.value : [];
   const tmdbSimilarItems = tmdbSimilarResult.status === "fulfilled" ? tmdbSimilarResult.value : [];
   const traktRawItems = traktRecsResult.status === "fulfilled" ? traktRecsResult.value : [];
+  const discoverKwMovies: DiscoverResponseMovie[] = discoverKwResult.status === "fulfilled" ? discoverKwResult.value : [];
+  const traktTrendingMovies: DiscoverResponseMovie[] = traktTrendingResult.status === "fulfilled" ? traktTrendingResult.value : [];
+  const traktPopularMovies: DiscoverResponseMovie[] = traktPopularResult.status === "fulfilled" ? traktPopularResult.value : [];
 
   if (aiSuggestions.length === 0 && tmdbRecsItems.length === 0 && tmdbSimilarItems.length === 0) {
     return NextResponse.json(
@@ -259,10 +407,16 @@ Format:
     ...recsMovies.slice(0, 3),
     ...traktMovies.slice(0, 2),
     ...similarMovies.slice(0, 3),
+    ...discoverKwMovies.slice(0, 2),
+    ...traktTrendingMovies.slice(0, 2),
+    ...traktPopularMovies.slice(0, 2),
     ...geminiMovies.slice(6),
     ...recsMovies.slice(3),
     ...traktMovies.slice(2),
     ...similarMovies.slice(3),
+    ...discoverKwMovies.slice(2),
+    ...traktTrendingMovies.slice(2),
+    ...traktPopularMovies.slice(2),
   ];
 
   for (const m of interleave) {
@@ -310,6 +464,9 @@ Format:
     "tmdb-recs": "external",
     "tmdb-similar": "external",
     "trakt-related": "external",
+    "tmdb-discover-keywords": "external",
+    "trakt-trending": "external",
+    "trakt-popular": "external",
   };
 
   const variant = assignVariant(user.id);
@@ -321,6 +478,12 @@ Format:
         ? recsMovies
         : m.source === "trakt-related"
         ? traktMovies
+        : m.source === "tmdb-discover-keywords"
+        ? discoverKwMovies
+        : m.source === "trakt-trending"
+        ? traktTrendingMovies
+        : m.source === "trakt-popular"
+        ? traktPopularMovies
         : similarMovies;
     const extRankInPool = !isAi
       ? extPool.findIndex((t) => t.tmdbId === m.tmdbId)
@@ -360,6 +523,9 @@ Format:
     "tmdb-recs": "external",
     "tmdb-similar": "external",
     "trakt-related": "external",
+    "tmdb-discover-keywords": "external",
+    "trakt-trending": "external",
+    "trakt-popular": "external",
   };
   void logRecommendationEventsBatch(
     final.map((item, rank) => ({

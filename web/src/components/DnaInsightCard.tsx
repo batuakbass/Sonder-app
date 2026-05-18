@@ -141,6 +141,7 @@ export interface DnaInsightCardProps {
   type: "movie" | "series";
   title?: string;
   compact?: boolean;
+  theme?: "light" | "dark"; // default "light" (curator default)
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -149,6 +150,7 @@ export default function DnaInsightCard({
   type,
   title,
   compact = false,
+  theme = "light",
 }: DnaInsightCardProps) {
   if (!dna) return null;
 
@@ -159,13 +161,26 @@ export default function DnaInsightCard({
   const cinematography = dna.cinematography || [];
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3">
+    <div
+      className={`flex flex-col gap-3 rounded-xl border p-3 ${
+        theme === "dark"
+          ? "bg-white/5 border-white/10 text-white/90"
+          : "border-[#E5E7EB] bg-[#F8F9FA]"
+      }`}
+    >
       {/* Header */}
       <div className="flex items-center gap-1.5">
-        <span className="font-sans text-[9px] tracking-[0.14em] uppercase text-[#9CA3AF] flex-1">
+        <span
+          className={`font-sans text-[9px] tracking-[0.14em] uppercase flex-1 ${
+            theme === "dark" ? "text-white/60" : "text-[#9CA3AF]"
+          }`}
+        >
           {title || "DNA Analizi"}
         </span>
-        <span className="material-symbols-outlined text-[#9CA3AF]" style={{ fontSize: 14 }}>
+        <span
+          className={`material-symbols-outlined ${theme === "dark" ? "text-white/60" : "text-[#9CA3AF]"}`}
+          style={{ fontSize: 14 }}
+        >
           info
         </span>
       </div>
@@ -192,15 +207,30 @@ export default function DnaInsightCard({
       {/* Anchor karşılaştırma paneli */}
       {!compact && (
         <details className="group">
-          <summary className="cursor-pointer list-none flex items-center gap-1.5 text-[#6B7280] hover:text-[#374151] transition-colors select-none">
+          <summary
+            className={`cursor-pointer list-none flex items-center gap-1.5 transition-colors select-none ${
+              theme === "dark"
+                ? "text-white/60 hover:text-white/90"
+                : "text-[#6B7280] hover:text-[#374151]"
+            }`}
+          >
             <span className="material-symbols-outlined text-[14px] transition-transform group-open:rotate-90">
               chevron_right
             </span>
             <span className="font-sans text-[10px] tracking-wide">Anchor&apos;larla karşılaştır</span>
           </summary>
-          <div className="mt-2 flex flex-col gap-1 pl-1">
+          <div
+            className={`mt-2 flex flex-col gap-1 pl-1 rounded-lg p-2 ${
+              theme === "dark" ? "bg-black/30" : ""
+            }`}
+          >
             {ALL_AXES.map((axis) => (
-              <p key={axis} className="font-sans text-[8px] text-[#374151] leading-relaxed">
+              <p
+                key={axis}
+                className={`font-sans text-[8px] leading-relaxed ${
+                  theme === "dark" ? "text-white/75" : "text-[#374151]"
+                }`}
+              >
                 {buildComparisonLine(dna, axis)}
               </p>
             ))}
@@ -210,7 +240,11 @@ export default function DnaInsightCard({
 
       {/* Tag clouds */}
       {(atmosphere.length > 0 || themes.length > 0 || cinematography.length > 0) && (
-        <div className="flex flex-col gap-2 border-t border-[#E5E7EB] pt-2">
+        <div
+          className={`flex flex-col gap-2 border-t pt-2 ${
+            theme === "dark" ? "border-white/15" : "border-[#E5E7EB]"
+          }`}
+        >
           <TagCloud type="atmosphere" tags={atmosphere} />
           <TagCloud type="themes" tags={themes} />
           <TagCloud type="cinematography" tags={cinematography} />

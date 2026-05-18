@@ -4,7 +4,8 @@ export type JobKind =
   | "profile-aggregate"
   | "recompute-persons"
   | "backfill-row"
-  | "dna-batch";
+  | "dna-batch"
+  | "library-enrichment";
 
 export type JobStatus = "queued" | "running" | "success" | "failed";
 

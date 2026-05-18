@@ -3,14 +3,15 @@
  *
  * Bir candidate item için tüm sinyalleri formül üzerinden harmanlar.
  *
- * Plan formülü (kullanıcı dengelemeye karar verebilir):
- *   finalScore = 0.25 * embedding_similarity(item, user_centroid)
- *              + 0.20 * person_signature_similarity
- *              + 0.15 * cross_domain_signal
- *              + 0.15 * cf_score
- *              + 0.10 * external_api_score
- *              + 0.10 * ai_curation_score
- *              + 0.05 * novelty_boost
+ * Plan formülü (W19: decadeMatch eklendi, diğer ağırlıklar orantılı düşürüldü):
+ *   finalScore = 0.22 * embedding_similarity(item, user_centroid)
+ *              + 0.18 * person_signature_similarity
+ *              + 0.14 * cross_domain_signal
+ *              + 0.14 * cf_score
+ *              + 0.09 * external_api_score
+ *              + 0.09 * ai_curation_score
+ *              + 0.04 * novelty_boost
+ *              + 0.10 * decade_match   // W19: decadeMatch added (weight 0.10). Other weights proportionally reduced.
  *
  * Tüm sinyaller 0-1 normalize. Default 0 (sinyal yoksa katkı yok ama oran düşmez —
  * yine de relatif sıralama anlamlı).
@@ -42,6 +43,9 @@ export interface HybridScoreInput {
 
   /** User'ın history'sinden uzaklık (0-1). 1 = tamamen yeni domain/tag. */
   novelty?: number;
+
+  /** W19: Kullanıcının decade dağılımından gelen eğilim skoru (0-1). 0.5 = nötr. */
+  decadeMatch?: number;
 }
 
 export interface HybridScoreWeights {
@@ -52,16 +56,21 @@ export interface HybridScoreWeights {
   external: number;
   ai: number;
   novelty: number;
+  // W19: decadeMatch added (weight 0.10). Other weights proportionally reduced.
+  decadeMatch: number;
 }
 
+// W19: decadeMatch added (weight 0.10). Other weights proportionally reduced.
+// Sum: 0.22+0.18+0.14+0.14+0.09+0.09+0.04+0.10 = 1.00
 export const DEFAULT_WEIGHTS: HybridScoreWeights = {
-  embedding: 0.25,
-  person: 0.20,
-  crossDomain: 0.15,
-  cf: 0.15,
-  external: 0.10,
-  ai: 0.10,
-  novelty: 0.05,
+  embedding: 0.22,
+  person: 0.18,
+  crossDomain: 0.14,
+  cf: 0.14,
+  external: 0.09,
+  ai: 0.09,
+  novelty: 0.04,
+  decadeMatch: 0.10,
 };
 
 /** Cosine (-1..1) → similarity (0..1). */
@@ -75,6 +84,21 @@ function cosineNorm(a?: number[], b?: number[]): number {
 function clamp01(x: number | undefined): number {
   if (typeof x !== "number" || Number.isNaN(x)) return 0;
   return Math.max(0, Math.min(1, x));
+}
+
+/**
+ * W19: Decade match score helper.
+ * User'ın decade dağılımından (Record<"1970s"|..., number>) bu item'ın decade'ini arar.
+ * Dağılım normalize edilmiş (0-1 aralığı) bekler. Sinyal yoksa 0.5 (nötr) döner.
+ */
+export function decadeMatchScore(
+  itemYear: number | null | undefined,
+  userDecadeDist: Record<string, number> | null | undefined,
+): number {
+  if (!itemYear || !userDecadeDist) return 0.5;
+  const decade = `${Math.floor(itemYear / 10) * 10}s`;
+  const raw = userDecadeDist[decade];
+  return raw !== undefined ? Math.max(0, Math.min(1, raw)) : 0;
 }
 
 /**
@@ -94,7 +118,8 @@ export function hybridScore(
     weights.cf * clamp01(input.cfScore) +
     weights.external * clamp01(input.externalScore) +
     weights.ai * clamp01(input.aiCurationScore) +
-    weights.novelty * clamp01(input.novelty);
+    weights.novelty * clamp01(input.novelty) +
+    (weights.decadeMatch ?? 0) * clamp01(input.decadeMatch ?? 0.5);
 
   return Math.max(0, Math.min(1, sum));
 }
@@ -113,6 +138,7 @@ export function hybridScoreBreakdown(
     external: weights.external * clamp01(input.externalScore),
     ai: weights.ai * clamp01(input.aiCurationScore),
     novelty: weights.novelty * clamp01(input.novelty),
+    decadeMatch: (weights.decadeMatch ?? 0) * clamp01(input.decadeMatch ?? 0.5),
   };
   const final = Object.values(components).reduce((a, b) => a + b, 0);
   return { final: Math.max(0, Math.min(1, final)), components };
@@ -127,11 +153,11 @@ export function hybridScoreBreakdown(
 export const WEIGHTS_BY_VARIANT: Record<string, HybridScoreWeights> = {
   pure_ai: {
     embedding: 0, person: 0, crossDomain: 0, cf: 0,
-    external: 0.10, ai: 0.85, novelty: 0.05,
+    external: 0.10, ai: 0.80, novelty: 0.05, decadeMatch: 0.05,
   },
   hybrid_v1: {
-    embedding: 0.30, person: 0, crossDomain: 0, cf: 0,
-    external: 0.20, ai: 0.40, novelty: 0.10,
+    embedding: 0.27, person: 0, crossDomain: 0, cf: 0,
+    external: 0.18, ai: 0.36, novelty: 0.09, decadeMatch: 0.10,
   },
   hybrid_full: DEFAULT_WEIGHTS,
 };

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 import { getSpotifyAccessToken } from "@/lib/spotify-auth";
+import { spotifyFetchWithRetry } from "@/lib/external/spotify";
 
 export const maxDuration = 55;
 
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
   const timeRange: TimeRange =
     rawRange === "medium_term" || rawRange === "long_term" ? rawRange : "short_term";
 
-  const topRes = await fetch(
+  const topRes = await spotifyFetchWithRetry(
     `https://api.spotify.com/v1/me/top/tracks?time_range=${timeRange}&limit=10`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );

@@ -5,6 +5,7 @@
 import { acquireSlot } from "./throttle";
 import { isOpen, recordSuccess, recordFailure } from "./circuitBreaker";
 import { validateSchema, recordDrift } from "./schemaDrift";
+import { cacheOrFetch } from "@/lib/cache/external";
 
 // Spotify audio-features için beklenen şema
 const AUDIO_FEATURES_EXPECTATION = {
@@ -55,6 +56,39 @@ function spotifyHeaders(accessToken: string): HeadersInit {
   };
 }
 
+// Retry wrapper for transient Spotify errors (503, 502, 504, 429).
+// Exported so route handlers can reuse it without duplicating backoff logic.
+// 401 is returned immediately — caller's auth flow handles token refresh.
+export async function spotifyFetchWithRetry(
+  url: string,
+  opts: RequestInit,
+  retries = 3
+): Promise<Response> {
+  for (let i = 0; i < retries; i++) {
+    const res = await fetch(url, opts);
+    if (res.status === 401) {
+      // Token expired — return immediately so caller can refresh and retry
+      return res;
+    }
+    if (
+      res.status === 503 ||
+      res.status === 429 ||
+      res.status === 502 ||
+      res.status === 504
+    ) {
+      const retryAfter = res.headers.get("retry-after");
+      const delay = retryAfter
+        ? Math.min(Number(retryAfter) * 1000, 8000)
+        : Math.min(1000 * 2 ** i, 8000);
+      await new Promise<void>((r) => setTimeout(r, delay));
+      continue;
+    }
+    return res;
+  }
+  // All retries exhausted — last attempt
+  return fetch(url, opts);
+}
+
 // GET /v1/recommendations — Spotify'ın kendi öneri motoru
 // Seeds: max 5 toplam (artistIds + trackIds + genres ≤ 5)
 // Targets: opsiyonel mood/audio anchors
@@ -101,7 +135,7 @@ export async function getSpotifyRecommendations(
       if (targets.acousticness !== undefined) params.set("target_acousticness", String(targets.acousticness));
     }
 
-    const res = await fetch(`${BASE_URL}/recommendations?${params.toString()}`, {
+    const res = await spotifyFetchWithRetry(`${BASE_URL}/recommendations?${params.toString()}`, {
       headers: spotifyHeaders(accessToken),
       signal: AbortSignal.timeout(8000),
     });
@@ -155,7 +189,7 @@ export async function getSpotifyAudioFeatures(
       if (!ok) continue;
       const params = new URLSearchParams({ ids: chunk.join(",") });
 
-      const res = await fetch(`${BASE_URL}/audio-features?${params.toString()}`, {
+      const res = await spotifyFetchWithRetry(`${BASE_URL}/audio-features?${params.toString()}`, {
         headers: spotifyHeaders(accessToken),
         signal: AbortSignal.timeout(8000),
       });
@@ -219,39 +253,45 @@ export async function getRelatedArtists(
   artistId: string
 ): Promise<SpotifyArtist[]> {
   if (isOpen('spotify')) return [];
-  try {
-    const ok = await acquireSlot("spotify", 3000);
-    if (!ok) return [];
-    const res = await fetch(`${BASE_URL}/artists/${encodeURIComponent(artistId)}/related-artists`, {
-      headers: spotifyHeaders(accessToken),
-      signal: AbortSignal.timeout(8000),
-    });
 
-    if (!res.ok) {
-      if (res.status >= 500 || res.status === 429) {
+  return cacheOrFetch(
+    { source: "spotify", key: `related-artists:${artistId}`, ttlSeconds: 24 * 3600 },
+    async () => {
+      try {
+        const ok = await acquireSlot("spotify", 3000);
+        if (!ok) return [];
+        const res = await spotifyFetchWithRetry(`${BASE_URL}/artists/${encodeURIComponent(artistId)}/related-artists`, {
+          headers: spotifyHeaders(accessToken),
+          signal: AbortSignal.timeout(8000),
+        });
+
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            recordFailure('spotify');
+          }
+          return [];
+        }
+
+        const data = (await res.json()) as unknown;
+
+        if (
+          typeof data !== "object" ||
+          data === null ||
+          !("artists" in data) ||
+          !Array.isArray((data as Record<string, unknown>).artists)
+        ) {
+          recordSuccess('spotify');
+          return [];
+        }
+
+        recordSuccess('spotify');
+        return (data as { artists: SpotifyArtist[] }).artists;
+      } catch {
         recordFailure('spotify');
+        return [];
       }
-      return [];
-    }
-
-    const data = (await res.json()) as unknown;
-
-    if (
-      typeof data !== "object" ||
-      data === null ||
-      !("artists" in data) ||
-      !Array.isArray((data as Record<string, unknown>).artists)
-    ) {
-      recordSuccess('spotify');
-      return [];
-    }
-
-    recordSuccess('spotify');
-    return (data as { artists: SpotifyArtist[] }).artists;
-  } catch {
-    recordFailure('spotify');
-    return [];
-  }
+    },
+  );
 }
 
 // GET /v1/search?type=artist — name → artist ID lookup, returns best match or null
@@ -260,55 +300,61 @@ export async function searchSpotifyArtist(
   artistName: string
 ): Promise<SpotifyArtist | null> {
   if (isOpen('spotify')) return null;
-  try {
-    const ok = await acquireSlot("spotify", 3000);
-    if (!ok) return null;
-    const params = new URLSearchParams({
-      q: artistName,
-      type: "artist",
-      limit: "1",
-    });
 
-    const res = await fetch(`${BASE_URL}/search?${params.toString()}`, {
-      headers: spotifyHeaders(accessToken),
-      signal: AbortSignal.timeout(8000),
-    });
+  return cacheOrFetch(
+    { source: "spotify", key: `search-artist:${artistName}`, ttlSeconds: 24 * 3600 },
+    async () => {
+      try {
+        const ok = await acquireSlot("spotify", 3000);
+        if (!ok) return null;
+        const params = new URLSearchParams({
+          q: artistName,
+          type: "artist",
+          limit: "1",
+        });
 
-    if (!res.ok) {
-      if (res.status >= 500 || res.status === 429) {
+        const res = await spotifyFetchWithRetry(`${BASE_URL}/search?${params.toString()}`, {
+          headers: spotifyHeaders(accessToken),
+          signal: AbortSignal.timeout(8000),
+        });
+
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            recordFailure('spotify');
+          }
+          return null;
+        }
+
+        const data = (await res.json()) as unknown;
+
+        if (
+          typeof data !== "object" ||
+          data === null ||
+          !("artists" in data)
+        ) {
+          recordSuccess('spotify');
+          return null;
+        }
+
+        const artists = (data as Record<string, unknown>).artists;
+
+        if (
+          typeof artists !== "object" ||
+          artists === null ||
+          !("items" in artists) ||
+          !Array.isArray((artists as Record<string, unknown>).items)
+        ) {
+          recordSuccess('spotify');
+          return null;
+        }
+
+        const items = (artists as { items: SpotifyArtist[] }).items;
+        recordSuccess('spotify');
+        return items.length > 0 ? items[0] : null;
+      } catch {
         recordFailure('spotify');
+        return null;
       }
-      return null;
-    }
-
-    const data = (await res.json()) as unknown;
-
-    if (
-      typeof data !== "object" ||
-      data === null ||
-      !("artists" in data)
-    ) {
-      recordSuccess('spotify');
-      return null;
-    }
-
-    const artists = (data as Record<string, unknown>).artists;
-
-    if (
-      typeof artists !== "object" ||
-      artists === null ||
-      !("items" in artists) ||
-      !Array.isArray((artists as Record<string, unknown>).items)
-    ) {
-      recordSuccess('spotify');
-      return null;
-    }
-
-    const items = (artists as { items: SpotifyArtist[] }).items;
-    recordSuccess('spotify');
-    return items.length > 0 ? items[0] : null;
-  } catch {
-    recordFailure('spotify');
-    return null;
-  }
+    },
+  );
 }

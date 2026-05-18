@@ -8,6 +8,7 @@ import LetterboxdImpactCard from "./LetterboxdImpactCard";
 import CrossDomainBridge from "./CrossDomainBridge";
 import TasteStatement from "./TasteStatement";
 import TagCloud from "@/components/TagCloud";
+import StreamingPreferencesCard from "./StreamingPreferencesCard";
 
 type Scope = "movies" | "series" | "music" | "cross-domain";
 
@@ -125,6 +126,7 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
               />
             </div>
           )}
+          <StreamingPreferencesCard />
         </div>
       ) : (
         <div className="text-white/50">Profil verisi yüklenemedi.</div>

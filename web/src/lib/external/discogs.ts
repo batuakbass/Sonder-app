@@ -6,6 +6,7 @@
 
 import { acquireSlot } from "./throttle";
 import { withCircuitBreaker } from "./circuitBreaker";
+import { cacheOrFetch } from "@/lib/cache/external";
 
 const BASE = "https://api.discogs.com";
 
@@ -68,80 +69,83 @@ export async function searchDiscogs(
 > {
   if (!query) return [];
 
-  return withCircuitBreaker(
-    "discogs",
-    async () => {
-      const ok = await acquireSlot("discogs", 3000);
-      if (!ok) return [];
+  return cacheOrFetch(
+    { source: "discogs", key: `search-${type}:${encodeURIComponent(query)}:limit=${limit}`, ttlSeconds: 7 * 24 * 3600 },
+    () => withCircuitBreaker(
+      "discogs",
+      async () => {
+        const ok = await acquireSlot("discogs", 3000);
+        if (!ok) return [];
 
-      const params = new URLSearchParams({
-        q: query,
-        type,
-        per_page: String(Math.min(limit, 100)),
-      });
-
-      const res = await fetch(
-        `${BASE}/database/search?${params.toString()}`,
-        {
-          headers: discogsHeaders(),
-          signal: AbortSignal.timeout(8000),
-          next: { revalidate: 86400 },
-        } as RequestInit,
-      );
-
-      if (!res.ok) return [];
-
-      const data: unknown = await res.json();
-
-      // Yanıt yapısı: { results: [{ id, title, type, year, genre, style }] }
-      if (!isRecord(data)) return [];
-
-      const results = data["results"];
-      if (!Array.isArray(results)) return [];
-
-      const output: Array<{
-        id: number;
-        title: string;
-        type: string;
-        year?: number;
-        genre?: string[];
-        style?: string[];
-      }> = [];
-
-      for (const item of results) {
-        if (!isRecord(item)) continue;
-
-        const id = num(item["id"]);
-        if (id === undefined) continue;
-
-        const title = str(item["title"]) ?? "";
-        const itemType = str(item["type"]) ?? type;
-
-        // year API'den string veya number olarak gelebilir.
-        const yearRaw = item["year"];
-        let year: number | undefined;
-        if (typeof yearRaw === "number") {
-          year = yearRaw;
-        } else if (typeof yearRaw === "string" && yearRaw.length > 0) {
-          const parsed = parseInt(yearRaw, 10);
-          if (!isNaN(parsed)) year = parsed;
-        }
-
-        output.push({
-          id,
-          title,
-          type: itemType,
-          year,
-          genre: strArray(item["genre"]),
-          style: strArray(item["style"]),
+        const params = new URLSearchParams({
+          q: query,
+          type,
+          per_page: String(Math.min(limit, 100)),
         });
 
-        if (output.length >= limit) break;
-      }
+        const res = await fetch(
+          `${BASE}/database/search?${params.toString()}`,
+          {
+            headers: discogsHeaders(),
+            signal: AbortSignal.timeout(8000),
+            next: { revalidate: 86400 },
+          } as RequestInit,
+        );
 
-      return output;
-    },
-    [],
+        if (!res.ok) return [];
+
+        const data: unknown = await res.json();
+
+        // Yanıt yapısı: { results: [{ id, title, type, year, genre, style }] }
+        if (!isRecord(data)) return [];
+
+        const results = data["results"];
+        if (!Array.isArray(results)) return [];
+
+        const output: Array<{
+          id: number;
+          title: string;
+          type: string;
+          year?: number;
+          genre?: string[];
+          style?: string[];
+        }> = [];
+
+        for (const item of results) {
+          if (!isRecord(item)) continue;
+
+          const id = num(item["id"]);
+          if (id === undefined) continue;
+
+          const title = str(item["title"]) ?? "";
+          const itemType = str(item["type"]) ?? type;
+
+          // year API'den string veya number olarak gelebilir.
+          const yearRaw = item["year"];
+          let year: number | undefined;
+          if (typeof yearRaw === "number") {
+            year = yearRaw;
+          } else if (typeof yearRaw === "string" && yearRaw.length > 0) {
+            const parsed = parseInt(yearRaw, 10);
+            if (!isNaN(parsed)) year = parsed;
+          }
+
+          output.push({
+            id,
+            title,
+            type: itemType,
+            year,
+            genre: strArray(item["genre"]),
+            style: strArray(item["style"]),
+          });
+
+          if (output.length >= limit) break;
+        }
+
+        return output;
+      },
+      [],
+    ),
   );
 }
 
@@ -160,60 +164,63 @@ export async function getDiscogsRelease(releaseId: number): Promise<{
 } | null> {
   if (!releaseId) return null;
 
-  return withCircuitBreaker(
-    "discogs",
-    async () => {
-      const ok = await acquireSlot("discogs", 3000);
-      if (!ok) return null;
+  return cacheOrFetch(
+    { source: "discogs", key: `release:${releaseId}`, ttlSeconds: 7 * 24 * 3600 },
+    () => withCircuitBreaker(
+      "discogs",
+      async () => {
+        const ok = await acquireSlot("discogs", 3000);
+        if (!ok) return null;
 
-      const res = await fetch(
-        `${BASE}/releases/${encodeURIComponent(releaseId)}`,
-        {
-          headers: discogsHeaders(),
-          signal: AbortSignal.timeout(8000),
-          next: { revalidate: 86400 },
-        } as RequestInit,
-      );
+        const res = await fetch(
+          `${BASE}/releases/${encodeURIComponent(releaseId)}`,
+          {
+            headers: discogsHeaders(),
+            signal: AbortSignal.timeout(8000),
+            next: { revalidate: 86400 },
+          } as RequestInit,
+        );
 
-      if (!res.ok) return null;
+        if (!res.ok) return null;
 
-      const data: unknown = await res.json();
-      if (!isRecord(data)) return null;
+        const data: unknown = await res.json();
+        if (!isRecord(data)) return null;
 
-      const id = num(data["id"]) ?? releaseId;
-      const title = str(data["title"]) ?? "";
+        const id = num(data["id"]) ?? releaseId;
+        const title = str(data["title"]) ?? "";
 
-      // year bazen eksik olabilir.
-      const yearRaw = data["year"];
-      let year: number | undefined;
-      if (typeof yearRaw === "number") {
-        year = yearRaw;
-      } else if (typeof yearRaw === "string" && yearRaw.length > 0) {
-        const parsed = parseInt(yearRaw, 10);
-        if (!isNaN(parsed)) year = parsed;
-      }
-
-      const genres = strArray(data["genres"]) ?? [];
-      const styles = strArray(data["styles"]) ?? [];
-
-      // Parça listesi: [{ position, title, duration }]
-      const tracklistRaw = data["tracklist"];
-      const tracklist: Array<{ position: string; title: string; duration?: string }> = [];
-
-      if (Array.isArray(tracklistRaw)) {
-        for (const track of tracklistRaw) {
-          if (!isRecord(track)) continue;
-          tracklist.push({
-            position: str(track["position"]) ?? "",
-            title: str(track["title"]) ?? "",
-            duration: str(track["duration"]),
-          });
+        // year bazen eksik olabilir.
+        const yearRaw = data["year"];
+        let year: number | undefined;
+        if (typeof yearRaw === "number") {
+          year = yearRaw;
+        } else if (typeof yearRaw === "string" && yearRaw.length > 0) {
+          const parsed = parseInt(yearRaw, 10);
+          if (!isNaN(parsed)) year = parsed;
         }
-      }
 
-      return { id, title, year, genres, styles, tracklist };
-    },
-    null,
+        const genres = strArray(data["genres"]) ?? [];
+        const styles = strArray(data["styles"]) ?? [];
+
+        // Parça listesi: [{ position, title, duration }]
+        const tracklistRaw = data["tracklist"];
+        const tracklist: Array<{ position: string; title: string; duration?: string }> = [];
+
+        if (Array.isArray(tracklistRaw)) {
+          for (const track of tracklistRaw) {
+            if (!isRecord(track)) continue;
+            tracklist.push({
+              position: str(track["position"]) ?? "",
+              title: str(track["title"]) ?? "",
+              duration: str(track["duration"]),
+            });
+          }
+        }
+
+        return { id, title, year, genres, styles, tracklist };
+      },
+      null,
+    ),
   );
 }
 
@@ -228,63 +235,66 @@ export async function getDiscogsArtistReleases(
 ): Promise<Array<{ id: number; title: string; year?: number; role: string }>> {
   if (!artistId) return [];
 
-  return withCircuitBreaker(
-    "discogs",
-    async () => {
-      const ok = await acquireSlot("discogs", 3000);
-      if (!ok) return [];
+  return cacheOrFetch(
+    { source: "discogs", key: `artist-releases:${artistId}:limit=${limit}`, ttlSeconds: 7 * 24 * 3600 },
+    () => withCircuitBreaker(
+      "discogs",
+      async () => {
+        const ok = await acquireSlot("discogs", 3000);
+        if (!ok) return [];
 
-      const params = new URLSearchParams({
-        per_page: String(Math.min(limit, 100)),
-      });
+        const params = new URLSearchParams({
+          per_page: String(Math.min(limit, 100)),
+        });
 
-      const res = await fetch(
-        `${BASE}/artists/${encodeURIComponent(artistId)}/releases?${params.toString()}`,
-        {
-          headers: discogsHeaders(),
-          signal: AbortSignal.timeout(8000),
-          next: { revalidate: 86400 },
-        } as RequestInit,
-      );
+        const res = await fetch(
+          `${BASE}/artists/${encodeURIComponent(artistId)}/releases?${params.toString()}`,
+          {
+            headers: discogsHeaders(),
+            signal: AbortSignal.timeout(8000),
+            next: { revalidate: 86400 },
+          } as RequestInit,
+        );
 
-      if (!res.ok) return [];
+        if (!res.ok) return [];
 
-      const data: unknown = await res.json();
+        const data: unknown = await res.json();
 
-      // Yanıt yapısı: { releases: [{ id, title, year, role, type, ... }] }
-      if (!isRecord(data)) return [];
+        // Yanıt yapısı: { releases: [{ id, title, year, role, type, ... }] }
+        if (!isRecord(data)) return [];
 
-      const releases = data["releases"];
-      if (!Array.isArray(releases)) return [];
+        const releases = data["releases"];
+        if (!Array.isArray(releases)) return [];
 
-      const result: Array<{ id: number; title: string; year?: number; role: string }> = [];
+        const result: Array<{ id: number; title: string; year?: number; role: string }> = [];
 
-      for (const item of releases) {
-        if (!isRecord(item)) continue;
+        for (const item of releases) {
+          if (!isRecord(item)) continue;
 
-        const id = num(item["id"]);
-        if (id === undefined) continue;
+          const id = num(item["id"]);
+          if (id === undefined) continue;
 
-        const title = str(item["title"]) ?? "";
-        const role = str(item["role"]) ?? "";
+          const title = str(item["title"]) ?? "";
+          const role = str(item["role"]) ?? "";
 
-        // year yine string veya number gelebilir.
-        const yearRaw = item["year"];
-        let year: number | undefined;
-        if (typeof yearRaw === "number") {
-          year = yearRaw;
-        } else if (typeof yearRaw === "string" && yearRaw.length > 0) {
-          const parsed = parseInt(yearRaw, 10);
-          if (!isNaN(parsed)) year = parsed;
+          // year yine string veya number gelebilir.
+          const yearRaw = item["year"];
+          let year: number | undefined;
+          if (typeof yearRaw === "number") {
+            year = yearRaw;
+          } else if (typeof yearRaw === "string" && yearRaw.length > 0) {
+            const parsed = parseInt(yearRaw, 10);
+            if (!isNaN(parsed)) year = parsed;
+          }
+
+          result.push({ id, title, year, role });
+
+          if (result.length >= limit) break;
         }
 
-        result.push({ id, title, year, role });
-
-        if (result.length >= limit) break;
-      }
-
-      return result;
-    },
-    [],
+        return result;
+      },
+      [],
+    ),
   );
 }

@@ -12,6 +12,25 @@ import RecommendationReasonModal, { ReasonModalItem } from "@/components/Recomme
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
 
+// Wave 17: Telemetry fire-and-forget helper
+function sendTelemetry(
+  action: "clicked" | "dismissed" | "rated",
+  item: { tmdbId: number; source?: string },
+  rating?: number,
+) {
+  fetch("/api/telemetry/recommendation", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action,
+      scope: "movies",
+      extId: String(item.tmdbId),
+      source: item.source ?? "external",
+      ...(rating !== undefined ? { rating } : {}),
+    }),
+  }).catch(() => {});
+}
+
 // ─── Arama arayüzü ────────────────────────────────────────────────────────────
 function SearchPanel({ onClose }: { onClose: () => void }) {
   const { addMovie } = useMovieStore();
@@ -652,13 +671,22 @@ function DiscoverGridCard({ item, onInfo }: { item: DiscoverMovieItem; onInfo?: 
             </div>
             <div className="flex flex-col gap-2 mt-auto pt-4 border-t border-white/10">
               <button
-                onClick={(e) => { e.stopPropagation(); addFromDiscover(item); setShowReason(false); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  sendTelemetry("clicked", item);
+                  addFromDiscover(item);
+                  setShowReason(false);
+                }}
                 className="w-full py-2 bg-white hover:bg-white/90 text-black rounded-xl text-[10px] uppercase tracking-wider font-bold shadow-lg transition-colors"
               >
                 Listeme Ekle
               </button>
               <button
-                onClick={(e) => { e.stopPropagation(); removeFromDiscoverQueue(item.tmdbId); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  sendTelemetry("dismissed", item);
+                  removeFromDiscoverQueue(item.tmdbId);
+                }}
                 className="w-full py-2 border border-white/30 hover:bg-white/10 text-white rounded-xl text-[10px] uppercase tracking-wider font-medium transition-colors"
               >
                 Gec
@@ -1057,13 +1085,19 @@ function DiscoverTab() {
                 {/* Action buttons */}
                 <div className="flex items-center gap-6">
                   <button
-                    onClick={() => removeFromDiscoverQueue(currentSwipeItem.tmdbId)}
+                    onClick={() => {
+                      sendTelemetry("dismissed", currentSwipeItem);
+                      removeFromDiscoverQueue(currentSwipeItem.tmdbId);
+                    }}
                     className="w-14 h-14 rounded-full border-2 border-rose-500/40 flex items-center justify-center text-rose-400 hover:bg-rose-500/10 transition-colors"
                   >
                     <span className="material-symbols-outlined text-[24px]">close</span>
                   </button>
                   <button
-                    onClick={() => addFromDiscover(currentSwipeItem)}
+                    onClick={() => {
+                      sendTelemetry("clicked", currentSwipeItem);
+                      addFromDiscover(currentSwipeItem);
+                    }}
                     className="w-16 h-16 rounded-full border-2 border-emerald-500/40 flex items-center justify-center text-emerald-400 hover:bg-emerald-500/10 transition-colors"
                   >
                     <span className="material-symbols-outlined text-[28px]">add</span>

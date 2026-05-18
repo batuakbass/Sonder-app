@@ -3,6 +3,7 @@
 
 import { acquireSlot } from "./throttle";
 import { isOpen, recordSuccess, recordFailure } from "./circuitBreaker";
+import { cacheOrFetch } from "@/lib/cache/external";
 
 const BASE = "https://musicbrainz.org/ws/2";
 
@@ -50,133 +51,145 @@ function str(v: unknown): string | undefined {
 // Search artist by name → return best match (MBID lookup)
 export async function searchMbArtist(name: string): Promise<MbArtist | null> {
   if (isOpen('musicbrainz')) return null;
-  try {
-    const ok = await acquireSlot("musicbrainz", 5000);
-    if (!ok) return null;
-    const url = `${BASE}/artist?query=artist:${encodeURIComponent(name)}&limit=1&fmt=json`;
-    const res = await fetch(url, {
-      headers: HEADERS,
-      signal: AbortSignal.timeout(8000),
-      next: { revalidate: 86400 },
-    } as RequestInit);
 
-    if (!res.ok) {
-      if (res.status >= 500 || res.status === 429) {
+  return cacheOrFetch(
+    { source: "musicbrainz", key: `search-artist:${name}`, ttlSeconds: 7 * 24 * 3600 },
+    async () => {
+      try {
+        const ok = await acquireSlot("musicbrainz", 5000);
+        if (!ok) return null;
+        const url = `${BASE}/artist?query=artist:${encodeURIComponent(name)}&limit=1&fmt=json`;
+        const res = await fetch(url, {
+          headers: HEADERS,
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        } as RequestInit);
+
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            recordFailure('musicbrainz');
+          }
+          return null;
+        }
+
+        const data: unknown = await res.json();
+        if (!isRecord(data)) {
+          recordSuccess('musicbrainz');
+          return null;
+        }
+
+        const artists = data["artists"];
+        if (!Array.isArray(artists) || artists.length === 0) {
+          recordSuccess('musicbrainz');
+          return null;
+        }
+
+        const a = artists[0];
+        if (!isRecord(a)) {
+          recordSuccess('musicbrainz');
+          return null;
+        }
+
+        const lifeSpan = isRecord(a["life-span"]) ? a["life-span"] : {};
+
+        recordSuccess('musicbrainz');
+        return {
+          id: str(a["id"]) ?? "",
+          name: str(a["name"]) ?? "",
+          sortName: str(a["sort-name"]) ?? "",
+          type: str(a["type"]),
+          country: str(a["country"]),
+          beginDate: str(lifeSpan["begin"]),
+          endDate: str(lifeSpan["end"]),
+        };
+      } catch {
         recordFailure('musicbrainz');
+        return null;
       }
-      return null;
-    }
-
-    const data: unknown = await res.json();
-    if (!isRecord(data)) {
-      recordSuccess('musicbrainz');
-      return null;
-    }
-
-    const artists = data["artists"];
-    if (!Array.isArray(artists) || artists.length === 0) {
-      recordSuccess('musicbrainz');
-      return null;
-    }
-
-    const a = artists[0];
-    if (!isRecord(a)) {
-      recordSuccess('musicbrainz');
-      return null;
-    }
-
-    const lifeSpan = isRecord(a["life-span"]) ? a["life-span"] : {};
-
-    recordSuccess('musicbrainz');
-    return {
-      id: str(a["id"]) ?? "",
-      name: str(a["name"]) ?? "",
-      sortName: str(a["sort-name"]) ?? "",
-      type: str(a["type"]),
-      country: str(a["country"]),
-      beginDate: str(lifeSpan["begin"]),
-      endDate: str(lifeSpan["end"]),
-    };
-  } catch {
-    recordFailure('musicbrainz');
-    return null;
-  }
+    },
+  );
 }
 
 // Get artist relationships (members, collaborators, influences)
 export async function getMbArtistRelations(mbid: string): Promise<MbRelation[]> {
   if (isOpen('musicbrainz')) return [];
-  try {
-    const ok = await acquireSlot("musicbrainz", 5000);
-    if (!ok) return [];
-    const url = `${BASE}/artist/${encodeURIComponent(mbid)}?inc=artist-rels+label-rels&fmt=json`;
-    const res = await fetch(url, {
-      headers: HEADERS,
-      signal: AbortSignal.timeout(8000),
-      next: { revalidate: 86400 },
-    } as RequestInit);
 
-    if (!res.ok) {
-      if (res.status >= 500 || res.status === 429) {
+  return cacheOrFetch(
+    { source: "musicbrainz", key: `artist-relations:${mbid}`, ttlSeconds: 7 * 24 * 3600 },
+    async () => {
+      try {
+        const ok = await acquireSlot("musicbrainz", 5000);
+        if (!ok) return [];
+        const url = `${BASE}/artist/${encodeURIComponent(mbid)}?inc=artist-rels+label-rels&fmt=json`;
+        const res = await fetch(url, {
+          headers: HEADERS,
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        } as RequestInit);
+
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            recordFailure('musicbrainz');
+          }
+          return [];
+        }
+
+        const data: unknown = await res.json();
+        if (!isRecord(data)) {
+          recordSuccess('musicbrainz');
+          return [];
+        }
+
+        const relations = data["relations"];
+        if (!Array.isArray(relations)) {
+          recordSuccess('musicbrainz');
+          return [];
+        }
+
+        const result: MbRelation[] = [];
+
+        for (const rel of relations) {
+          if (!isRecord(rel)) continue;
+
+          const targetType = str(rel["target-type"]);
+          if (targetType !== "artist" && targetType !== "label" && targetType !== "release-group") continue;
+
+          const direction = str(rel["direction"]);
+          if (direction !== "forward" && direction !== "backward") continue;
+
+          let targetId = "";
+          let targetName = "";
+
+          if (targetType === "artist" && isRecord(rel["artist"])) {
+            targetId = str(rel["artist"]["id"]) ?? "";
+            targetName = str(rel["artist"]["name"]) ?? "";
+          } else if (targetType === "label" && isRecord(rel["label"])) {
+            targetId = str(rel["label"]["id"]) ?? "";
+            targetName = str(rel["label"]["name"]) ?? "";
+          } else if (targetType === "release-group" && isRecord(rel["release-group"])) {
+            targetId = str(rel["release-group"]["id"]) ?? "";
+            targetName = str(rel["release-group"]["title"]) ?? "";
+          }
+
+          if (!targetId) continue;
+
+          result.push({
+            type: str(rel["type"]) ?? "",
+            direction,
+            targetType,
+            targetId,
+            targetName,
+          });
+        }
+
+        recordSuccess('musicbrainz');
+        return result;
+      } catch {
         recordFailure('musicbrainz');
+        return [];
       }
-      return [];
-    }
-
-    const data: unknown = await res.json();
-    if (!isRecord(data)) {
-      recordSuccess('musicbrainz');
-      return [];
-    }
-
-    const relations = data["relations"];
-    if (!Array.isArray(relations)) {
-      recordSuccess('musicbrainz');
-      return [];
-    }
-
-    const result: MbRelation[] = [];
-
-    for (const rel of relations) {
-      if (!isRecord(rel)) continue;
-
-      const targetType = str(rel["target-type"]);
-      if (targetType !== "artist" && targetType !== "label" && targetType !== "release-group") continue;
-
-      const direction = str(rel["direction"]);
-      if (direction !== "forward" && direction !== "backward") continue;
-
-      let targetId = "";
-      let targetName = "";
-
-      if (targetType === "artist" && isRecord(rel["artist"])) {
-        targetId = str(rel["artist"]["id"]) ?? "";
-        targetName = str(rel["artist"]["name"]) ?? "";
-      } else if (targetType === "label" && isRecord(rel["label"])) {
-        targetId = str(rel["label"]["id"]) ?? "";
-        targetName = str(rel["label"]["name"]) ?? "";
-      } else if (targetType === "release-group" && isRecord(rel["release-group"])) {
-        targetId = str(rel["release-group"]["id"]) ?? "";
-        targetName = str(rel["release-group"]["title"]) ?? "";
-      }
-
-      if (!targetId) continue;
-
-      result.push({
-        type: str(rel["type"]) ?? "",
-        direction,
-        targetType,
-        targetId,
-        targetName,
-      });
-    }
-
-    recordSuccess('musicbrainz');
-    return result;
-  } catch {
-    recordFailure('musicbrainz');
-    return [];
-  }
+    },
+  );
 }
 
 // Bir sanatçının ilişkili olduğu (collaborator, üye, etkilendiği) diğer sanatçıların
@@ -298,58 +311,64 @@ export async function getMbArtistReleaseGroups(
   limit = 25,
 ): Promise<MbReleaseGroup[]> {
   if (isOpen('musicbrainz')) return [];
-  try {
-    const ok = await acquireSlot("musicbrainz", 5000);
-    if (!ok) return [];
-    const url = `${BASE}/release-group?artist=${encodeURIComponent(mbid)}&limit=${limit}&fmt=json`;
-    const res = await fetch(url, {
-      headers: HEADERS,
-      signal: AbortSignal.timeout(8000),
-      next: { revalidate: 86400 },
-    } as RequestInit);
 
-    if (!res.ok) {
-      if (res.status >= 500 || res.status === 429) {
+  return cacheOrFetch(
+    { source: "musicbrainz", key: `artist-release-groups:${mbid}:limit=${limit}`, ttlSeconds: 7 * 24 * 3600 },
+    async () => {
+      try {
+        const ok = await acquireSlot("musicbrainz", 5000);
+        if (!ok) return [];
+        const url = `${BASE}/release-group?artist=${encodeURIComponent(mbid)}&limit=${limit}&fmt=json`;
+        const res = await fetch(url, {
+          headers: HEADERS,
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        } as RequestInit);
+
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            recordFailure('musicbrainz');
+          }
+          return [];
+        }
+
+        const data: unknown = await res.json();
+        if (!isRecord(data)) {
+          recordSuccess('musicbrainz');
+          return [];
+        }
+
+        const groups = data["release-groups"];
+        if (!Array.isArray(groups)) {
+          recordSuccess('musicbrainz');
+          return [];
+        }
+
+        const result: MbReleaseGroup[] = [];
+
+        for (const g of groups) {
+          if (!isRecord(g)) continue;
+
+          const secondaryTypesRaw = g["secondary-types"];
+          const secondaryTypes = Array.isArray(secondaryTypesRaw)
+            ? secondaryTypesRaw.filter((t): t is string => typeof t === "string")
+            : undefined;
+
+          result.push({
+            id: str(g["id"]) ?? "",
+            title: str(g["title"]) ?? "",
+            primaryType: str(g["primary-type"]),
+            secondaryTypes: secondaryTypes && secondaryTypes.length > 0 ? secondaryTypes : undefined,
+            firstReleaseDate: str(g["first-release-date"]),
+          });
+        }
+
+        recordSuccess('musicbrainz');
+        return result;
+      } catch {
         recordFailure('musicbrainz');
+        return [];
       }
-      return [];
-    }
-
-    const data: unknown = await res.json();
-    if (!isRecord(data)) {
-      recordSuccess('musicbrainz');
-      return [];
-    }
-
-    const groups = data["release-groups"];
-    if (!Array.isArray(groups)) {
-      recordSuccess('musicbrainz');
-      return [];
-    }
-
-    const result: MbReleaseGroup[] = [];
-
-    for (const g of groups) {
-      if (!isRecord(g)) continue;
-
-      const secondaryTypesRaw = g["secondary-types"];
-      const secondaryTypes = Array.isArray(secondaryTypesRaw)
-        ? secondaryTypesRaw.filter((t): t is string => typeof t === "string")
-        : undefined;
-
-      result.push({
-        id: str(g["id"]) ?? "",
-        title: str(g["title"]) ?? "",
-        primaryType: str(g["primary-type"]),
-        secondaryTypes: secondaryTypes && secondaryTypes.length > 0 ? secondaryTypes : undefined,
-        firstReleaseDate: str(g["first-release-date"]),
-      });
-    }
-
-    recordSuccess('musicbrainz');
-    return result;
-  } catch {
-    recordFailure('musicbrainz');
-    return [];
-  }
+    },
+  );
 }

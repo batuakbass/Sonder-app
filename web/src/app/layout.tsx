@@ -11,6 +11,7 @@ import AddInvestmentModal from "@/components/AddInvestmentModal";
 import AuthProvider from "@/components/AuthProvider";
 import MotionProvider from "@/components/MotionProvider";
 import { AutoOnboardingWrapper } from "@/components/AutoOnboardingWrapper";
+import EnrichmentStatusBanner from "@/components/EnrichmentStatusBanner";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -70,6 +71,9 @@ export default function RootLayout({
           id="app-shell"
           className="relative flex flex-col min-h-dvh bg-transparent md:ml-[252px] md:min-h-screen"
         >
+          {/* Wave 16 — Enrichment progress banner (sticky, client-side poll) */}
+          <EnrichmentStatusBanner />
+
           {/* Mobile-only header — sidebar replaces this on desktop */}
           <TopHeader />
 

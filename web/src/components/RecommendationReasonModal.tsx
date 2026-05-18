@@ -16,6 +16,10 @@ export interface ReasonModalItem {
     ai: number;
     novelty: number;
     qualityMultiplier: number;
+    /** W19: Dönem uyum skoru (0-1). Opsiyonel. */
+    decadeMatch?: number;
+    /** W19: Platform uyum skoru (0 veya 1). Opsiyonel. */
+    streamingMatch?: number;
   };
   imdbRating?: number;
   metascore?: number;
@@ -161,6 +165,37 @@ export default function RecommendationReasonModal({ open, onClose, item, type }:
                     </div>
                   </div>
                 ))}
+                {/* W19: Dönem uyumu — opsiyonel */}
+                {sb.decadeMatch !== undefined && (
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs items-center">
+                      <span className="text-white/80">Dönem uyumu</span>
+                      <span className="text-white/60 flex items-center gap-1">
+                        %{Math.round(sb.decadeMatch * 100)}
+                        {sb.decadeMatch >= 0.6 && (
+                          <span className="text-[9px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded-full">Sevdiğin dönemden</span>
+                        )}
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+                      <div className="h-full bg-amber-400/60" style={{ width: `${sb.decadeMatch * 100}%` }} />
+                    </div>
+                  </div>
+                )}
+                {/* W19: Platform uyumu — opsiyonel */}
+                {sb.streamingMatch !== undefined && (
+                  <div className="flex justify-between text-xs items-center py-1">
+                    <span className="text-white/80">Platform uyumu</span>
+                    <span className={sb.streamingMatch === 1 ? "text-emerald-400 flex items-center gap-1" : "text-white/40"}>
+                      {sb.streamingMatch === 1 ? (
+                        <>
+                          <span className="material-symbols-outlined text-[12px]">check_circle</span>
+                          Platformunda var
+                        </>
+                      ) : "Platformunda yok"}
+                    </span>
+                  </div>
+                )}
                 <div className="mt-3 pt-3 border-t border-white/10 flex justify-between text-sm">
                   <span className="text-white/70">Quality multiplier</span>
                   <span className={sb.qualityMultiplier >= 1 ? "text-emerald-400" : "text-rose-400"}>
