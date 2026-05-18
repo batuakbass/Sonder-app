@@ -332,11 +332,12 @@ export async function rankDiscoverCandidates(
     ),
 
     // W20-fix: Batch aday filmlerin yönetmen + oyuncu listesini çek (director + top 5 cast)
+    // Timeout 15sn'ye çıkarıldı çünkü 80 film için TMDB API istekleri 8 saniyeyi sık sık aşıp boş map döndürüyor.
     withTimeout(
       (opts.scope === "movie" || opts.scope === "series")
         ? fetchCandidatePersons(opts.scope, candidateExtIds)
         : Promise.resolve(new Map<string, string[]>()),
-      8000,
+      15000,
       new Map<string, string[]>(),
     ),
 
@@ -1006,6 +1007,11 @@ async function fetchCandidatePersons(
         }),
       );
       results.push(...chunkResults);
+      // CRITICAL FIX: Sleep between chunks to prevent TMDB 429 rate limits
+      // and prevent the Circuit Breaker from tripping and blocking all subsequent requests.
+      if (i + chunkSize < slice.length) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
     }
     for (const r of results) {
       if (r.status === "fulfilled" && r.value) {
