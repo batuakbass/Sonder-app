@@ -399,6 +399,22 @@ export async function rankDiscoverCandidates(
   // extId → affinityScore (0-1 normalleştirilmiş)
   const directorAffinityMap = buildDirectorAffinityMap(userTopDirectors ?? []);
 
+  // === DIAGNOSTIC LOG (W-fix scoring) — geçici, sonra silinir ===
+  console.log("[discoverPipeline:DIAG]", {
+    userId: opts.userId,
+    scope: opts.scope,
+    candidateCount: workCandidates.length,
+    sampleExtIds: workCandidates.slice(0, 5).map((c) => `${c.extId}(${typeof c.extId})`),
+    centroidFound: !!centroid,
+    centroidDim: centroid?.length ?? 0,
+    embeddingMapSize: safeEmbeddingMap.size,
+    embeddingMapKeys: Array.from(safeEmbeddingMap.keys()).slice(0, 5),
+    topDirectorsCount: (userTopDirectors ?? []).length,
+    topDirectorIds: (userTopDirectors ?? []).slice(0, 5).map((d) => d.extId),
+    candidateDirectorMapSize: (candidateDirectorMap ?? new Map()).size,
+    decadeDistKeys: decadeDist ? Object.keys(decadeDist) : null,
+  });
+
   // 2. Her aday için skor hesapla
   const aiMax = Math.max(...workCandidates.map((c) => c.aiRank ?? -1), 0);
   const externalMax = Math.max(...workCandidates.map((c) => c.externalRank ?? -1), 0);
