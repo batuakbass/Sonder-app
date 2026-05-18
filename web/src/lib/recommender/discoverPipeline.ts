@@ -292,11 +292,18 @@ export async function rankDiscoverCandidates(
     ),
 
     // CF skorları (user rating varsa)
+    // W20-fix: 375 film → 375 paralel DB sorgusu timeout! Top 50 yüksek puanlı ile sınırla
     withTimeout(
       opts.userRatings && opts.userRatings.length > 0
-        ? cfScoreBatch(opts.userRatings, opts.scope, candidateExtIds)
+        ? (() => {
+            const topRated = [...opts.userRatings]
+              .sort((a, b) => b.rating - a.rating)
+              .slice(0, 50);
+            console.log("[discoverPipeline:CF] using", topRated.length, "of", opts.userRatings.length, "ratings for CF");
+            return cfScoreBatch(topRated, opts.scope, candidateExtIds);
+          })()
         : Promise.resolve(new Map<string, number>()),
-      8000,
+      12000,
       new Map<string, number>(),
     ),
 
@@ -462,21 +469,36 @@ export async function rankDiscoverCandidates(
   const directorAffinityMap = buildDirectorAffinityMap(userTopDirectors ?? []);
 
   // === DIAGNOSTIC LOG (geçici, sonra silinir) ===
+  // CF eşleşme analizi
+  const safeCfScores = cfScores ?? new Map<string, number>();
+  const cfNonZero = Array.from(safeCfScores.entries()).filter(([, v]) => v !== 0);
+
+  // Person eşleşme analizi
+  const safeCandDirMap = candidateDirectorMap ?? new Map<string, string>();
+  const personMatches: string[] = [];
+  for (const [candId, dirId] of safeCandDirMap.entries()) {
+    if (directorAffinityMap.has(dirId)) {
+      personMatches.push(`${candId}→dir:${dirId}(aff:${directorAffinityMap.get(dirId)?.toFixed(2)})`);
+    }
+  }
+
   const _diag = {
     userId: opts.userId,
     scope: opts.scope,
     candidateCount: workCandidates.length,
-    sampleExtIds: workCandidates.slice(0, 5).map((c) => `${c.extId}(${typeof c.extId})`),
     centroidFound: !!centroid,
     centroidDim: centroid?.length ?? 0,
     embeddingMapSize: safeEmbeddingMap.size,
-    embeddingMapKeys: Array.from(safeEmbeddingMap.keys()).slice(0, 5),
-    topDirectorsCount: (userTopDirectors ?? []).length,
+    cfScoresSize: safeCfScores.size,
+    cfNonZeroCount: cfNonZero.length,
+    cfNonZeroSample: cfNonZero.slice(0, 5).map(([k, v]) => `${k}:${v.toFixed(3)}`),
     topDirectorIds: (userTopDirectors ?? []).slice(0, 5).map((d) => d.extId),
-    candidateDirectorMapSize: (candidateDirectorMap ?? new Map()).size,
-    candidateDirectorMapSample: Array.from((candidateDirectorMap ?? new Map()).entries()).slice(0, 5),
+    directorAffinityMapSize: directorAffinityMap.size,
+    candidateDirectorMapSize: safeCandDirMap.size,
+    personMatchCount: personMatches.length,
+    personMatchSample: personMatches.slice(0, 5),
+    crossDomainMapSize: (crossDomainNeighborMap ?? new Map()).size,
     decadeDistKeys: decadeDist ? Object.keys(decadeDist) : null,
-    decadeDistRaw: decadeDist,
   };
   console.log("[discoverPipeline:DIAG]", _diag);
   // Geçici: ilk candidate'ın scoreBreakdown'ına _diag ekle ki client görsün
