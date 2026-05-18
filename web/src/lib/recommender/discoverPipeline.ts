@@ -274,7 +274,8 @@ export async function rankDiscoverCandidates(
     embeddingBatchMap,
     cfScores,
     userTopDirectors,
-    candidateDirectorMap,
+    userTopActors,
+    candidatePersonsMap,
     crossDomainNeighborMap,
   ] = await Promise.allSettled([
     // Kullanıcı embedding centroid'i
@@ -307,8 +308,7 @@ export async function rankDiscoverCandidates(
       new Map<string, number>(),
     ),
 
-    // FAZ 2-A2: Kullanıcının top yönetmen/director affinity listesi
-    // W20-fix: 5 → 20 yönetmen — 5 ile eşleşme şansı çok düşük
+    // W20-fix: Kullanıcının top 20 yönetmen affinity listesi
     withTimeout(
       (opts.scope === "movie" || opts.scope === "series")
         ? getUserTopPersons(opts.userId, "director", 20)
@@ -317,17 +317,25 @@ export async function rankDiscoverCandidates(
       [] as Array<{ extId: string; affinityScore: number; interactionCount: number }>,
     ),
 
-    // FAZ 2-A2: Batch olarak aday filmlerin/dizilerin yönetmenlerini çek (tek sorgu)
+    // W20-fix: Kullanıcının top 20 aktör affinity listesi (YENİ)
     withTimeout(
       (opts.scope === "movie" || opts.scope === "series")
-        ? fetchCandidateDirectors(opts.scope, candidateExtIds)
-        : Promise.resolve(new Map<string, string>()),
+        ? getUserTopPersons(opts.userId, "actor", 20)
+        : Promise.resolve([] as Array<{ extId: string; affinityScore: number; interactionCount: number }>),
       8000,
-      new Map<string, string>(),
+      [] as Array<{ extId: string; affinityScore: number; interactionCount: number }>,
+    ),
+
+    // W20-fix: Batch aday filmlerin yönetmen + oyuncu listesini çek (director + top 5 cast)
+    withTimeout(
+      (opts.scope === "movie" || opts.scope === "series")
+        ? fetchCandidatePersons(opts.scope, candidateExtIds)
+        : Promise.resolve(new Map<string, string[]>()),
+      8000,
+      new Map<string, string[]>(),
     ),
 
     // FAZ 2-A2: Cross-domain komşuluk haritası (extId → similarity)
-    // W13.1: userCentroidUniversalCached ile centroid cache'li
     withTimeout(
       crossDomainScopes.length > 0
         ? buildCrossDomainNeighborMap(opts.userId, opts.scope as MediaScope, crossDomainScopes, candidateExtIds)
@@ -336,14 +344,14 @@ export async function rankDiscoverCandidates(
       new Map<string, number>(),
     ),
   ]).then((results) =>
-    // Promise.allSettled → fulfilled değerleri çıkar, rejected olanlar fallback ile zaten geldi
     results.map((r) => (r.status === "fulfilled" ? r.value : null)),
   ) as [
     { embedding: number[]; sourceCount: number } | null,
     Map<string, number[]>,
     Map<string, number>,
     Array<{ extId: string; affinityScore: number; interactionCount: number }>,
-    Map<string, string>,
+    Array<{ extId: string; affinityScore: number; interactionCount: number }>,
+    Map<string, string[]>,
     Map<string, number>,
   ];
 
@@ -464,9 +472,16 @@ export async function rankDiscoverCandidates(
     }
   }
 
-  // FAZ 2-A2: Kullanıcının affinity'li yönetmenlerini hızlı arama için Set'e al
+  // W20-fix: Yönetmen + Aktör affinity'lerini birleştirilmiş tek Map'e al
   // extId → affinityScore (0-1 normalleştirilmiş)
   const directorAffinityMap = buildDirectorAffinityMap(userTopDirectors ?? []);
+  const actorAffinityMap = buildDirectorAffinityMap(userTopActors ?? []);
+  // Birleşik person affinity map (max skor alınır)
+  const personAffinityMap = new Map<string, number>();
+  for (const [id, score] of directorAffinityMap) personAffinityMap.set(id, score);
+  for (const [id, score] of actorAffinityMap) {
+    personAffinityMap.set(id, Math.max(personAffinityMap.get(id) ?? 0, score));
+  }
 
   // === DIAGNOSTIC LOG (geçici, sonra silinir) ===
   // CF eşleşme analizi
@@ -474,11 +489,13 @@ export async function rankDiscoverCandidates(
   const cfNonZero = Array.from(safeCfScores.entries()).filter(([, v]) => v !== 0);
 
   // Person eşleşme analizi
-  const safeCandDirMap = candidateDirectorMap ?? new Map<string, string>();
+  const safeCandPersonsMap = candidatePersonsMap ?? new Map<string, string[]>();
   const personMatches: string[] = [];
-  for (const [candId, dirId] of safeCandDirMap.entries()) {
-    if (directorAffinityMap.has(dirId)) {
-      personMatches.push(`${candId}→dir:${dirId}(aff:${directorAffinityMap.get(dirId)?.toFixed(2)})`);
+  for (const [candId, personIds] of safeCandPersonsMap.entries()) {
+    for (const dirId of personIds) {
+      if (personAffinityMap.has(dirId)) {
+        personMatches.push(`${candId}→person:${dirId}(aff:${personAffinityMap.get(dirId)?.toFixed(2)})`);
+      }
     }
   }
 
@@ -494,9 +511,11 @@ export async function rankDiscoverCandidates(
     cfNonZeroSample: cfNonZero.slice(0, 5).map(([k, v]) => `${k}:${v.toFixed(3)}`),
     topDirectorIds: (userTopDirectors ?? []).slice(0, 5).map((d) => d.extId),
     directorAffinityMapSize: directorAffinityMap.size,
-    candidateDirectorMapSize: safeCandDirMap.size,
+    actorAffinityMapSize: actorAffinityMap.size,
+    personAffinityMapSize: personAffinityMap.size,
+    candidatePersonsMapSize: safeCandPersonsMap.size,
     personMatchCount: personMatches.length,
-    personMatchSample: personMatches.slice(0, 5),
+    personMatchSample: personMatches.slice(0, 8),
     crossDomainMapSize: (crossDomainNeighborMap ?? new Map()).size,
     decadeDistKeys: decadeDist ? Object.keys(decadeDist) : null,
   };
@@ -535,7 +554,7 @@ export async function rankDiscoverCandidates(
       const cf = (cfScores ?? new Map<string, number>()).get(cand.extId) ?? 0;
 
       // FAZ 2-A2: person_signature_sim — adayın yönetmeni kullanıcının affinity listesinde mi?
-      const personSignatureSim = computePersonSim(cand.extId, candidateDirectorMap ?? new Map(), directorAffinityMap);
+      const personSignatureSim = computePersonSim(cand.extId, candidatePersonsMap ?? new Map(), personAffinityMap);
 
       // FAZ 2-A2: cross_domain_signal — aday cross-domain komşu listesinde mi?
       const crossDomainSignal = (crossDomainNeighborMap ?? new Map<string, number>()).get(cand.extId) ?? 0;
@@ -758,26 +777,17 @@ function buildDirectorAffinityMap(
 }
 
 /**
- * Batch: movies veya series tablosundan aday extId'lere ait yönetmen/creator bilgisini çeker.
- * Döndürülen Map: tmdb_id (string) → director ext_id (string).
- *
- * Tablo kolonları:
- *  - movies: tmdb_id, director_id (veya metadata->>'director_id')
- *  - series: tmdb_id, creator_id  (veya metadata->>'creator_id')
- *
- * Kolon yoksa veya sorgu başarısız olursa boş Map döner — asla throw etmez.
+ * W20-fix: Batch olarak aday filmlerin yönetmen + oyuncu listesini çeker.
+ * Döndürülen Map: tmdb_id (string) → string[] (director + cast person IDs).
+ * Her candidate için max 6 person ID (1 director + 5 cast).
  */
-async function fetchCandidateDirectors(
+async function fetchCandidatePersons(
   scope: "movie" | "series",
   extIds: string[],
-): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
+): Promise<Map<string, string[]>> {
+  const map = new Map<string, string[]>();
   if (extIds.length === 0) return map;
 
-  // FIX: Discover candidate'ları TMDB'den fresh gelir (Inception 27205 vb.),
-  // kullanıcının movies tablosunda olmayabilir → DB lookup boş döndürürdü → person=0.
-  // Çözüm: TMDB credits API (cache'li, 7gün TTL). Movies için zaten getMovieCredits var.
-  // Series için sb fallback (creator_id metadata).
   if (scope === "movie") {
     const { getMovieCredits } = await import("@/lib/external/tmdb");
     // Cost-aware: sadece top 50 candidate (cache hit'lerde maliyet sıfır)
@@ -787,13 +797,19 @@ async function fetchCandidateDirectors(
         const idNum = Number(extId);
         if (!Number.isFinite(idNum)) return null;
         const credits = await getMovieCredits(idNum);
-        const directorId = credits.director?.id;
-        return directorId ? { extId, directorId: String(directorId) } : null;
+        const personIds: string[] = [];
+        // Director varsa ekle
+        if (credits.director?.id) personIds.push(String(credits.director.id));
+        // Top 5 cast ekle
+        for (const c of credits.cast ?? []) {
+          if (c.id) personIds.push(String(c.id));
+        }
+        return personIds.length > 0 ? { extId, personIds } : null;
       }),
     );
     for (const r of results) {
       if (r.status === "fulfilled" && r.value) {
-        map.set(r.value.extId, r.value.directorId);
+        map.set(r.value.extId, r.value.personIds);
       }
     }
     return map;
@@ -813,7 +829,7 @@ async function fetchCandidateDirectors(
       if (!tmdbId) continue;
       const colVal = (row as Record<string, unknown>)["creator_id"];
       if (typeof colVal === "string" && colVal.trim()) {
-        map.set(tmdbId, colVal.trim());
+        map.set(tmdbId, [colVal.trim()]);
         continue;
       }
       const meta = (row as Record<string, unknown>).metadata;
@@ -821,7 +837,7 @@ async function fetchCandidateDirectors(
         const metaObj = meta as Record<string, unknown>;
         const metaVal = metaObj["creator_id"] ?? metaObj["director_id"];
         if (typeof metaVal === "string" && metaVal.trim()) {
-          map.set(tmdbId, metaVal.trim());
+          map.set(tmdbId, [metaVal.trim()]);
         }
       }
     }
@@ -840,13 +856,19 @@ async function fetchCandidateDirectors(
  */
 function computePersonSim(
   candidateExtId: string,
-  candidateDirectorMap: Map<string, string>,
-  directorAffinityMap: Map<string, number>,
+  candidatePersonsMap: Map<string, string[]>,
+  personAffinityMap: Map<string, number>,
 ): number {
-  if (directorAffinityMap.size === 0) return 0;
-  const directorExtId = candidateDirectorMap.get(candidateExtId);
-  if (!directorExtId) return 0;
-  return directorAffinityMap.get(directorExtId) ?? 0;
+  if (personAffinityMap.size === 0) return 0;
+  const personIds = candidatePersonsMap.get(candidateExtId);
+  if (!personIds || personIds.length === 0) return 0;
+  // Tüm eşleşen person'lar arasında max affinity al
+  let maxAffinity = 0;
+  for (const pid of personIds) {
+    const aff = personAffinityMap.get(pid);
+    if (aff && aff > maxAffinity) maxAffinity = aff;
+  }
+  return maxAffinity;
 }
 
 /**
