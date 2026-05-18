@@ -46,6 +46,8 @@ import {
 import { withTimeout } from "@/lib/util/withTimeout";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { cosineSimilarity } from "./cosine";
+import { applyProfileGate, type ScoredCandidateForGate } from "./profileRelevanceGate";
+import { applyAntiSpamFilters, type AntiSpamCandidate } from "./antiSpam";
 
 /** Wave 10 — skor bileşen dökümü. */
 export interface ScoreBreakdown {
@@ -112,6 +114,8 @@ export interface DiscoverPipelineOptions {
   banditStore?: Map<string, ArmStats>;
   /** Wave 10 — filter/sort seçenekleri. */
   filters?: DiscoverFilters;
+  /** T1/T8/T9: UserTasteProfile — post-scoring gate ve anti-spam için. */
+  userTasteProfile?: import("./userTasteProfile").UserTasteProfile;
 }
 
 /** Sadece bu modül için process-wide default bandit store. */
@@ -661,13 +665,51 @@ export async function rankDiscoverCandidates(
     deduped.push(c);
   }
 
+  // T8: Post-scoring Profile Relevance Gate
+  // Profil sinyali olmayan adayları eler (cold start'ta disabled).
+  let gated = deduped;
+  if (opts.userTasteProfile) {
+    const gateInput: ScoredCandidateForGate[] = deduped.map(c => ({
+      extId: c.extId,
+      directorId: (c.item as Record<string, unknown>).directorId as string | undefined,
+      genres: (c.item as Record<string, unknown>).genres as number[] | undefined,
+      signals: {
+        person: c.scoreBreakdown?.person ?? 0,
+        cf: c.scoreBreakdown?.cf ?? 0,
+        embedding: c.scoreBreakdown?.embedding ?? 0,
+        crossDomain: c.scoreBreakdown?.crossDomain ?? 0,
+        customList: (c.scoreBreakdown as Record<string, number> | undefined)?.customList,
+      },
+      finalScore: 0, // not used by gate
+    }));
+    const survivorExtIds = new Set(
+      applyProfileGate(gateInput, opts.userTasteProfile).map(g => g.extId)
+    );
+    gated = deduped.filter(c => survivorExtIds.has(c.extId));
+  }
+
+  // T9: Anti-Spam Filters (director diversity, never-watched genre)
+  let antiSpammed = gated;
+  if (opts.userTasteProfile) {
+    const spamInput: (DiscoverCandidate & AntiSpamCandidate)[] = gated.map(c => ({
+      ...c,
+      directorId: (c.item as Record<string, unknown>).directorId as string | undefined,
+      directorName: (c.item as Record<string, unknown>).directorName as string | undefined,
+      genres: (c.item as Record<string, unknown>).genres as number[] | undefined,
+    }));
+    const survivorIds = new Set(
+      applyAntiSpamFilters(spamInput, opts.userTasteProfile).map(s => s.extId)
+    );
+    antiSpammed = gated.filter(c => survivorIds.has(c.extId));
+  }
+
   // 4a. MMR re-rank — sadece "ai" sort modunda uygula; diğer sort'lar kullanıcı tercihini korur.
   // Embedding'i null olan candidate'lar MMR dışına alınır ve sona eklenir.
-  let mmrDeduped = deduped;
+  let mmrDeduped = antiSpammed;
   if (!opts.filters?.sort || opts.filters.sort === "ai") {
     const withVec: MmrCandidate<DiscoverCandidate>[] = [];
     const withoutVec: DiscoverCandidate[] = [];
-    for (const c of deduped) {
+    for (const c of antiSpammed) {
       const vec = safeEmbeddingMap.get(c.extId);
       if (vec && vec.length > 0) {
         withVec.push({ item: c, relevance: c.scoreBreakdown ? c.scoreBreakdown.embedding : 0, vector: vec });

@@ -40,6 +40,8 @@ export interface MovieItem {
   userTags?: string[];
   /** Names of user-curated lists this movie appears in */
   customLists?: string[];
+  /** T0: TMDB genre ID'leri — genre affinity ve negative profile için */
+  genres?: number[];
 }
 
 export interface DiscoverMovieItem {

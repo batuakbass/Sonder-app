@@ -1,22 +1,17 @@
 /**
- * FAZ 5.3 — Hybrid relevance scorer.
+ * Hybrid relevance scorer — v2 (Recommendation Overhaul Plan T10).
  *
- * Bir candidate item için tüm sinyalleri formül üzerinden harmanlar.
+ * 11 sinyal (8 additive + 3 multiplicative):
+ *   finalScore = (sum of 11 weighted signals) × negativePenalty × quality × streaming
  *
- * Plan formülü (W19: decadeMatch eklendi, diğer ağırlıklar orantılı düşürüldü):
- *   finalScore = 0.22 * embedding_similarity(item, user_centroid)
- *              + 0.18 * person_signature_similarity
- *              + 0.14 * cross_domain_signal
- *              + 0.14 * cf_score
- *              + 0.09 * external_api_score
- *              + 0.09 * ai_curation_score
- *              + 0.04 * novelty_boost
- *              + 0.10 * decade_match   // W19: decadeMatch added (weight 0.10). Other weights proportionally reduced.
+ * v2 yenilikler:
+ *   - genreMatch (0.10): T3 genre affinity eşleşmesi
+ *   - customList (0.08): T6 high-trust liste kişi eşleşmesi
+ *   - tagOverlap (0.05): T6 DNA tag Jaccard benzerliği (ratingPattern yerine)
+ *   - negativePenalty: multiplicative 0.5-1.0 (negatif profil cezası)
+ *   - hybrid_v1 toxic variant kaldırıldı (person/cf/crossDomain=0 idi)
  *
- * Tüm sinyaller 0-1 normalize. Default 0 (sinyal yoksa katkı yok ama oran düşmez —
- * yine de relatif sıralama anlamlı).
- *
- * Eğer hiçbir sinyal yoksa 0 döner.
+ * Tüm sinyaller 0-1 normalize. Default 0.
  */
 
 import { cosineSimilarity } from "./cosine";
@@ -44,8 +39,20 @@ export interface HybridScoreInput {
   /** User'ın history'sinden uzaklık (0-1). 1 = tamamen yeni domain/tag. */
   novelty?: number;
 
-  /** W19: Kullanıcının decade dağılımından gelen eğilim skoru (0-1). 0.5 = nötr. */
+  /** Kullanıcının decade dağılımından gelen eğilim skoru (0-1). 0.5 = nötr. */
   decadeMatch?: number;
+
+  /** T3: Genre affinity eşleşme skoru (0-1). */
+  genreMatch?: number;
+
+  /** T6: Custom list high-trust kişi eşleşmesi (0 veya 1). */
+  customListMatch?: number;
+
+  /** T6: DNA tag Jaccard overlap (0-1). ratingPattern yerine. */
+  tagOverlap?: number;
+
+  /** T2: Negative profile penalty multiplier (0.5-1.0). 1.0 = ceza yok. */
+  negativePenalty?: number;
 }
 
 export interface HybridScoreWeights {
@@ -56,24 +63,29 @@ export interface HybridScoreWeights {
   external: number;
   ai: number;
   novelty: number;
-  // W19: decadeMatch added (weight 0.10). Other weights proportionally reduced.
   decadeMatch: number;
+  /** T10 yeni sinyaller */
+  genreMatch: number;
+  customList: number;
+  tagOverlap: number;
 }
 
-// 2026-05 rebalance: kullanıcı-verisi-tabanlı 4 candidate kaynağı eklendiği için
-// person + cf + crossDomain ağırlıkları kümülatif olarak %52'ye çıkarıldı (önceden %46).
-// Bu sayede aday havuzunun büyük kısmı bu sinyallerden geldiği için "rich match"
-// adaylar üst sıralara çıkar. Embedding hâlâ ikinci en güçlü sinyal (DNA cosine).
-// Sum: 0.18+0.22+0.12+0.18+0.07+0.10+0.03+0.10 = 1.00
+// T10 rebalance: 11 sinyal, toplam 1.00.
+// genreMatch, customList, tagOverlap eklendi. External ve AI düşürüldü.
+// negativePenalty ayrı multiplicative (final × 0.5-1.0).
+// Sum: 0.15+0.20+0.08+0.15+0.04+0.05+0.02+0.08+0.10+0.08+0.05 = 1.00
 export const DEFAULT_WEIGHTS: HybridScoreWeights = {
-  embedding: 0.18,    // ↓ from 0.22 (DNA cosine — hâlâ güçlü)
-  person: 0.22,       // ↑ from 0.18 (en güçlü kullanıcı sinyali)
-  crossDomain: 0.12,  // ↓ from 0.14 (embedding fallback'le birlikte stabil)
-  cf: 0.18,           // ↑ from 0.14 (item-item CF rating-weighted)
-  external: 0.07,     // ↓ from 0.09 (TMDB popularity ikincil)
-  ai: 0.10,           // ↑ from 0.09 (AI'nin payını koru)
-  novelty: 0.03,      // ↓ from 0.04 (anti-rep zaten 30 gün exclude ediyor)
-  decadeMatch: 0.10,
+  embedding: 0.15,     // DNA cosine
+  person: 0.20,        // en güçlü kullanıcı sinyali
+  crossDomain: 0.08,   // çapraz domain komşuluk
+  cf: 0.15,            // item-item CF rating-weighted
+  external: 0.04,      // TMDB popularity (düşürüldü — kişisiz)
+  ai: 0.05,            // Gemini artık 2x çağrılıyor, ilk-call ağırlığı düşürüldü
+  novelty: 0.02,       // anti-rep zaten 60 gün exclude ediyor
+  decadeMatch: 0.08,   // decade eşleşmesi
+  genreMatch: 0.10,    // T3 genre affinity eşleşmesi (yeni)
+  customList: 0.08,    // T6 high-trust liste kişi eşleşmesi (yeni)
+  tagOverlap: 0.05,    // T6 DNA tag Jaccard (yeni — ratingPattern yerine)
 };
 
 /** Cosine (-1..1) → similarity (0..1). */
@@ -122,16 +134,22 @@ export function hybridScore(
     weights.external * clamp01(input.externalScore) +
     weights.ai * clamp01(input.aiCurationScore) +
     weights.novelty * clamp01(input.novelty) +
-    (weights.decadeMatch ?? 0) * clamp01(input.decadeMatch ?? 0.5);
+    (weights.decadeMatch ?? 0) * clamp01(input.decadeMatch ?? 0.5) +
+    (weights.genreMatch ?? 0) * clamp01(input.genreMatch) +
+    (weights.customList ?? 0) * clamp01(input.customListMatch) +
+    (weights.tagOverlap ?? 0) * clamp01(input.tagOverlap);
 
-  return Math.max(0, Math.min(1, sum));
+  // T2: Negative profile multiplicative penalty (0.5-1.0)
+  const penalty = clamp01(input.negativePenalty ?? 1.0) * 0.5 + 0.5;
+
+  return Math.max(0, Math.min(1, sum * penalty));
 }
 
 /** Skorun komponent bazlı dökümünü döner (debugging / admin / telemetri). */
 export function hybridScoreBreakdown(
   input: HybridScoreInput,
   weights: HybridScoreWeights = DEFAULT_WEIGHTS,
-): { final: number; components: Record<keyof HybridScoreWeights, number> } {
+): { final: number; components: Record<keyof HybridScoreWeights, number>; negativePenalty: number } {
   const embSim = cosineNorm(input.candidateEmbedding, input.userCentroid);
   const components: Record<keyof HybridScoreWeights, number> = {
     embedding: weights.embedding * embSim,
@@ -142,25 +160,26 @@ export function hybridScoreBreakdown(
     ai: weights.ai * clamp01(input.aiCurationScore),
     novelty: weights.novelty * clamp01(input.novelty),
     decadeMatch: (weights.decadeMatch ?? 0) * clamp01(input.decadeMatch ?? 0.5),
+    genreMatch: (weights.genreMatch ?? 0) * clamp01(input.genreMatch),
+    customList: (weights.customList ?? 0) * clamp01(input.customListMatch),
+    tagOverlap: (weights.tagOverlap ?? 0) * clamp01(input.tagOverlap),
   };
-  const final = Object.values(components).reduce((a, b) => a + b, 0);
-  return { final: Math.max(0, Math.min(1, final)), components };
+  const rawSum = Object.values(components).reduce((a, b) => a + b, 0);
+  const penalty = clamp01(input.negativePenalty ?? 1.0) * 0.5 + 0.5;
+  return { final: Math.max(0, Math.min(1, rawSum * penalty)), components, negativePenalty: penalty };
 }
 
 /**
- * Variant başına ağırlık paketi (FAZ 6.5 A/B ile entegre).
- * - pure_ai: sadece AI sinyali baskın
- * - hybrid_v1: AI + external + embedding
- * - hybrid_full: tüm sinyaller (default)
+ * Variant başına ağırlık paketi (T12c A/B ile entegre).
+ *
+ * ⚠️ hybrid_v1 KALDIRILDI — person/cf/crossDomain=0 ağırlıkları tüm kişisel
+ * sinyalleri devre dışı bırakıyordu (bkz: project_discover_signal_fixes_2026-05).
+ *
+ * Aktif variant'lar:
+ *   - hybrid_full: T10 rebalanced weights (default)
+ *   - hybrid_v2_rerank: T10 weights + T11 Gemini reranking aktif
  */
 export const WEIGHTS_BY_VARIANT: Record<string, HybridScoreWeights> = {
-  pure_ai: {
-    embedding: 0, person: 0, crossDomain: 0, cf: 0,
-    external: 0.10, ai: 0.80, novelty: 0.05, decadeMatch: 0.05,
-  },
-  hybrid_v1: {
-    embedding: 0.27, person: 0, crossDomain: 0, cf: 0,
-    external: 0.18, ai: 0.36, novelty: 0.09, decadeMatch: 0.10,
-  },
   hybrid_full: DEFAULT_WEIGHTS,
+  hybrid_v2_rerank: DEFAULT_WEIGHTS, // aynı weights, reranking farkı route.ts'de uygulanır
 };

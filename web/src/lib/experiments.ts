@@ -1,20 +1,21 @@
 /**
  * A/B deneyi — variant ataması (deterministik, cookie'siz, sunucu taraflı).
- * FAZ 6.5: Telemetri + A/B
+ * FAZ 6.5 → T12c: Variant temizliği
  *
- * NOT (2026-05): A/B rollout şu an devre dışı — tüm kullanıcılar `hybrid_full`
- * aldığı için person/cf/crossDomain sinyalleri her zaman aktif. Önceki bucketing
- * (1/3 pure_ai, 1/3 hybrid_v1) bu sinyallerin weight'i 0 olduğundan kullanıcının
- * library/affinity verilerinin öneriye yansımamasına yol açıyordu. A/B'yi
- * yeniden açmak için aşağıdaki djb2 bucketing'i geri al, ama önce hybrid_v1
- * ağırlıklarını gözden geçir (hybridScorer.ts WEIGHTS_BY_VARIANT).
+ * ⚠️ TOXIC VARIANT'LAR KALDIRILDI:
+ *   - pure_ai: person=0, cf=0, crossDomain=0 → tüm kişisel sinyalleri sıfırlıyordu
+ *   - hybrid_v1: person=0, cf=0, crossDomain=0 → aynı sorun
+ *
+ * Aktif variant'lar:
+ *   - hybrid_full: T10 rebalanced weights (kontrol grubu)
+ *   - hybrid_v2_rerank: T10 weights + T11 Gemini reranking (test grubu)
  */
 
-export type Variant = "pure_ai" | "hybrid_v1" | "hybrid_full";
+export type Variant = "hybrid_full" | "hybrid_v2_rerank";
 
 /**
  * djb2 hash — string'den deterministik uint32 üretir.
- * (A/B kapalıyken kullanılmıyor; ileride lazım olur diye saklandı.)
+ * A/B bucketing için kullanılır.
  */
 function djb2(s: string): number {
   let hash = 5381;
@@ -23,22 +24,22 @@ function djb2(s: string): number {
   }
   return hash;
 }
-// referans kullanılmadığında lint kapalı tutsun
-void djb2;
 
 /**
  * Kullanıcıyı bir deneye atayarak variant döndürür.
- * Şu an A/B kapalı: herkese `hybrid_full`. Parametreler imza uyumu için tutuldu.
+ * T12c: 50/50 split — hybrid_full (kontrol) vs hybrid_v2_rerank (test).
  */
 export function assignVariant(
-  _userId: string,
-  _experimentId = "recs_v1"
+  userId: string,
+  _experimentId = "recs_v2"
 ): Variant {
-  return "hybrid_full";
+  const bucket = djb2(userId + ":" + _experimentId) % 100;
+  // 50/50 split
+  return bucket < 50 ? "hybrid_full" : "hybrid_v2_rerank";
 }
 
 /**
- * Varsayılan deney (recs_v1) için alias.
+ * Varsayılan deney için alias.
  */
 export function getCurrentVariant(userId: string): Variant {
   return assignVariant(userId);

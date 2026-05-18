@@ -475,7 +475,10 @@ export interface TmdbDiscoverItem {
 export async function getTmdbDiscover(params: {
   withKeywords?: string;
   withGenres?: string;
+  withoutGenres?: string;
   withoutKeywords?: string;
+  /** T4: Virgülle ayrılmış TMDB person ID'leri — yönetmen/oyuncu filmografisi filtresi */
+  withPeople?: string;
   voteCountGte?: number;
   voteAverageGte?: number;
   primaryReleaseDateGte?: string;
@@ -497,7 +500,9 @@ export async function getTmdbDiscover(params: {
     ["scope", scope],
     ...(params.withKeywords ? [["with_keywords", params.withKeywords] as [string, string]] : []),
     ...(params.withGenres ? [["with_genres", params.withGenres] as [string, string]] : []),
+    ...(params.withoutGenres ? [["without_genres", params.withoutGenres] as [string, string]] : []),
     ...(params.withoutKeywords ? [["without_keywords", params.withoutKeywords] as [string, string]] : []),
+    ...(params.withPeople ? [["with_people", params.withPeople] as [string, string]] : []),
     ...(params.voteCountGte !== undefined ? [["vote_count.gte", String(params.voteCountGte)] as [string, string]] : []),
     ...(params.voteAverageGte !== undefined ? [["vote_average.gte", String(params.voteAverageGte)] as [string, string]] : []),
     ...(params.primaryReleaseDateGte ? [["primary_release_date.gte", params.primaryReleaseDateGte] as [string, string]] : []),
@@ -522,7 +527,9 @@ export async function getTmdbDiscover(params: {
         };
         if (params.withKeywords) extra["with_keywords"] = params.withKeywords;
         if (params.withGenres) extra["with_genres"] = params.withGenres;
+        if (params.withoutGenres) extra["without_genres"] = params.withoutGenres;
         if (params.withoutKeywords) extra["without_keywords"] = params.withoutKeywords;
+        if (params.withPeople) extra["with_people"] = params.withPeople;
         if (params.voteCountGte !== undefined) extra["vote_count.gte"] = String(params.voteCountGte);
         if (params.voteAverageGte !== undefined) extra["vote_average.gte"] = String(params.voteAverageGte);
         if (params.primaryReleaseDateGte) extra["primary_release_date.gte"] = params.primaryReleaseDateGte;

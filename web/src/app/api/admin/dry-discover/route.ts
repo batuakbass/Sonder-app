@@ -33,7 +33,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     userId: user.id,
     scope: "movie",
     userHistoryExtIds: [],
-    variant: "hybrid_v1",
+    variant: "hybrid_full",
     finalSize: tmdbIds.length,
     explorationCount: 0,
   });

@@ -16,6 +16,9 @@ import {
   fetchCrossDomainSeriesCandidates,
   type DerivedCandidate,
 } from "@/lib/recommender/candidateSources";
+import { buildUserTasteProfile } from "@/lib/recommender/userTasteProfile";
+import { buildDiscoverPromptV2 } from "@/lib/recommender/geminiPromptBuilder";
+import { fetchPersonalizedDiscover } from "@/lib/recommender/personalizedDiscover";
 
 export const maxDuration = 55;
 // HMR-bust: force recompile (scoring fixes)
@@ -192,6 +195,10 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // T1: Build centralized UserTasteProfile (8 parallel DB queries, 5-min LRU cache)
+  const tasteProfile = await buildUserTasteProfile(user.id, "series");
+  console.log("[series-discover:T1] tasteProfile built — totalRated:", tasteProfile.totalRated);
+
   // Wave 17: Son 30 günde gösterilen dizi başlıklarını Gemini prompt'una ekle
   let recentlyShownTitles: string[] = [];
   if (adminSb) {
@@ -229,39 +236,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const dnaContext = userDNA
-    ? `
-Atmosfer: ${userDNA.atmosphere.join(", ")}
-Temalar: ${userDNA.themes.join(", ")}
-Sinematografi: ${userDNA.cinematography.join(", ")}
-Tempo: ${userDNA.pacing}/10, Ruh Hali: ${userDNA.mood}/10, Karmaşıklık: ${userDNA.complexity}/10`
-    : "Kullanıcının henüz analiz edilmiş DNA profili yok. Sadece sevdiği dizilere dayanarak zevkini tahmin et.";
-
-  const shownExclusionNote = recentlyShownTitles.length > 0
-    ? `\nASLA bu dizileri önerme (son 30 günde zaten gösterildi):\n${recentlyShownTitles.slice(0, 50).join(", ")}\n`
-    : "";
-
-  const prompt = `Sen uzman bir dizi (TV Series) küratörüsün. Kullanıcıya birbirinden tamamen farklı (ana akım, kült, mini dizi, uluslararası), daha önce önerilmemiş 12 harika DİZİ önermelisin.
-
-KULLANICI PROFİLİ:
-${dnaContext}
-
-Kullanıcının En Sevdiği Diziler: ${favoriteSeriess.length > 0 ? favoriteSeriess.join(", ") : "Henüz yok. Yukarıdaki DNA'ya tam uyan başyapıtlar öner."}
-${shownExclusionNote}
-ÖNEMLİ KURALLAR:
-1. Her seferinde FARKLI diziler öner. Sürekli popüler olan aynı 10 diziyi önerme. Ufuk açıcı ol. Dışlanacak ID'lerle ilgilenme, sadece çok taze öneriler sun.
-2. Dizilerin orijinal (İngilizce/Yerel) adlarını kullan.
-3. SADECE GEÇERLİ BİR JSON ARRAY DÖNDÜR. Ek açıklama yazma.
-
-Format:
-[
-  {
-    "title": "Orijinal Dizi Adı (Örn: Succession)",
-    "year": "2018",
-    "reason": "Neden önerildi? (Kullanıcının DNA'sına veya sevdiği dizilere atıfta bulunarak kısa ve ilgi çekici bir açıklama)"
-  }
-]
-`;
+  // T7: Gemini Deep Prompt V2 — tam profil ile zenginleştirilmiş prompt
+  const existingTitles = [
+    ...favoriteSeriess,
+    ...recentlyShownTitles,
+  ];
+  const prompt = buildDiscoverPromptV2(tasteProfile, existingTitles, 12);
 
   // FAZ 6-A: İlk seed TMDB ID'si Trakt için kullanılır.
   const traktSeedId = seedTmdbIds[0];
@@ -278,8 +258,7 @@ Format:
     tmdbSimilarResult,
     traktRecsResult,
     discoverKwResult,
-    traktTrendingResult,
-    traktPopularResult,
+    personalizedDiscoverResult,
     cfDrivenResult,
     embeddingKnnResult,
     crossDomainResult,
@@ -330,69 +309,11 @@ Format:
         }
       })(),
 
-      // W19: Trakt trending — 6. paralel kaynak
-      (async (): Promise<DiscoverResponseSeries[]> => {
-        try {
-          const items = await getTraktTrendingShows({ limit: 6 });
-          const results: DiscoverResponseSeries[] = [];
-          await Promise.all(
-            items
-              .filter((s) => typeof s.tmdbId === "number")
-              .map(async (s) => {
-                const tmdbId = s.tmdbId as number;
-                if (excludeSet.has(tmdbId)) return;
-                const url = `${TMDB_BASE}/tv/${tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
-                const data = await fetchJson(url);
-                if (!data || !data.poster_path) return;
-                results.push({
-                  tmdbId,
-                  title: data.name || data.original_name || s.title,
-                  posterUrl: `${TMDB_IMG}${data.poster_path}`,
-                  year: (data.first_air_date || String(s.year || ""))?.split("-")[0] || "",
-                  overview: data.overview || "",
-                  reason: "Trakt trending: şu an en çok izlenen diziler arasında.",
-                  source: "trakt-trending" as const,
-                });
-              })
-          );
-          return results;
-        } catch (e) {
-          console.warn("[trakt-trending] failed", e);
-          return [];
-        }
-      })(),
-
-      // W19: Trakt popular — 7. paralel kaynak
-      (async (): Promise<DiscoverResponseSeries[]> => {
-        try {
-          const items = await getTraktPopularShows({ limit: 4 });
-          const results: DiscoverResponseSeries[] = [];
-          await Promise.all(
-            items
-              .filter((s) => typeof s.tmdbId === "number")
-              .map(async (s) => {
-                const tmdbId = s.tmdbId as number;
-                if (excludeSet.has(tmdbId)) return;
-                const url = `${TMDB_BASE}/tv/${tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
-                const data = await fetchJson(url);
-                if (!data || !data.poster_path) return;
-                results.push({
-                  tmdbId,
-                  title: data.name || data.original_name || s.title,
-                  posterUrl: `${TMDB_IMG}${data.poster_path}`,
-                  year: (data.first_air_date || String(s.year || ""))?.split("-")[0] || "",
-                  overview: data.overview || "",
-                  reason: "Trakt popular: Trakt topluluğunun en beğendiği diziler.",
-                  source: "trakt-popular" as const,
-                });
-              })
-          );
-          return results;
-        } catch (e) {
-          console.warn("[trakt-popular] failed", e);
-          return [];
-        }
-      })(),
+      // T4: Personalized TMDB Discover — Trakt trending/popular yerine profil-driven
+      fetchPersonalizedDiscover(tasteProfile, "tv").catch((e) => {
+        console.warn("[personalized-discover] failed", e);
+        return { genreDriven: [], keywordDriven: [], peopleDriven: [], totalCandidates: 0 };
+      }),
 
       // 2026-05 #8: CF-DRIVEN — yüksek puanlı dizilerin item_neighbors komşuları
       fetchCfDrivenSeriesCandidates({
@@ -432,8 +353,23 @@ Format:
   const tmdbSimilarItems = tmdbSimilarResult.status === "fulfilled" ? tmdbSimilarResult.value : [];
   const traktRawItems = traktRecsResult.status === "fulfilled" ? traktRecsResult.value : [];
   const discoverKwSeries: DiscoverResponseSeries[] = discoverKwResult.status === "fulfilled" ? discoverKwResult.value : [];
-  const traktTrendingSeries: DiscoverResponseSeries[] = traktTrendingResult.status === "fulfilled" ? traktTrendingResult.value : [];
-  const traktPopularSeries: DiscoverResponseSeries[] = traktPopularResult.status === "fulfilled" ? traktPopularResult.value : [];
+  // T4: Personalized TMDB Discover sonuçları
+  const personalizedRaw = personalizedDiscoverResult.status === "fulfilled"
+    ? personalizedDiscoverResult.value
+    : { genreDriven: [], keywordDriven: [], peopleDriven: [], totalCandidates: 0 };
+  const personalizedSeries: DiscoverResponseSeries[] = [
+    ...personalizedRaw.genreDriven,
+    ...personalizedRaw.keywordDriven,
+    ...personalizedRaw.peopleDriven,
+  ].filter(item => item.poster_path && !excludeSet.has(item.id)).map(item => ({
+    tmdbId: item.id,
+    title: item.name ?? item.title ?? "",
+    posterUrl: `${TMDB_IMG}${item.poster_path}`,
+    year: String(parseYear(item.first_air_date ?? item.release_date) ?? ""),
+    overview: item.overview ?? "",
+    reason: "Profil eşleşmesi: senin zevk profiline göre seçildi.",
+    source: "tmdb-discover-keywords" as const,
+  }));
   // 2026-05: yeni kaynaklar
   const cfDerived: DerivedCandidate[] = cfDrivenResult.status === "fulfilled" ? cfDrivenResult.value : [];
   const embeddingDerived: DerivedCandidate[] = embeddingKnnResult.status === "fulfilled" ? embeddingKnnResult.value : [];
@@ -445,8 +381,7 @@ Format:
     "sim:", tmdbSimilarItems.length,
     "trakt-rel:", (traktRawItems as TraktShow[]).length,
     "kw:", discoverKwSeries.length,
-    "trend:", traktTrendingSeries.length,
-    "pop:", traktPopularSeries.length,
+    "T4-personalized:", personalizedSeries.length,
     "CF:", cfDerived.length,
     "EMB:", embeddingDerived.length,
     "XD:", crossDomainDerived.length,
@@ -545,7 +480,8 @@ Format:
     ...similarSeries.slice(0, 2),
     ...traktSeries.slice(0, 1),
     ...discoverKwSeries.slice(0, 2),
-    // İkinci dalga — kalan tüm adaylar (havuz büyüsün, scorer + MMR seçsin)
+    ...personalizedSeries.slice(0, 6), // T4: profil-driven
+    // İkinci dalga — kalan tüm adaylar
     ...cfSeriesItems.slice(4),
     ...embeddingSeriesItems.slice(3),
     ...crossDomainSeriesItems.slice(2),
@@ -554,8 +490,7 @@ Format:
     ...similarSeries.slice(2),
     ...traktSeries.slice(1),
     ...discoverKwSeries.slice(2),
-    ...traktTrendingSeries,
-    ...traktPopularSeries,
+    ...personalizedSeries.slice(6),
   ];
 
   for (const m of interleave) {
@@ -590,17 +525,13 @@ Format:
   const candidates: DiscoverCandidate[] = candidatesRaw.map((m, idx) => {
     const isAi = m.source === "gemini";
     const aiRankInPool = isAi ? geminiSeries.findIndex((g) => g.tmdbId === m.tmdbId) : -1;
-    const extPool =
+    const extPool: DiscoverResponseSeries[] =
       m.source === "tmdb-recs"
         ? recsSeries
         : m.source === "trakt-related"
         ? traktSeries
         : m.source === "tmdb-discover-keywords"
-        ? discoverKwSeries
-        : m.source === "trakt-trending"
-        ? traktTrendingSeries
-        : m.source === "trakt-popular"
-        ? traktPopularSeries
+        ? [...discoverKwSeries, ...personalizedSeries]
         : m.source === "cf-neighbors"
         ? cfSeriesItems
         : m.source === "embedding-knn"
@@ -631,6 +562,7 @@ Format:
     finalSize: 15,
     explorationCount: 2,
     filters,
+    userTasteProfile: tasteProfile, // T1/T8/T9
   });
 
   const final: DiscoverResponseSeries[] = ranked

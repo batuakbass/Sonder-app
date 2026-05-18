@@ -11,6 +11,7 @@
 
 import { getEmbedding, findSimilar, type EmbeddingScope } from "@/lib/cache/embeddings";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { temporalWeight } from "./temporalWeights";
 
 interface NeighborEntry {
   extId: string;
@@ -138,6 +139,8 @@ export async function getItemNeighbors(
 export interface UserHistoryItem {
   extId: string;
   rating: number; // 1-10
+  /** T5: Puanlama/ekleme tarihi — temporal decay için. */
+  ratedAt?: string | null;
 }
 
 /**
@@ -168,11 +171,13 @@ export async function cfScore(
     // W21: bipolar normalization. rating 1-10 → -0.8..+1.0 range
     // rating 5 = neutral, low ratings produce negative signal (anti-similar filter)
     const ratingNorm = history[i].rating != null ? (history[i].rating - 5) / 5 : 0;
+    // T5: temporal decay — yeni puanlamalar daha ağırlıklı
+    const tw = temporalWeight(history[i].ratedAt);
     const neighbor = neighborLists[i].find((n) => n.extId === candidateExtId);
     if (neighbor) {
-      weightedScore += neighbor.score * ratingNorm;
+      weightedScore += neighbor.score * ratingNorm * tw;
     }
-    weightTotal += Math.abs(ratingNorm);
+    weightTotal += Math.abs(ratingNorm) * tw;
   }
 
   if (weightTotal === 0) return 0;
@@ -209,10 +214,12 @@ export async function cfScoreBatch(
     // W21: bipolar normalization. rating 1-10 → -0.8..+1.0 range
     // rating 5 = neutral, low ratings produce negative signal (anti-similar filter)
     const ratingNorm = history[i].rating != null ? (history[i].rating - 5) / 5 : 0;
-    weightTotal += Math.abs(ratingNorm);
+    // T5: temporal decay — yeni puanlamalar daha ağırlıklı
+    const tw = temporalWeight(history[i].ratedAt);
+    weightTotal += Math.abs(ratingNorm) * tw;
     for (const neighbor of neighborLists[i]) {
       if (!candidateSet.has(neighbor.extId)) continue;
-      sums.set(neighbor.extId, (sums.get(neighbor.extId) ?? 0) + neighbor.score * ratingNorm);
+      sums.set(neighbor.extId, (sums.get(neighbor.extId) ?? 0) + neighbor.score * ratingNorm * tw);
     }
   }
 

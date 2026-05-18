@@ -7,6 +7,7 @@
  */
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { temporalWeight } from "./temporalWeights";
 
 export type PersonType = "director" | "artist" | "author" | "actor";
 
@@ -48,6 +49,8 @@ interface ItemDnaForAggregation {
   id: string;
   title: string;
   rating: number;          // 1-10 (≥6 sayılır)
+  /** T5: Puanlama/ekleme tarihi — temporal decay için */
+  ratedAt?: string | null;
   dna: {
     pacing?: number;
     mood?: number;
@@ -101,7 +104,8 @@ export function computePersonSignature(
     for (const w of validWorks) {
       const val = w.dna[key];
       if (typeof val !== "number") continue;
-      const weight = ratingWeight(w.rating);
+      // T5: rating weight × temporal weight
+      const weight = ratingWeight(w.rating) * temporalWeight(w.ratedAt);
       sum += val * weight;
       totalW += weight;
     }
@@ -113,7 +117,8 @@ export function computePersonSignature(
     for (const w of validWorks) {
       const arr = w.dna[key];
       if (!Array.isArray(arr)) continue;
-      const weight = ratingWeight(w.rating);
+      // T5: rating weight × temporal weight
+      const weight = ratingWeight(w.rating) * temporalWeight(w.ratedAt);
       for (const tag of arr) {
         if (typeof tag !== "string" || !tag.trim()) continue;
         counts.set(tag, (counts.get(tag) || 0) + weight);

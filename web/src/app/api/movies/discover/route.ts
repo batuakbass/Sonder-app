@@ -18,6 +18,9 @@ import {
   fetchCrossDomainMovieCandidates,
   type DerivedCandidate,
 } from "@/lib/recommender/candidateSources";
+import { buildUserTasteProfile } from "@/lib/recommender/userTasteProfile";
+import { buildDiscoverPromptV2 } from "@/lib/recommender/geminiPromptBuilder";
+import { fetchPersonalizedDiscover } from "@/lib/recommender/personalizedDiscover";
 
 export const maxDuration = 55;
 // HMR-bust: force recompile (scoring fixes)
@@ -208,6 +211,10 @@ export async function POST(request: NextRequest) {
   }
   console.log("[discover:CF] userId:", user.id, "adminSb:", !!adminSb, "userRatings:", userRatings.length);
 
+  // T1: Build centralized UserTasteProfile (8 parallel DB queries, 5-min LRU cache)
+  const tasteProfile = await buildUserTasteProfile(user.id, "movie");
+  console.log("[discover:T1] tasteProfile built — totalRated:", tasteProfile.totalRated, "topDirectors:", tasteProfile.topDirectors.length, "genreAffinity:", tasteProfile.genreAffinity.topGenres.length);
+
   // Wave 17: Son 30 günde gösterilen film başlıklarını Gemini prompt'una ekle
   let recentlyShownTitles: string[] = [];
   if (adminSb) {
@@ -246,39 +253,13 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const dnaContext = userDNA
-    ? `
-Atmosfer: ${userDNA.atmosphere.join(", ")}
-Temalar: ${userDNA.themes.join(", ")}
-Sinematografi: ${userDNA.cinematography.join(", ")}
-Tempo: ${userDNA.pacing}/10, Ruh Hali: ${userDNA.mood}/10, Karmaşıklık: ${userDNA.complexity}/10`
-    : "Kullanıcının henüz analiz edilmiş DNA profili yok. Sadece sevdiği filmlere dayanarak zevkini tahmin et.";
-
-  const shownExclusionNote = recentlyShownTitles.length > 0
-    ? `\nASLA bu filmleri önerme (son 30 günde zaten gösterildi):\n${recentlyShownTitles.slice(0, 50).join(", ")}\n`
-    : "";
-
-  const prompt = `Sen uzman bir sinema küratörüsün. Kullanıcıya birbirinden tamamen farklı (ana akım, kült, bağımsız, uluslararası), daha önce önerilmemiş 12 harika FİLM önermelisin.
-
-KULLANICI PROFİLİ:
-${dnaContext}
-
-Kullanıcının En Sevdiği Filmler: ${favoriteMovies.length > 0 ? favoriteMovies.join(", ") : "Henüz yok. Yukarıdaki DNA'ya tam uyan başyapıtlar öner."}
-${shownExclusionNote}
-ÖNEMLİ KURALLAR:
-1. Her seferinde FARKLI filmler öner. Sürekli popüler olan aynı 10 filmi önerme. Ufuk açıcı ol. Dışlanacak ID'lerle ilgilenme, sadece çok taze öneriler sun.
-2. Filmlerin orijinal (İngilizce/Yerel) adlarını kullan.
-3. SADECE GEÇERLİ BİR JSON ARRAY DÖNDÜR. Ek açıklama yazma.
-
-Format:
-[
-  {
-    "title": "Orijinal Film Adı (Örn: Arrival)",
-    "year": "2016",
-    "reason": "Neden önerildi? (Kullanıcının DNA'sına veya sevdiği filmlere atıfta bulunarak kısa ve ilgi çekici bir açıklama)"
-  }
-]
-`;
+  // T7: Gemini Deep Prompt V2 — tam profil ile zenginleştirilmiş prompt
+  // Eski yüzeysel prompt (6 DNA ekseni + birkaç başlık) yerine tasteProfile kullanılıyor.
+  const existingTitles = [
+    ...favoriteMovies,
+    ...recentlyShownTitles,
+  ];
+  const prompt = buildDiscoverPromptV2(tasteProfile, existingTitles, 12);
 
   // FAZ 6-A: İlk seed TMDB ID'si Trakt için kullanılır (tek bir seed yeterli, limit 5).
   const traktSeedId = seedTmdbIds[0];
@@ -295,8 +276,7 @@ Format:
     tmdbSimilarResult,
     traktRecsResult,
     discoverKwResult,
-    traktTrendingResult,
-    traktPopularResult,
+    personalizedDiscoverResult,
     personDrivenResult,
     cfDrivenResult,
     embeddingKnnResult,
@@ -348,69 +328,12 @@ Format:
         }
       })(),
 
-      // W19: Trakt trending — 6. paralel kaynak
-      (async (): Promise<DiscoverResponseMovie[]> => {
-        try {
-          const items = await getTraktTrendingMovies({ limit: 6 });
-          const results: DiscoverResponseMovie[] = [];
-          await Promise.all(
-            items
-              .filter((m) => typeof m.tmdbId === "number")
-              .map(async (m) => {
-                const tmdbId = m.tmdbId as number;
-                if (excludeSet.has(tmdbId)) return;
-                const url = `${TMDB_BASE}/movie/${tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
-                const data = await fetchJson(url);
-                if (!data || !data.poster_path) return;
-                results.push({
-                  tmdbId,
-                  title: data.title || data.original_title || m.title,
-                  posterUrl: `${TMDB_IMG}${data.poster_path}`,
-                  year: (data.release_date || String(m.year || ""))?.split("-")[0] || "",
-                  overview: data.overview || "",
-                  reason: "Trakt trending: şu an en çok izlenen filmler arasında.",
-                  source: "trakt-trending" as const,
-                });
-              })
-          );
-          return results;
-        } catch (e) {
-          console.warn("[trakt-trending] failed", e);
-          return [];
-        }
-      })(),
-
-      // W19: Trakt popular — 7. paralel kaynak
-      (async (): Promise<DiscoverResponseMovie[]> => {
-        try {
-          const items = await getTraktPopularMovies({ limit: 4 });
-          const results: DiscoverResponseMovie[] = [];
-          await Promise.all(
-            items
-              .filter((m) => typeof m.tmdbId === "number")
-              .map(async (m) => {
-                const tmdbId = m.tmdbId as number;
-                if (excludeSet.has(tmdbId)) return;
-                const url = `${TMDB_BASE}/movie/${tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
-                const data = await fetchJson(url);
-                if (!data || !data.poster_path) return;
-                results.push({
-                  tmdbId,
-                  title: data.title || data.original_title || m.title,
-                  posterUrl: `${TMDB_IMG}${data.poster_path}`,
-                  year: (data.release_date || String(m.year || ""))?.split("-")[0] || "",
-                  overview: data.overview || "",
-                  reason: "Trakt popular: Trakt topluluğunun en beğendiği filmler.",
-                  source: "trakt-popular" as const,
-                });
-              })
-          );
-          return results;
-        } catch (e) {
-          console.warn("[trakt-popular] failed", e);
-          return [];
-        }
-      })(),
+      // T4: Personalized TMDB Discover — Trakt trending/popular yerine profil-driven 3 paralel çağrı
+      // Genre-driven + keyword-driven + people-driven (top directors)
+      fetchPersonalizedDiscover(tasteProfile, "movie").catch((e) => {
+        console.warn("[personalized-discover] failed", e);
+        return { genreDriven: [], keywordDriven: [], peopleDriven: [], totalCandidates: 0 };
+      }),
 
       // 2026-05 #8: PERSON-DRIVEN — top yönetmen + oyuncu filmografisi
       fetchPersonDrivenMovieCandidates(user.id, {
@@ -462,8 +385,40 @@ Format:
   const tmdbSimilarItems = tmdbSimilarResult.status === "fulfilled" ? tmdbSimilarResult.value : [];
   const traktRawItems = traktRecsResult.status === "fulfilled" ? traktRecsResult.value : [];
   const discoverKwMovies: DiscoverResponseMovie[] = discoverKwResult.status === "fulfilled" ? discoverKwResult.value : [];
-  const traktTrendingMovies: DiscoverResponseMovie[] = traktTrendingResult.status === "fulfilled" ? traktTrendingResult.value : [];
-  const traktPopularMovies: DiscoverResponseMovie[] = traktPopularResult.status === "fulfilled" ? traktPopularResult.value : [];
+  // T4: Personalized TMDB Discover sonuçları — genre/keyword/people driven
+  const personalizedRaw = personalizedDiscoverResult.status === "fulfilled"
+    ? personalizedDiscoverResult.value
+    : { genreDriven: [], keywordDriven: [], peopleDriven: [], totalCandidates: 0 };
+  // T4: PersonalizedDiscover sonuçlarını DiscoverResponseMovie'ye dönüştür
+  const personalizedMovies: DiscoverResponseMovie[] = [
+    ...personalizedRaw.genreDriven.map(item => ({
+      tmdbId: item.id,
+      title: item.title ?? item.name ?? "",
+      posterUrl: item.poster_path ? `${TMDB_IMG}${item.poster_path}` : "",
+      year: String(parseYear(item.release_date ?? item.first_air_date) ?? ""),
+      overview: item.overview ?? "",
+      reason: "Profil genre eşleşmesi: senin en sevdiğin türlere göre seçildi.",
+      source: "tmdb-discover-keywords" as const, // reuse existing source type
+    })),
+    ...personalizedRaw.keywordDriven.map(item => ({
+      tmdbId: item.id,
+      title: item.title ?? item.name ?? "",
+      posterUrl: item.poster_path ? `${TMDB_IMG}${item.poster_path}` : "",
+      year: String(parseYear(item.release_date ?? item.first_air_date) ?? ""),
+      overview: item.overview ?? "",
+      reason: "Profil tema eşleşmesi: DNA temaların ve anahtar kelimelere göre seçildi.",
+      source: "tmdb-discover-keywords" as const,
+    })),
+    ...personalizedRaw.peopleDriven.map(item => ({
+      tmdbId: item.id,
+      title: item.title ?? item.name ?? "",
+      posterUrl: item.poster_path ? `${TMDB_IMG}${item.poster_path}` : "",
+      year: String(parseYear(item.release_date ?? item.first_air_date) ?? ""),
+      overview: item.overview ?? "",
+      reason: "Favori yönetmen filmografisi: en sevdiğin yönetmenlerin diğer eserleri.",
+      source: "person-driven" as const,
+    })),
+  ].filter(m => m.posterUrl && !excludeSet.has(m.tmdbId));
   // 2026-05: yeni kaynaklar — DerivedCandidate[] (henüz TMDB enrich edilmedi)
   const personDerived: DerivedCandidate[] = personDrivenResult.status === "fulfilled" ? personDrivenResult.value : [];
   const cfDerived: DerivedCandidate[] = cfDrivenResult.status === "fulfilled" ? cfDrivenResult.value : [];
@@ -476,8 +431,7 @@ Format:
     "TMDB-sim:", tmdbSimilarItems.length,
     "Trakt-rel:", (traktRawItems as TraktMovie[]).length,
     "kw:", discoverKwMovies.length,
-    "trend:", traktTrendingMovies.length,
-    "pop:", traktPopularMovies.length,
+    "T4-personalized:", personalizedMovies.length,
     "PERSON:", personDerived.length,
     "CF:", cfDerived.length,
     "EMB:", embeddingDerived.length,
@@ -584,6 +538,7 @@ Format:
     ...similarMovies.slice(0, 2),
     ...traktMovies.slice(0, 1),
     ...discoverKwMovies.slice(0, 2),
+    ...personalizedMovies.slice(0, 6), // T4: profil-driven TMDB Discover
     // İkinci dalga (kalan tüm adaylar — havuz büyüsün, MMR/bandit seçsin)
     ...personMovies.slice(4),
     ...cfMovies.slice(3),
@@ -594,8 +549,7 @@ Format:
     ...similarMovies.slice(2),
     ...traktMovies.slice(1),
     ...discoverKwMovies.slice(2),
-    ...traktTrendingMovies,
-    ...traktPopularMovies,
+    ...personalizedMovies.slice(6), // T4: kalan personalizedDiscover adayları
   ];
 
   for (const m of interleave) {
@@ -656,19 +610,15 @@ Format:
   const candidates: DiscoverCandidate[] = candidatesRaw.map((m, idx) => {
     const isAi = m.source === "gemini";
     const aiRankInPool = isAi ? geminiMovies.findIndex((g) => g.tmdbId === m.tmdbId) : -1;
-    const extPool =
+    const extPool: DiscoverResponseMovie[] =
       m.source === "tmdb-recs"
         ? recsMovies
         : m.source === "trakt-related"
         ? traktMovies
         : m.source === "tmdb-discover-keywords"
-        ? discoverKwMovies
-        : m.source === "trakt-trending"
-        ? traktTrendingMovies
-        : m.source === "trakt-popular"
-        ? traktPopularMovies
+        ? [...discoverKwMovies, ...personalizedMovies]
         : m.source === "person-driven"
-        ? personMovies
+        ? [...personMovies, ...personalizedMovies.filter(p => p.source === "person-driven")]
         : m.source === "cf-neighbors"
         ? cfMovies
         : m.source === "embedding-knn"
@@ -699,6 +649,7 @@ Format:
     finalSize: 15,
     explorationCount: 2,
     filters,
+    userTasteProfile: tasteProfile, // T1/T8/T9: profil gate + anti-spam
   });
 
   const final: DiscoverResponseMovie[] = ranked

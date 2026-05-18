@@ -40,6 +40,8 @@ export interface SeriesItem {
   userTags?: string[];
   /** Names of user-curated lists this series appears in */
   customLists?: string[];
+  /** T0: TMDB genre ID'leri — genre affinity ve negative profile için */
+  genres?: number[];
 }
 
 export interface DiscoverSeriesItem {
