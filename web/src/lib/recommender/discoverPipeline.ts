@@ -307,11 +307,11 @@ export async function rankDiscoverCandidates(
       new Map<string, number>(),
     ),
 
-    // FAZ 2-A2: Kullanıcının top 5 yönetmen/director affinity listesi
-    // W13.1: personSignature LRU wrapper sayesinde cache hit → DB atlıyor
+    // FAZ 2-A2: Kullanıcının top yönetmen/director affinity listesi
+    // W20-fix: 5 → 20 yönetmen — 5 ile eşleşme şansı çok düşük
     withTimeout(
       (opts.scope === "movie" || opts.scope === "series")
-        ? getUserTopPersons(opts.userId, "director", 5)
+        ? getUserTopPersons(opts.userId, "director", 20)
         : Promise.resolve([] as Array<{ extId: string; affinityScore: number; interactionCount: number }>),
       8000,
       [] as Array<{ extId: string; affinityScore: number; interactionCount: number }>,
