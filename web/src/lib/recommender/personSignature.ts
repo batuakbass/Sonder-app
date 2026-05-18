@@ -267,6 +267,7 @@ export async function _getUserTopPersonsImpl(
       .eq("user_id", userId)
       .eq("person_type", personType)
       .order("affinity_score", { ascending: false })
+      .order("interaction_count", { ascending: false }) // tie-breaker: çok izlenen director önce
       .limit(limit);
     if (error || !data) return [];
     return data.map((d) => ({

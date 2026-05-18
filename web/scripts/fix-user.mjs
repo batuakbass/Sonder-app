@@ -792,7 +792,15 @@ async function step4Person() {
   let upsertFailed = 0;
 
   async function upsertAffinity(personType, extId, name, entry) {
-    const affinityScore = entry.count > 0 ? entry.totalScore / entry.count : 0;
+    // FIX v2: confidence-weighted mean (mean * sqrt(count))
+    // Bandit-style: çok izlenen + yüksek puanlı director → güçlü sinyal.
+    // Örnek:
+    //   1 film rating=10 mean=5 count=1 → 5 * 1 = 5.0
+    //   6 film mean=3.67 (Villeneuve)   → 3.67 * 2.45 = 8.99
+    //   9 film mean=2.89 (Nolan)        → 2.89 * 3 = 8.67
+    //   5 film rating=10 mean=5         → 5 * 2.24 = 11.18  (gerçek favori)
+    const meanShift = entry.count > 0 ? entry.totalScore / entry.count : 0;
+    const affinityScore = meanShift * Math.sqrt(entry.count);
     try {
       const { error: e } = await sb.from("user_person_affinity").upsert(
         {
