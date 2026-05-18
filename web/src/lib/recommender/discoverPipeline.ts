@@ -790,8 +790,8 @@ async function fetchCandidatePersons(
 
   if (scope === "movie") {
     const { getMovieCredits } = await import("@/lib/external/tmdb");
-    // Cost-aware: sadece top 50 candidate (cache hit'lerde maliyet sıfır)
-    const slice = extIds.slice(0, 50);
+    // W20-fix: 50 → 100 — tüm adayları kontrol et (cache hit'lerde maliyet sıfır)
+    const slice = extIds.slice(0, 100);
     const results = await Promise.allSettled(
       slice.map(async (extId) => {
         const idNum = Number(extId);
