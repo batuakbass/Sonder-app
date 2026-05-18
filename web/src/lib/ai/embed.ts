@@ -1,14 +1,16 @@
 /**
- * FAZ 5.1 — Gemini text-embedding-004 wrapper.
+ * FAZ 5.1 — Gemini embedding wrapper.
+ * W20-fix: text-embedding-004 deprecated → gemini-embedding-001 (768-dim compat).
  * Ücretsiz tier, 768-dim. pgvector ile entegre.
  *
  * Hata yönetimi: tüm fonksiyonlar null/[] döner, throw etmez.
  * Rate-limit: 1 retry (jitter 1-2s).
  */
 
-const EMBED_MODEL = "text-embedding-004";
+const EMBED_MODEL = "gemini-embedding-001";
 const EMBED_URL = `https://generativelanguage.googleapis.com/v1beta/models/${EMBED_MODEL}:embedContent`;
 const FETCH_TIMEOUT_MS = 8000;
+const OUTPUT_DIMENSIONALITY = 768; // Mevcut centroid ve embedding'lerle uyumlu
 
 interface EmbedContentResponse {
   embedding?: { values?: number[] };
@@ -41,6 +43,8 @@ export async function embedText(text: string): Promise<number[] | null> {
   const body = JSON.stringify({
     model: `models/${EMBED_MODEL}`,
     content: { parts: [{ text: safeText }] },
+    taskType: "SEMANTIC_SIMILARITY",
+    outputDimensionality: OUTPUT_DIMENSIONALITY,
   });
 
   for (let attempt = 1; attempt <= 2; attempt++) {
