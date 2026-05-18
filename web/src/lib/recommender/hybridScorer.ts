@@ -60,16 +60,19 @@ export interface HybridScoreWeights {
   decadeMatch: number;
 }
 
-// W19: decadeMatch added (weight 0.10). Other weights proportionally reduced.
-// Sum: 0.22+0.18+0.14+0.14+0.09+0.09+0.04+0.10 = 1.00
+// 2026-05 rebalance: kullanıcı-verisi-tabanlı 4 candidate kaynağı eklendiği için
+// person + cf + crossDomain ağırlıkları kümülatif olarak %52'ye çıkarıldı (önceden %46).
+// Bu sayede aday havuzunun büyük kısmı bu sinyallerden geldiği için "rich match"
+// adaylar üst sıralara çıkar. Embedding hâlâ ikinci en güçlü sinyal (DNA cosine).
+// Sum: 0.18+0.22+0.12+0.18+0.07+0.10+0.03+0.10 = 1.00
 export const DEFAULT_WEIGHTS: HybridScoreWeights = {
-  embedding: 0.22,
-  person: 0.18,
-  crossDomain: 0.14,
-  cf: 0.14,
-  external: 0.09,
-  ai: 0.09,
-  novelty: 0.04,
+  embedding: 0.18,    // ↓ from 0.22 (DNA cosine — hâlâ güçlü)
+  person: 0.22,       // ↑ from 0.18 (en güçlü kullanıcı sinyali)
+  crossDomain: 0.12,  // ↓ from 0.14 (embedding fallback'le birlikte stabil)
+  cf: 0.18,           // ↑ from 0.14 (item-item CF rating-weighted)
+  external: 0.07,     // ↓ from 0.09 (TMDB popularity ikincil)
+  ai: 0.10,           // ↑ from 0.09 (AI'nin payını koru)
+  novelty: 0.03,      // ↓ from 0.04 (anti-rep zaten 30 gün exclude ediyor)
   decadeMatch: 0.10,
 };
 

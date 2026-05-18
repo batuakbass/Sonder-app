@@ -11,6 +11,13 @@ import { rankDiscoverCandidates, type DiscoverCandidate, type DiscoverFilters, t
 import { getTraktRelatedByTmdbId, getTraktTrendingMovies, getTraktPopularMovies, type TraktMovie } from "@/lib/external/trakt";
 import { getOmdbBySearch } from "@/lib/external/omdb";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import {
+  fetchPersonDrivenMovieCandidates,
+  fetchCfDrivenMovieCandidates,
+  fetchEmbeddingKnnMovieCandidates,
+  fetchCrossDomainMovieCandidates,
+  type DerivedCandidate,
+} from "@/lib/recommender/candidateSources";
 
 export const maxDuration = 55;
 // HMR-bust: force recompile (scoring fixes)
@@ -25,7 +32,19 @@ interface DiscoverResponseMovie {
   year: string;
   overview: string;
   reason: string;
-  source: "gemini" | "tmdb-recs" | "tmdb-similar" | "trakt-related" | "tmdb-discover-keywords" | "trakt-trending" | "trakt-popular";
+  source:
+    | "gemini"
+    | "tmdb-recs"
+    | "tmdb-similar"
+    | "trakt-related"
+    | "tmdb-discover-keywords"
+    | "trakt-trending"
+    | "trakt-popular"
+    // 2026-05: kullanıcı verisi tabanlı aday kaynakları
+    | "person-driven"
+    | "cf-neighbors"
+    | "embedding-knn"
+    | "cross-domain";
   scoreBreakdown?: ScoreBreakdown;
 }
 
@@ -96,6 +115,36 @@ async function traktMoviesToDiscoverMovies(
   );
 
   return results;
+}
+
+// 2026-05: DerivedCandidate[] → DiscoverResponseMovie[] (TMDB enrichment).
+// Her tmdbId için /movie/{id} çağrılır (cache-friendly). Poster yoksa item atlanır.
+// excludeSet'te olan id'ler atlanır. Source'a göre uygun discriminator atanır.
+async function enrichDerivedAsMovies(
+  derived: DerivedCandidate[],
+  tmdbKey: string,
+  excludeSet: Set<number>,
+  source: DiscoverResponseMovie["source"]
+): Promise<DiscoverResponseMovie[]> {
+  const out: DiscoverResponseMovie[] = [];
+  await Promise.all(
+    derived.map(async (d) => {
+      if (excludeSet.has(d.tmdbId)) return;
+      const url = `${TMDB_BASE}/movie/${d.tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
+      const data = await fetchJson(url);
+      if (!data || !data.poster_path) return;
+      out.push({
+        tmdbId: d.tmdbId,
+        title: data.title || data.original_title || "",
+        posterUrl: `${TMDB_IMG}${data.poster_path}`,
+        year: (data.release_date || "")?.split("-")[0] || "",
+        overview: data.overview || "",
+        reason: d.reason,
+        source,
+      });
+    })
+  );
+  return out;
 }
 
 // FAZ 6-A: OMDb kalite skoru hesaplar (0-1). imdbRating ve Metascore ortalaması.
@@ -239,9 +288,20 @@ Format:
     return d ? Number(d.slice(0, 4)) || null : null;
   }
 
-  // ─── PARALEL: Gemini + TMDB recommendations + TMDB similar + Trakt related + TMDB discover keywords + Trakt trending + Trakt popular ─
-  const [aiSuggestionsResult, tmdbRecsResult, tmdbSimilarResult, traktRecsResult, discoverKwResult, traktTrendingResult, traktPopularResult] =
-    await Promise.allSettled([
+  // ─── PARALEL: 7 mevcut kaynak + 4 yeni kullanıcı-verisi-tabanlı kaynak ──
+  const [
+    aiSuggestionsResult,
+    tmdbRecsResult,
+    tmdbSimilarResult,
+    traktRecsResult,
+    discoverKwResult,
+    traktTrendingResult,
+    traktPopularResult,
+    personDrivenResult,
+    cfDrivenResult,
+    embeddingKnnResult,
+    crossDomainResult,
+  ] = await Promise.allSettled([
       callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
         .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
         .catch(() => [] as { title: string; year: string; reason: string }[]),
@@ -351,6 +411,50 @@ Format:
           return [];
         }
       })(),
+
+      // 2026-05 #8: PERSON-DRIVEN — top yönetmen + oyuncu filmografisi
+      fetchPersonDrivenMovieCandidates(user.id, {
+        excludeIds: excludeSet,
+        topDirectors: 6,
+        topActors: 6,
+        limitPerPerson: 4,
+        maxTotal: 18,
+      }).catch((e): DerivedCandidate[] => {
+        console.warn("[person-driven] failed", e);
+        return [];
+      }),
+
+      // 2026-05 #9: CF-DRIVEN — yüksek puanlı filmlerin item_neighbors komşuları
+      fetchCfDrivenMovieCandidates({
+        userRatings,
+        excludeIds: excludeSet,
+        topRatedToSeed: 12,
+        neighborsPerSeed: 8,
+        maxTotal: 18,
+      }).catch((e): DerivedCandidate[] => {
+        console.warn("[cf-driven] failed", e);
+        return [];
+      }),
+
+      // 2026-05 #10: EMBEDDING-KNN — user centroid pgvector neighbors
+      fetchEmbeddingKnnMovieCandidates({
+        userId: user.id,
+        excludeIds: excludeSet,
+        limit: 18,
+      }).catch((e): DerivedCandidate[] => {
+        console.warn("[embedding-knn] failed", e);
+        return [];
+      }),
+
+      // 2026-05 #11: CROSS-DOMAIN — series centroid → similar movies
+      fetchCrossDomainMovieCandidates({
+        userId: user.id,
+        excludeIds: excludeSet,
+        limit: 12,
+      }).catch((e): DerivedCandidate[] => {
+        console.warn("[cross-domain] failed", e);
+        return [];
+      }),
     ]);
 
   const aiSuggestions = aiSuggestionsResult.status === "fulfilled" ? aiSuggestionsResult.value : [];
@@ -360,8 +464,35 @@ Format:
   const discoverKwMovies: DiscoverResponseMovie[] = discoverKwResult.status === "fulfilled" ? discoverKwResult.value : [];
   const traktTrendingMovies: DiscoverResponseMovie[] = traktTrendingResult.status === "fulfilled" ? traktTrendingResult.value : [];
   const traktPopularMovies: DiscoverResponseMovie[] = traktPopularResult.status === "fulfilled" ? traktPopularResult.value : [];
+  // 2026-05: yeni kaynaklar — DerivedCandidate[] (henüz TMDB enrich edilmedi)
+  const personDerived: DerivedCandidate[] = personDrivenResult.status === "fulfilled" ? personDrivenResult.value : [];
+  const cfDerived: DerivedCandidate[] = cfDrivenResult.status === "fulfilled" ? cfDrivenResult.value : [];
+  const embeddingDerived: DerivedCandidate[] = embeddingKnnResult.status === "fulfilled" ? embeddingKnnResult.value : [];
+  const crossDomainDerived: DerivedCandidate[] = crossDomainResult.status === "fulfilled" ? crossDomainResult.value : [];
 
-  if (aiSuggestions.length === 0 && tmdbRecsItems.length === 0 && tmdbSimilarItems.length === 0) {
+  console.log(
+    "[discover:sources] AI:", aiSuggestions.length,
+    "TMDB-recs:", tmdbRecsItems.length,
+    "TMDB-sim:", tmdbSimilarItems.length,
+    "Trakt-rel:", (traktRawItems as TraktMovie[]).length,
+    "kw:", discoverKwMovies.length,
+    "trend:", traktTrendingMovies.length,
+    "pop:", traktPopularMovies.length,
+    "PERSON:", personDerived.length,
+    "CF:", cfDerived.length,
+    "EMB:", embeddingDerived.length,
+    "XD:", crossDomainDerived.length,
+  );
+
+  // 2026-05: 503 guard'ını gevşettim — kullanıcı verisi tabanlı kaynaklar bile
+  // gelirse devam et. Sadece her şey boşsa hata dön.
+  const totalDerivedCount = personDerived.length + cfDerived.length + embeddingDerived.length + crossDomainDerived.length;
+  if (
+    aiSuggestions.length === 0 &&
+    tmdbRecsItems.length === 0 &&
+    tmdbSimilarItems.length === 0 &&
+    totalDerivedCount === 0
+  ) {
     return NextResponse.json(
       { error: "Yapay zeka küratörü ve TMDB öneri motoru şu an yanıt veremiyor. Lütfen tekrar deneyin." },
       { status: 503 }
@@ -420,26 +551,51 @@ Format:
     excludeSet
   );
 
+  // 2026-05: 4 yeni kaynağı TMDB ile zenginleştir — paralel.
+  const [personMovies, cfMovies, embeddingMovies, crossDomainMovies] = await Promise.all([
+    enrichDerivedAsMovies(personDerived, tmdbKey, excludeSet, "person-driven"),
+    enrichDerivedAsMovies(cfDerived, tmdbKey, excludeSet, "cf-neighbors"),
+    enrichDerivedAsMovies(embeddingDerived, tmdbKey, excludeSet, "embedding-knn"),
+    enrichDerivedAsMovies(crossDomainDerived, tmdbKey, excludeSet, "cross-domain"),
+  ]);
+
+  console.log(
+    "[discover:enriched] PERSON:", personMovies.length,
+    "CF:", cfMovies.length,
+    "EMB:", embeddingMovies.length,
+    "XD:", crossDomainMovies.length,
+  );
+
   // ─── Dedup union + kaynak karıştırma ────────────────────────────────────
-  // FAZ 6-A: Sıra: 6 Gemini + 3 TMDB-recs + 2 Trakt + 3 TMDB-similar + kalan
+  // 2026-05 yeni sıra: kullanıcı-verisi-tabanlı kaynaklar (person/cf/embedding/xd)
+  // garantili öne alınır; AI + TMDB recs/sim aralara serpiştirilir. Bu sayede
+  // final top 15'in çoğunluğu person/cf/embedding sinyali aktif adaylardan oluşur.
   const seen = new Set<number>();
   const candidatesRaw: DiscoverResponseMovie[] = [];
 
   const interleave = [
-    ...geminiMovies.slice(0, 6),
-    ...recsMovies.slice(0, 3),
-    ...traktMovies.slice(0, 2),
-    ...similarMovies.slice(0, 3),
+    // İlk dalga (15 garanti slot) — user-verisi öncelikli
+    ...personMovies.slice(0, 4),
+    ...cfMovies.slice(0, 3),
+    ...embeddingMovies.slice(0, 3),
+    ...crossDomainMovies.slice(0, 2),
+    ...geminiMovies.slice(0, 4),
+    ...recsMovies.slice(0, 2),
+    ...similarMovies.slice(0, 2),
+    ...traktMovies.slice(0, 1),
     ...discoverKwMovies.slice(0, 2),
-    ...traktTrendingMovies.slice(0, 2),
-    ...traktPopularMovies.slice(0, 2),
-    ...geminiMovies.slice(6),
-    ...recsMovies.slice(3),
-    ...traktMovies.slice(2),
-    ...similarMovies.slice(3),
+    // İkinci dalga (kalan tüm adaylar — havuz büyüsün, MMR/bandit seçsin)
+    ...personMovies.slice(4),
+    ...cfMovies.slice(3),
+    ...embeddingMovies.slice(3),
+    ...crossDomainMovies.slice(2),
+    ...geminiMovies.slice(4),
+    ...recsMovies.slice(2),
+    ...similarMovies.slice(2),
+    ...traktMovies.slice(1),
     ...discoverKwMovies.slice(2),
-    ...traktTrendingMovies.slice(2),
-    ...traktPopularMovies.slice(2),
+    ...traktTrendingMovies,
+    ...traktPopularMovies,
   ];
 
   for (const m of interleave) {
@@ -481,7 +637,7 @@ Format:
   }
 
   // FAZ 5.3-5.5 — Hybrid scorer + bandit re-rank
-  // FAZ 6-A: "trakt-related" → "external" olarak eşlenir.
+  // 2026-05: yeni 4 kaynak eklendi (person/cf/embedding/cross-domain).
   const sourceToCandidateSource: Record<DiscoverResponseMovie["source"], DiscoverCandidate["source"]> = {
     "gemini": "ai",
     "tmdb-recs": "external",
@@ -490,6 +646,10 @@ Format:
     "tmdb-discover-keywords": "external",
     "trakt-trending": "external",
     "trakt-popular": "external",
+    "person-driven": "person",
+    "cf-neighbors": "cf",
+    "embedding-knn": "external",
+    "cross-domain": "cross_domain",
   };
 
   const variant = assignVariant(user.id);
@@ -507,6 +667,14 @@ Format:
         ? traktTrendingMovies
         : m.source === "trakt-popular"
         ? traktPopularMovies
+        : m.source === "person-driven"
+        ? personMovies
+        : m.source === "cf-neighbors"
+        ? cfMovies
+        : m.source === "embedding-knn"
+        ? embeddingMovies
+        : m.source === "cross-domain"
+        ? crossDomainMovies
         : similarMovies;
     const extRankInPool = !isAi
       ? extPool.findIndex((t) => t.tmdbId === m.tmdbId)
@@ -541,7 +709,7 @@ Format:
     .slice(0, 15);
 
   // FAZ 5.6 / 6.5 — telemetri: gösterilen her film için "shown" event'i logla (fire-and-forget)
-  // FAZ 6-A: "trakt-related" → "external" olarak eşlenir.
+  // 2026-05: yeni kaynaklar eklendi.
   const sourceMap: Record<DiscoverResponseMovie["source"], RecSource> = {
     "gemini": "ai",
     "tmdb-recs": "external",
@@ -550,6 +718,10 @@ Format:
     "tmdb-discover-keywords": "external",
     "trakt-trending": "external",
     "trakt-popular": "external",
+    "person-driven": "person",
+    "cf-neighbors": "cf",
+    "embedding-knn": "external",
+    "cross-domain": "cross_domain",
   };
   void logRecommendationEventsBatch(
     final.map((item, rank) => ({

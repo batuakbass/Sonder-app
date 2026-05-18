@@ -10,6 +10,12 @@ import { assignVariant } from "@/lib/experiments";
 import { rankDiscoverCandidates, type DiscoverCandidate, type DiscoverFilters, type ScoreBreakdown } from "@/lib/recommender/discoverPipeline";
 import { getTraktRelatedByTmdbId, getTraktTrendingShows, getTraktPopularShows, type TraktShow } from "@/lib/external/trakt";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import {
+  fetchCfDrivenSeriesCandidates,
+  fetchEmbeddingKnnSeriesCandidates,
+  fetchCrossDomainSeriesCandidates,
+  type DerivedCandidate,
+} from "@/lib/recommender/candidateSources";
 
 export const maxDuration = 55;
 // HMR-bust: force recompile (scoring fixes)
@@ -17,6 +23,8 @@ const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
 
 // FAZ 6-A: "trakt-related" kaynağı eklendi.
+// 2026-05: kullanıcı-verisi-tabanlı 3 kaynak (cf/embedding/cross-domain) eklendi.
+// Series için person-driven yok (TMDB API'da getPersonTvCredits wrapper'ı henüz yok).
 interface DiscoverResponseSeries {
   tmdbId: number;
   title: string;
@@ -24,7 +32,17 @@ interface DiscoverResponseSeries {
   year: string;
   overview: string;
   reason: string;
-  source: "gemini" | "tmdb-recs" | "tmdb-similar" | "trakt-related" | "tmdb-discover-keywords" | "trakt-trending" | "trakt-popular";
+  source:
+    | "gemini"
+    | "tmdb-recs"
+    | "tmdb-similar"
+    | "trakt-related"
+    | "tmdb-discover-keywords"
+    | "trakt-trending"
+    | "trakt-popular"
+    | "cf-neighbors"
+    | "embedding-knn"
+    | "cross-domain";
   /** Wave 22: movies parity — skor bileşen dökümü */
   scoreBreakdown?: ScoreBreakdown;
 }
@@ -98,6 +116,34 @@ async function traktShowsToDiscoverSeries(
   return results;
 }
 
+// 2026-05: DerivedCandidate[] → DiscoverResponseSeries[] (TMDB /tv/{id} enrichment)
+async function enrichDerivedAsSeries(
+  derived: DerivedCandidate[],
+  tmdbKey: string,
+  excludeSet: Set<number>,
+  source: DiscoverResponseSeries["source"]
+): Promise<DiscoverResponseSeries[]> {
+  const out: DiscoverResponseSeries[] = [];
+  await Promise.all(
+    derived.map(async (d) => {
+      if (excludeSet.has(d.tmdbId)) return;
+      const url = `${TMDB_BASE}/tv/${d.tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
+      const data = await fetchJson(url);
+      if (!data || !data.poster_path) return;
+      out.push({
+        tmdbId: d.tmdbId,
+        title: data.name || data.original_name || "",
+        posterUrl: `${TMDB_IMG}${data.poster_path}`,
+        year: (data.first_air_date || "")?.split("-")[0] || "",
+        overview: data.overview || "",
+        reason: d.reason,
+        source,
+      });
+    })
+  );
+  return out;
+}
+
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
   if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
@@ -124,9 +170,30 @@ export async function POST(request: NextRequest) {
   const excludeSet = new Set(excludeTmdbIds);
   const seedTmdbIds = favoriteTmdbIds.slice(0, 5);
 
+  // 2026-05: Kullanıcının puanladığı dizileri çek — CF candidate üretimi için zorunlu
+  const adminSb = getSupabaseAdmin();
+  let userRatings: Array<{ extId: string; rating: number }> = [];
+  if (adminSb) {
+    try {
+      const { data: ratedSeries } = await adminSb
+        .from("series")
+        .select("tmdb_id, rating")
+        .eq("user_id", user.id)
+        .not("rating", "is", null)
+        .limit(500);
+      if (ratedSeries && ratedSeries.length > 0) {
+        userRatings = ratedSeries.map((r: { tmdb_id: number; rating: number }) => ({
+          extId: String(r.tmdb_id),
+          rating: r.rating,
+        }));
+      }
+    } catch (cfErr) {
+      console.error("[series-discover:CF] userRatings fetch error:", cfErr);
+    }
+  }
+
   // Wave 17: Son 30 günde gösterilen dizi başlıklarını Gemini prompt'una ekle
   let recentlyShownTitles: string[] = [];
-  const adminSb = getSupabaseAdmin();
   if (adminSb) {
     try {
       const cutoff = new Date(Date.now() - 30 * 86400_000).toISOString();
@@ -204,9 +271,19 @@ Format:
     return d ? Number(d.slice(0, 4)) || null : null;
   }
 
-  // ─── PARALEL: Gemini + TMDB recommendations + TMDB similar + Trakt related + TMDB discover keywords + Trakt trending + Trakt popular ─
-  const [aiSuggestionsResult, tmdbRecsResult, tmdbSimilarResult, traktRecsResult, discoverKwResult, traktTrendingResult, traktPopularResult] =
-    await Promise.allSettled([
+  // ─── PARALEL: 7 mevcut kaynak + 3 yeni kullanıcı-verisi-tabanlı kaynak ──
+  const [
+    aiSuggestionsResult,
+    tmdbRecsResult,
+    tmdbSimilarResult,
+    traktRecsResult,
+    discoverKwResult,
+    traktTrendingResult,
+    traktPopularResult,
+    cfDrivenResult,
+    embeddingKnnResult,
+    crossDomainResult,
+  ] = await Promise.allSettled([
       callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
         .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
         .catch(() => [] as { title: string; year: string; reason: string }[]),
@@ -316,6 +393,38 @@ Format:
           return [];
         }
       })(),
+
+      // 2026-05 #8: CF-DRIVEN — yüksek puanlı dizilerin item_neighbors komşuları
+      fetchCfDrivenSeriesCandidates({
+        userRatings,
+        excludeIds: excludeSet,
+        topRatedToSeed: 12,
+        neighborsPerSeed: 8,
+        maxTotal: 18,
+      }).catch((e): DerivedCandidate[] => {
+        console.warn("[cf-driven] failed", e);
+        return [];
+      }),
+
+      // 2026-05 #9: EMBEDDING-KNN — user series centroid pgvector neighbors
+      fetchEmbeddingKnnSeriesCandidates({
+        userId: user.id,
+        excludeIds: excludeSet,
+        limit: 18,
+      }).catch((e): DerivedCandidate[] => {
+        console.warn("[embedding-knn] failed", e);
+        return [];
+      }),
+
+      // 2026-05 #10: CROSS-DOMAIN — movie centroid → similar series
+      fetchCrossDomainSeriesCandidates({
+        userId: user.id,
+        excludeIds: excludeSet,
+        limit: 12,
+      }).catch((e): DerivedCandidate[] => {
+        console.warn("[cross-domain] failed", e);
+        return [];
+      }),
     ]);
 
   const aiSuggestions = aiSuggestionsResult.status === "fulfilled" ? aiSuggestionsResult.value : [];
@@ -325,8 +434,31 @@ Format:
   const discoverKwSeries: DiscoverResponseSeries[] = discoverKwResult.status === "fulfilled" ? discoverKwResult.value : [];
   const traktTrendingSeries: DiscoverResponseSeries[] = traktTrendingResult.status === "fulfilled" ? traktTrendingResult.value : [];
   const traktPopularSeries: DiscoverResponseSeries[] = traktPopularResult.status === "fulfilled" ? traktPopularResult.value : [];
+  // 2026-05: yeni kaynaklar
+  const cfDerived: DerivedCandidate[] = cfDrivenResult.status === "fulfilled" ? cfDrivenResult.value : [];
+  const embeddingDerived: DerivedCandidate[] = embeddingKnnResult.status === "fulfilled" ? embeddingKnnResult.value : [];
+  const crossDomainDerived: DerivedCandidate[] = crossDomainResult.status === "fulfilled" ? crossDomainResult.value : [];
 
-  if (aiSuggestions.length === 0 && tmdbRecsItems.length === 0 && tmdbSimilarItems.length === 0) {
+  console.log(
+    "[series-discover:sources] AI:", aiSuggestions.length,
+    "recs:", tmdbRecsItems.length,
+    "sim:", tmdbSimilarItems.length,
+    "trakt-rel:", (traktRawItems as TraktShow[]).length,
+    "kw:", discoverKwSeries.length,
+    "trend:", traktTrendingSeries.length,
+    "pop:", traktPopularSeries.length,
+    "CF:", cfDerived.length,
+    "EMB:", embeddingDerived.length,
+    "XD:", crossDomainDerived.length,
+  );
+
+  const totalDerivedCount = cfDerived.length + embeddingDerived.length + crossDomainDerived.length;
+  if (
+    aiSuggestions.length === 0 &&
+    tmdbRecsItems.length === 0 &&
+    tmdbSimilarItems.length === 0 &&
+    totalDerivedCount === 0
+  ) {
     return NextResponse.json(
       { error: "Yapay zeka küratörü ve TMDB öneri motoru şu an yanıt veremiyor. Lütfen tekrar deneyin." },
       { status: 503 }
@@ -384,26 +516,46 @@ Format:
     excludeSet
   );
 
+  // 2026-05: 3 yeni kaynağı TMDB ile zenginleştir — paralel.
+  const [cfSeriesItems, embeddingSeriesItems, crossDomainSeriesItems] = await Promise.all([
+    enrichDerivedAsSeries(cfDerived, tmdbKey, excludeSet, "cf-neighbors"),
+    enrichDerivedAsSeries(embeddingDerived, tmdbKey, excludeSet, "embedding-knn"),
+    enrichDerivedAsSeries(crossDomainDerived, tmdbKey, excludeSet, "cross-domain"),
+  ]);
+
+  console.log(
+    "[series-discover:enriched] CF:", cfSeriesItems.length,
+    "EMB:", embeddingSeriesItems.length,
+    "XD:", crossDomainSeriesItems.length,
+  );
+
   // ─── Dedup union + kaynak karıştırma ────────────────────────────────────
-  // FAZ 6-A: Sıra: 6 Gemini + 3 TMDB-recs + 2 Trakt + 3 TMDB-similar + kalan
+  // 2026-05: kullanıcı-verisi-tabanlı kaynaklar (cf/embedding/xd) garantili öne;
+  // AI + TMDB recs/sim aralara serpiştirilir.
   const seen = new Set<number>();
   const candidatesRaw: DiscoverResponseSeries[] = [];
 
   const interleave = [
-    ...geminiSeries.slice(0, 6),
-    ...recsSeries.slice(0, 3),
-    ...traktSeries.slice(0, 2),
-    ...similarSeries.slice(0, 3),
+    // İlk dalga (15 garanti slot) — user-verisi öncelikli
+    ...cfSeriesItems.slice(0, 4),
+    ...embeddingSeriesItems.slice(0, 3),
+    ...crossDomainSeriesItems.slice(0, 2),
+    ...geminiSeries.slice(0, 4),
+    ...recsSeries.slice(0, 2),
+    ...similarSeries.slice(0, 2),
+    ...traktSeries.slice(0, 1),
     ...discoverKwSeries.slice(0, 2),
-    ...traktTrendingSeries.slice(0, 2),
-    ...traktPopularSeries.slice(0, 2),
-    ...geminiSeries.slice(6),
-    ...recsSeries.slice(3),
-    ...traktSeries.slice(2),
-    ...similarSeries.slice(3),
+    // İkinci dalga — kalan tüm adaylar (havuz büyüsün, scorer + MMR seçsin)
+    ...cfSeriesItems.slice(4),
+    ...embeddingSeriesItems.slice(3),
+    ...crossDomainSeriesItems.slice(2),
+    ...geminiSeries.slice(4),
+    ...recsSeries.slice(2),
+    ...similarSeries.slice(2),
+    ...traktSeries.slice(1),
     ...discoverKwSeries.slice(2),
-    ...traktTrendingSeries.slice(2),
-    ...traktPopularSeries.slice(2),
+    ...traktTrendingSeries,
+    ...traktPopularSeries,
   ];
 
   for (const m of interleave) {
@@ -420,7 +572,7 @@ Format:
   }
 
   // FAZ 5.3-5.5 — Hybrid scorer + bandit re-rank
-  // FAZ 6-A: "trakt-related" → "external" olarak eşlenir.
+  // 2026-05: yeni 3 kaynak eklendi (cf/embedding/cross-domain).
   const sourceToCandidateSource: Record<DiscoverResponseSeries["source"], DiscoverCandidate["source"]> = {
     "gemini": "ai",
     "tmdb-recs": "external",
@@ -429,6 +581,9 @@ Format:
     "tmdb-discover-keywords": "external",
     "trakt-trending": "external",
     "trakt-popular": "external",
+    "cf-neighbors": "cf",
+    "embedding-knn": "external",
+    "cross-domain": "cross_domain",
   };
 
   const variant = assignVariant(user.id);
@@ -446,6 +601,12 @@ Format:
         ? traktTrendingSeries
         : m.source === "trakt-popular"
         ? traktPopularSeries
+        : m.source === "cf-neighbors"
+        ? cfSeriesItems
+        : m.source === "embedding-knn"
+        ? embeddingSeriesItems
+        : m.source === "cross-domain"
+        ? crossDomainSeriesItems
         : similarSeries;
     const extRankInPool = !isAi
       ? extPool.findIndex((t) => t.tmdbId === m.tmdbId)
@@ -465,6 +626,7 @@ Format:
     userId: user.id,
     scope: "series",
     userHistoryExtIds: userHistory,
+    userRatings,
     variant: variant as keyof typeof import("@/lib/recommender/hybridScorer").WEIGHTS_BY_VARIANT,
     finalSize: 15,
     explorationCount: 2,
@@ -479,7 +641,7 @@ Format:
     .slice(0, 15);
 
   // FAZ 5.6 / 6.5 — telemetri: gösterilen her dizi için "shown" event'i logla (fire-and-forget)
-  // FAZ 6-A: "trakt-related" → "external" olarak eşlenir.
+  // 2026-05: yeni kaynaklar (cf/embedding/cross-domain) eklendi.
   const sourceMap: Record<DiscoverResponseSeries["source"], RecSource> = {
     "gemini": "ai",
     "tmdb-recs": "external",
@@ -487,6 +649,9 @@ Format:
     "trakt-related": "external",
     "tmdb-discover-keywords": "external",
     "trakt-trending": "external",
+    "cf-neighbors": "cf",
+    "embedding-knn": "external",
+    "cross-domain": "cross_domain",
     "trakt-popular": "external",
   };
   void logRecommendationEventsBatch(
