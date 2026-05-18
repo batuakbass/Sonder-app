@@ -48,13 +48,16 @@ async function getNeighborsFromDB(
     const sb = getSupabaseAdmin();
     if (!sb) return null;
 
+    // W20-fix: Hem eski (movielens-100k) hem yeni (movielens-25m) source'u destekle
     const { data, error } = await sb
       .from("item_neighbors")
       .select("neighbors")
       .eq("scope", scope)
       .eq("item_ext_id", extId)
-      .eq("source", "movielens-100k")
-      .single();
+      .in("source", ["movielens-100k", "movielens-25m"])
+      .order("source", { ascending: false }) // movielens-25m öncelikli
+      .limit(1)
+      .maybeSingle();
 
     if (error || !data) return null;
 

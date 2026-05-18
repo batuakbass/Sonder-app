@@ -136,9 +136,30 @@ export async function POST(request: NextRequest) {
   const excludeSet = new Set(excludeTmdbIds);
   const seedTmdbIds = favoriteTmdbIds.slice(0, 5);
 
+  // W20-fix: Kullanıcının puanladığı filmleri çek — cf sinyali için zorunlu
+  const adminSb = getSupabaseAdmin();
+  let userRatings: Array<{ extId: string; rating: number }> = [];
+  if (adminSb) {
+    try {
+      const { data: ratedMovies } = await adminSb
+        .from("movies")
+        .select("tmdb_id, rating")
+        .eq("user_id", user.id)
+        .not("rating", "is", null)
+        .limit(500);
+      if (ratedMovies && ratedMovies.length > 0) {
+        userRatings = ratedMovies.map((r: { tmdb_id: number; rating: number }) => ({
+          extId: String(r.tmdb_id),
+          rating: r.rating,
+        }));
+      }
+    } catch {
+      // Best-effort — cf sinyali olmadan devam
+    }
+  }
+
   // Wave 17: Son 30 günde gösterilen film başlıklarını Gemini prompt'una ekle
   let recentlyShownTitles: string[] = [];
-  const adminSb = getSupabaseAdmin();
   if (adminSb) {
     try {
       const cutoff = new Date(Date.now() - 30 * 86400_000).toISOString();
@@ -504,6 +525,7 @@ Format:
     userId: user.id,
     scope: "movie",
     userHistoryExtIds: userHistory,
+    userRatings,
     variant: variant as keyof typeof import("@/lib/recommender/hybridScorer").WEIGHTS_BY_VARIANT,
     finalSize: 15,
     explorationCount: 2,

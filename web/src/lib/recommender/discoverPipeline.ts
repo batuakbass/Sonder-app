@@ -344,6 +344,58 @@ export async function rankDiscoverCandidates(
   // W13.1: batch map null guard — withTimeout fallback new Map() döner
   const safeEmbeddingMap = embeddingBatchMap ?? new Map<string, number[]>();
 
+  // W20-fix: Candidate embedding'ler DB'de yoksa on-the-fly üret (title+overview ile)
+  // Bu, kütüphanede olmayan discover önerilerinin embedding sinyali almasını sağlar.
+  if (centroid && centroid.length > 0) {
+    const missingExtIds = candidateExtIds.filter((id) => !safeEmbeddingMap.has(id));
+    if (missingExtIds.length > 0) {
+      try {
+        const { embedTexts } = await import("@/lib/external/geminiEmbed");
+        const { upsertEmbeddingsBatch } = await import("@/lib/cache/embeddings");
+
+        // Her candidate'ın title + overview'ını kullanarak embed text oluştur
+        const missingCandidates = workCandidates.filter((c) => missingExtIds.includes(c.extId));
+        const texts = missingCandidates.map((c) => {
+          const item = c.item as Record<string, unknown>;
+          const title = (item.title ?? item.name ?? "") as string;
+          const overview = (item.overview ?? item.reason ?? "") as string;
+          const genres = Array.isArray(item.genres) ? (item.genres as string[]).join(", ") : "";
+          const year = (item.year ?? item.releaseDate ?? "") as string;
+          return `${title} (${year}). ${genres}. ${overview}`.slice(0, 1000);
+        });
+
+        // Batch embed (Gemini cache'li — 30 gün TTL)
+        const vectors = await withTimeout(
+          embedTexts(texts),
+          10000,
+          [] as number[][],
+        );
+
+        if (vectors.length === missingCandidates.length) {
+          const records: Array<{ scope: "movie" | "series"; extId: string; embedding: number[]; modelVersion: string; textUsed: string }> = [];
+          for (let i = 0; i < missingCandidates.length; i++) {
+            if (vectors[i] && vectors[i].length > 0) {
+              safeEmbeddingMap.set(missingCandidates[i].extId, vectors[i]);
+              records.push({
+                scope: opts.scope as "movie" | "series",
+                extId: missingCandidates[i].extId,
+                embedding: vectors[i],
+                modelVersion: "gemini-text-embedding-004-v1",
+                textUsed: texts[i].slice(0, 500),
+              });
+            }
+          }
+          // Fire-and-forget: DB'ye kaydet (gelecek sefere cache hit olur)
+          if (records.length > 0) {
+            void upsertEmbeddingsBatch(records).catch(() => {});
+          }
+        }
+      } catch {
+        // Best-effort — embedding yoksa diğer sinyaller devam eder
+      }
+    }
+  }
+
   // W19: User decade distribution — letterboxd_stats.decadeDistribution alanından oku
   let decadeDist: Record<string, number> | null = null;
   if (sb) {
@@ -399,8 +451,8 @@ export async function rankDiscoverCandidates(
   // extId → affinityScore (0-1 normalleştirilmiş)
   const directorAffinityMap = buildDirectorAffinityMap(userTopDirectors ?? []);
 
-  // === DIAGNOSTIC LOG (W-fix scoring) — geçici, sonra silinir ===
-  console.log("[discoverPipeline:DIAG]", {
+  // === DIAGNOSTIC LOG (geçici, sonra silinir) ===
+  const _diag = {
     userId: opts.userId,
     scope: opts.scope,
     candidateCount: workCandidates.length,
@@ -412,8 +464,13 @@ export async function rankDiscoverCandidates(
     topDirectorsCount: (userTopDirectors ?? []).length,
     topDirectorIds: (userTopDirectors ?? []).slice(0, 5).map((d) => d.extId),
     candidateDirectorMapSize: (candidateDirectorMap ?? new Map()).size,
+    candidateDirectorMapSample: Array.from((candidateDirectorMap ?? new Map()).entries()).slice(0, 5),
     decadeDistKeys: decadeDist ? Object.keys(decadeDist) : null,
-  });
+    decadeDistRaw: decadeDist,
+  };
+  console.log("[discoverPipeline:DIAG]", _diag);
+  // Geçici: ilk candidate'ın scoreBreakdown'ına _diag ekle ki client görsün
+  (globalThis as unknown as { __SCORING_DIAG__?: typeof _diag }).__SCORING_DIAG__ = _diag;
 
   // 2. Her aday için skor hesapla
   const aiMax = Math.max(...workCandidates.map((c) => c.aiRank ?? -1), 0);

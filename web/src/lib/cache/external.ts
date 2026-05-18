@@ -115,6 +115,8 @@ async function supabaseSet(
 ): Promise<void> {
   const supabase = getSupabaseAdmin();
   if (!supabase) return;
+  // W20-fix: payload null/undefined ise DB yazma — NOT NULL constraint'e takılır
+  if (payload === null || payload === undefined) return;
   try {
     const { error } = await supabase.from("external_cache").upsert({
       source,
