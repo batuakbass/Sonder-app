@@ -177,11 +177,10 @@ export async function cfScore(
     if (neighbor) {
       weightedScore += neighbor.score * ratingNorm * tw;
     }
-    weightTotal += Math.abs(ratingNorm) * tw;
   }
 
-  if (weightTotal === 0) return 0;
-  return Math.max(-1, Math.min(1, weightedScore / weightTotal));
+  const threshold = 3.0;
+  return Math.max(-1, Math.min(1, weightedScore / threshold));
 }
 
 /**
@@ -216,7 +215,6 @@ export async function cfScoreBatch(
     const ratingNorm = history[i].rating != null ? (history[i].rating - 5) / 5 : 0;
     // T5: temporal decay — yeni puanlamalar daha ağırlıklı
     const tw = temporalWeight(history[i].ratedAt);
-    weightTotal += Math.abs(ratingNorm) * tw;
     for (const neighbor of neighborLists[i]) {
       if (!candidateSet.has(neighbor.extId)) continue;
       sums.set(neighbor.extId, (sums.get(neighbor.extId) ?? 0) + neighbor.score * ratingNorm * tw);
@@ -225,7 +223,11 @@ export async function cfScoreBatch(
 
   for (const cand of candidateExtIds) {
     const raw = sums.get(cand) ?? 0;
-    out.set(cand, weightTotal > 0 ? Math.max(-1, Math.min(1, raw / weightTotal)) : 0);
+    // CRITICAL FIX: Don't divide by the entire history's weight sum.
+    // A raw score of 2.5 means the candidate was highly similar to 3+ highly rated movies.
+    // We normalize against a threshold of 3.0 to let good CF candidates reach 1.0.
+    const threshold = 3.0; 
+    out.set(cand, Math.max(-1, Math.min(1, raw / threshold)));
   }
   return out;
 }

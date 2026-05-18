@@ -140,9 +140,17 @@ export function hybridScore(
     (weights.tagOverlap ?? 0) * clamp01(input.tagOverlap);
 
   // T2: Negative profile multiplicative penalty (0.5-1.0)
-  const penalty = clamp01(input.negativePenalty ?? 1.0) * 0.5 + 0.5;
+  const negativePenalty = clamp01(input.negativePenalty ?? 1.0) * 0.5 + 0.5;
+  
+  // W19: Decade Penalty — eğer decadeMatch skoru çok düşükse (< 0.1), o onylları hiç izlemiyor demektir.
+  // Bu durumda sert bir ceza uygulayarak listeye sızmasını engelle.
+  const rawDecade = input.decadeMatch ?? 0.5;
+  const decadePenalty = rawDecade < 0.1 ? 0.3 : 1.0; // %70 ceza!
+  
+  // W19: Decade Bonus — Kullanıcının en çok izlediği on-yıla (ör. 2010s) ufak bir ödül çarpanı (%15)
+  const decadeBonus = rawDecade > 0.8 ? 1.15 : 1.0;
 
-  return Math.max(0, Math.min(1, sum * penalty));
+  return Math.max(0, Math.min(1, sum * negativePenalty * decadePenalty * decadeBonus));
 }
 
 /** Skorun komponent bazlı dökümünü döner (debugging / admin / telemetri). */
@@ -165,8 +173,16 @@ export function hybridScoreBreakdown(
     tagOverlap: (weights.tagOverlap ?? 0) * clamp01(input.tagOverlap),
   };
   const rawSum = Object.values(components).reduce((a, b) => a + b, 0);
-  const penalty = clamp01(input.negativePenalty ?? 1.0) * 0.5 + 0.5;
-  return { final: Math.max(0, Math.min(1, rawSum * penalty)), components, negativePenalty: penalty };
+  const negativePenalty = clamp01(input.negativePenalty ?? 1.0) * 0.5 + 0.5;
+  const rawDecade = input.decadeMatch ?? 0.5;
+  const decadePenalty = rawDecade < 0.1 ? 0.3 : 1.0;
+  const decadeBonus = rawDecade > 0.8 ? 1.15 : 1.0;
+  
+  return { 
+    final: Math.max(0, Math.min(1, rawSum * negativePenalty * decadePenalty * decadeBonus)), 
+    components, 
+    negativePenalty: negativePenalty * decadePenalty * decadeBonus // debug için hepsini çarparak dönebiliriz 
+  };
 }
 
 /**
