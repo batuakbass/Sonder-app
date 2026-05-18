@@ -57,3 +57,10 @@ web/.vercel/
 web/node_modules/
 db/node_modules/
 
+# ETL data + runtime logs (large, regenerable)
+etl/ml-data/
+etl/ml-25m/
+etl/data/
+etl/__pycache__/
+etl/*.log
+etl/*.zip
