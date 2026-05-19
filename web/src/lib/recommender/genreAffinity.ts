@@ -37,10 +37,14 @@ export async function computeGenreAffinity(
 
     for (const row of data) {
       const rating = row.rating as number;
-      const genres = row.genres as number[] | null;
-      const createdAt = row.created_at as string | null;
-      if (!Array.isArray(genres)) continue;
+      const rawGenres = row.genres as unknown[] | null;
+      if (!Array.isArray(rawGenres)) continue;
 
+      const genres = rawGenres
+        .map((g) => normalizeGenreToId(g))
+        .filter((gid): gid is number => gid !== null);
+
+      const createdAt = row.created_at as string | null;
       const tw = temporalWeight(createdAt);
       for (const gid of genres) {
         const acc = genreScores.get(gid) ?? { weightedSum: 0, totalWeight: 0, count: 0 };
@@ -80,3 +84,29 @@ export const TMDB_GENRE_NAMES: Record<number, string> = {
   10764: "Reality", 10765: "Sci-Fi & Fantasy", 10766: "Soap",
   10767: "Talk", 10768: "War & Politics",
 };
+
+const NAME_TO_GENRE_ID: Record<string, number> = {};
+for (const [id, name] of Object.entries(TMDB_GENRE_NAMES)) {
+  NAME_TO_GENRE_ID[name.toLowerCase()] = Number(id);
+}
+NAME_TO_GENRE_ID["sci-fi"] = 878;
+NAME_TO_GENRE_ID["science fiction"] = 878;
+NAME_TO_GENRE_ID["action & adventure"] = 10759;
+NAME_TO_GENRE_ID["sci-fi & fantasy"] = 10765;
+NAME_TO_GENRE_ID["war & politics"] = 10768;
+
+/**
+ * Safely normalizes any genre representation (TMDB ID number, string number, or name)
+ * to its standard TMDB numeric ID.
+ */
+export function normalizeGenreToId(g: unknown): number | null {
+  if (typeof g === "number") return g;
+  if (typeof g === "string") {
+    const parsed = parseInt(g, 10);
+    if (!isNaN(parsed)) return parsed;
+    const normalized = g.trim().toLowerCase();
+    const mapped = NAME_TO_GENRE_ID[normalized];
+    if (mapped !== undefined) return mapped;
+  }
+  return null;
+}

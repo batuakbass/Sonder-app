@@ -48,6 +48,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { cosineSimilarity } from "./cosine";
 import { applyProfileGate, type ScoredCandidateForGate } from "./profileRelevanceGate";
 import { applyAntiSpamFilters, type AntiSpamCandidate } from "./antiSpam";
+import { normalizeGenreToId } from "./genreAffinity";
 
 /** Wave 10 — skor bileşen dökümü. */
 export interface ScoreBreakdown {
@@ -646,7 +647,11 @@ export async function rankDiscoverCandidates(
 
       // ═══ T10: Yeni sinyalleri profil verisinden hesapla ═══
       const itemData = cand.item as Record<string, unknown>;
-      const candidateGenres = (Array.isArray(itemData.genre_ids) ? itemData.genre_ids : Array.isArray(itemData.genres) ? itemData.genres : []) as number[];
+      const rawCandidateGenres = (Array.isArray(itemData.genre_ids) ? itemData.genre_ids : Array.isArray(itemData.genres) ? itemData.genres : []) as unknown[];
+      const candidateGenres = rawCandidateGenres
+        .map((g) => normalizeGenreToId(g))
+        .filter((gid): gid is number => gid !== null);
+
       let genreMatchScore = 0;
       let customListMatchScore = 0;
       let tagOverlapScore = 0;

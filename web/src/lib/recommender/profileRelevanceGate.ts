@@ -10,6 +10,7 @@
  */
 
 import type { UserTasteProfile } from "./userTasteProfile";
+import { normalizeGenreToId } from "./genreAffinity";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -97,7 +98,9 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
     // Rule 3: Negative profile — high-confidence disliked genre veto
     if (item.genres && item.genres.length > 0) {
       for (const gid of item.genres) {
-        const conf = profile.negativeProfile.dislikedGenres.get(gid);
+        const normalizedGid = normalizeGenreToId(gid);
+        if (normalizedGid === null) continue;
+        const conf = profile.negativeProfile.dislikedGenres.get(normalizedGid);
         if (conf !== undefined && conf > 0.7) return false;
       }
     }

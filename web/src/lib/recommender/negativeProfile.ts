@@ -18,6 +18,7 @@
  */
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { normalizeGenreToId } from "./genreAffinity";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -98,8 +99,12 @@ export async function buildNegativeProfile(
     const genreBuckets = new Map<number, BucketAccumulator>();
     for (const row of lowRated) {
       const rating = row.rating as number;
-      const genres = row.genres as number[] | null;
-      if (Array.isArray(genres)) {
+      const rawGenres = row.genres as unknown[] | null;
+      if (Array.isArray(rawGenres)) {
+        const genres = rawGenres
+          .map((g) => normalizeGenreToId(g))
+          .filter((gid): gid is number => gid !== null);
+
         for (const gid of genres) {
           const acc = genreBuckets.get(gid) ?? { sum: 0, count: 0 };
           acc.sum += rating;

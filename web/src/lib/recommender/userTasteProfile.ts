@@ -8,6 +8,7 @@
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getUserTopPersons } from "@/lib/recommender/personSignature";
+import { normalizeGenreToId } from "./genreAffinity";
 import { buildNegativeProfile, emptyNegativeProfile } from "@/lib/recommender/negativeProfile";
 import { computeGenreAffinity } from "@/lib/recommender/genreAffinity";
 import { userCentroidUniversalCached } from "@/lib/cache/centroidCache";
@@ -202,7 +203,11 @@ export async function buildUserTasteProfile(
     rating: row.rating as number,
     ratedAt: (row.created_at as string) ?? null,
     title: (row.title as string) ?? "",
-    genres: Array.isArray(row.genres) ? (row.genres as number[]) : [],
+    genres: Array.isArray(row.genres)
+      ? (row.genres as unknown[])
+          .map((g) => normalizeGenreToId(g))
+          .filter((gid): gid is number => gid !== null)
+      : [],
   }));
 
   const topRated = ratings.filter(r => r.rating >= 8).slice(0, 20);

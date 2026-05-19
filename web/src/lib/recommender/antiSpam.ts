@@ -9,6 +9,7 @@
  */
 
 import type { UserTasteProfile } from "./userTasteProfile";
+import { normalizeGenreToId } from "./genreAffinity";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -35,18 +36,33 @@ export function filterNeverWatchedGenres<T extends AntiSpamCandidate>(
   // Sadece yeterli veri varsa aktif
   if (profile.totalRated < 30) return candidates;
 
-  const knownGenres = new Set(profile.genreAffinity.affinityMap.keys());
-  // negativeProfile'dan bilinen genre'ları da ekle (dislike de "bilinen" sayılır)
+  const knownGenres = new Set<number>();
+  for (const gid of profile.genreAffinity.affinityMap.keys()) {
+    const norm = normalizeGenreToId(gid);
+    if (norm !== null) knownGenres.add(norm);
+  }
   for (const gid of profile.negativeProfile.dislikedGenres.keys()) {
-    knownGenres.add(gid);
+    const norm = normalizeGenreToId(gid);
+    if (norm !== null) knownGenres.add(norm);
   }
 
   if (knownGenres.size === 0) return candidates;
 
   return candidates.filter(c => {
-    if (!c.genres || c.genres.length === 0) return true; // genre bilgisi yoksa geç
-    // Adayın TÜM genre'ları bilinmeyen ise → ele
-    const hasKnownGenre = c.genres.some(gid => knownGenres.has(gid));
+    // Adayın tür bilgisi yoksa veya boşsa: 30+ oylaması olan bir kullanıcı için
+    // metadata eksikliği olan spam'leri (örn: "SHINE 26") engellemek adına acımasızca ele.
+    if (!c.genres || c.genres.length === 0) return false;
+
+    // Aday türlerini normalleştir
+    const normalizedCandGenres = c.genres
+      .map((g) => normalizeGenreToId(g))
+      .filter((gid): gid is number => gid !== null);
+
+    if (normalizedCandGenres.length === 0) return false;
+
+    // Adayın en az bir türü bilinmiyorsa ve kullanıcı bu türü hiç izlememişse → elenecek.
+    // Yani adayda EN AZ BİR TANE bilinen tür olmalı.
+    const hasKnownGenre = normalizedCandGenres.some(gid => knownGenres.has(gid));
     return hasKnownGenre;
   });
 }
