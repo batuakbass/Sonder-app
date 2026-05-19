@@ -48,7 +48,8 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { cosineSimilarity } from "./cosine";
 import { applyProfileGate, type ScoredCandidateForGate } from "./profileRelevanceGate";
 import { applyAntiSpamFilters, type AntiSpamCandidate } from "./antiSpam";
-import { normalizeGenreToId } from "./genreAffinity";
+import { normalizeGenreToId, TMDB_GENRE_NAMES } from "./genreAffinity";
+import { geminiRerank } from "./geminiReranker";
 
 /** Wave 10 — skor bileşen dökümü. */
 export interface ScoreBreakdown {
@@ -897,6 +898,68 @@ export async function rankDiscoverCandidates(
     if (withVec.length > 0) {
       const reranked = mmrRerank(withVec, Math.min(withVec.length, finalSize + (opts.explorationCount ?? 2)), 0.7);
       mmrDeduped = [...reranked, ...withoutVec];
+    }
+  }
+
+  // T11: Profile-Aware Gemini Cognitive Reranker (ratings >= 10)
+  if (opts.userTasteProfile && opts.userTasteProfile.totalRated >= 10 && !opts.filters?.sort) {
+    try {
+      const candidatesToRerank = mmrDeduped.slice(0, 25).map((c, i) => {
+        const itemData = c.item as Record<string, unknown>;
+        const rawCandGenres = (Array.isArray(itemData.genre_ids) ? itemData.genre_ids : Array.isArray(itemData.genres) ? itemData.genres : []) as number[];
+        const genreNames = rawCandGenres.map(gid => TMDB_GENRE_NAMES[gid]).filter(Boolean);
+
+        return {
+          extId: c.extId,
+          title: (itemData.title ?? itemData.name ?? "") as string,
+          year: parseItemYear(itemData) ? String(parseItemYear(itemData)) : "",
+          overview: (itemData.overview ?? "") as string,
+          algorithmicRank: i + 1,
+          topSignals: c.scoreBreakdown ? [
+            { signal: "embedding", score: c.scoreBreakdown.embedding },
+            { signal: "person", score: c.scoreBreakdown.person },
+            { signal: "cf", score: c.scoreBreakdown.cf },
+            { signal: "crossDomain", score: c.scoreBreakdown.crossDomain }
+          ].filter(s => s.score > 0) : [],
+          genres: genreNames,
+          imdbRating: (itemData.imdbRating ?? itemData.vote_average) as number | undefined,
+          directorName: itemData.directorName as string | undefined,
+          themes: itemData.themes as string[] | undefined,
+          atmosphere: itemData.atmosphere as string[] | undefined,
+          cinematography: itemData.cinematography as string[] | undefined,
+        };
+      });
+
+      console.log(`[discoverPipeline:RERANK] Triggering Gemini Reranker for user ${opts.userId} with ${candidatesToRerank.length} candidates`);
+      const rerankResult = await geminiRerank(candidatesToRerank, opts.userTasteProfile, finalSize);
+
+      if (rerankResult.source === "gemini-rerank") {
+        const newResult: DiscoverCandidate[] = [];
+        for (const item of rerankResult.reranked) {
+          const original = mmrDeduped.find(c => c.extId === item.extId);
+          if (original) {
+            const updatedItem = {
+              ...original,
+              item: {
+                ...original.item,
+                reason: item.reason, // Gemini'nin yazdığı Türkçe gerekçe
+              }
+            };
+            newResult.push(updatedItem);
+          }
+        }
+        // Geri kalanları fallback olarak altına ekle
+        const includedIds = new Set(newResult.map(n => n.extId));
+        for (const c of mmrDeduped) {
+          if (!includedIds.has(c.extId)) {
+            newResult.push(c);
+          }
+        }
+        mmrDeduped = newResult;
+        console.log(`[discoverPipeline:RERANK] Gemini Reranker finished successfully with ${newResult.length} total items`);
+      }
+    } catch (err) {
+      console.warn("[discoverPipeline:RERANK] Gemini Reranker failed, falling back gracefully:", err);
     }
   }
 
