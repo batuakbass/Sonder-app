@@ -711,3 +711,40 @@ export async function searchTmdb(
     },
   );
 }
+
+// GET /tv/{id} → extracts created_by.id strings (7-day cache)
+export async function getSeriesCreators(tmdbId: number): Promise<string[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  if (isOpen('tmdb')) return [];
+
+  return cacheOrFetch(
+    { source: "tmdb", key: `series-creators:${tmdbId}`, ttlSeconds: 7 * 24 * 3600 },
+    async () => {
+      try {
+        const ok = await acquireSlot("tmdb", 3000);
+        if (!ok) return [];
+
+        const url = buildUrl(`/tv/${tmdbId}`, apiKey);
+        const res = await fetch(url, {
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        });
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            recordFailure('tmdb');
+          }
+          return [];
+        }
+
+        const data = (await res.json()) as { created_by?: Array<{ id: number }> };
+        recordSuccess('tmdb');
+        return (data.created_by ?? []).map((c) => String(c.id));
+      } catch {
+        recordFailure('tmdb');
+        return [];
+      }
+    },
+  );
+}

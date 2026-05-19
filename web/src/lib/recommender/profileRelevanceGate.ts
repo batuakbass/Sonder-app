@@ -24,6 +24,8 @@ export interface ScoredCandidateForGate {
     embedding: number;
     crossDomain: number;
     customList?: number;
+    genreMatch?: number;
+    tagOverlap?: number;
     [key: string]: number | undefined;
   };
   finalScore: number;
@@ -47,7 +49,7 @@ const MIN_SURVIVORS = 20;
  * 
  * Scoring sonrasında çağrılır — her adayın sinyal değerleri zaten hesaplanmıştır.
  * Gate kuralları:
- *   1. Profil sinyallerinden (person, cf, embedding, crossDomain, customList)
+ *   1. Profil sinyallerinden (person, cf, embedding, crossDomain, customList, genreMatch, tagOverlap)
  *      en az biri > GATE_THRESHOLD olmalı
  *   2. Negative profile veto: disliked director → çıkar
  *   3. Negative profile veto: high-confidence disliked genre → çıkar
@@ -76,7 +78,9 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
       s.person ?? 0,
       s.cf ?? 0,
       s.crossDomain ?? 0,
-      s.customList ?? 0
+      s.customList ?? 0,
+      s.genreMatch ?? 0,
+      s.tagOverlap ?? 0
     );
     // Embedding çok smooth olduğu için tek başına 0.15'i aşması çok kolay.
     // O yüzden sadece embedding'e dayanarak geçecekse çok yüksek bir benzerlik (>=0.75) isteriz.
@@ -120,7 +124,9 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
         s.person ?? 0,
         s.cf ?? 0,
         s.crossDomain ?? 0,
-        s.customList ?? 0
+        s.customList ?? 0,
+        s.genreMatch ?? 0,
+        s.tagOverlap ?? 0
       );
       const softProfileSignal = (s.embedding ?? 0) >= 0.65 ? 0.2 : 0; // relaxed for embedding
       const maxProfileSignal = Math.max(hardProfileSignal, softProfileSignal);

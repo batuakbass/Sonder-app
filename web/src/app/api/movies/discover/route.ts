@@ -117,6 +117,7 @@ async function traktMoviesToDiscoverMovies(
           overview: data.overview || "",
           reason: "Trakt topluluğu: bu filmi sevenler favori filmlerinizi de çok sevdi.",
           source: "trakt-related",
+          genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
         });
       })
   );
@@ -148,6 +149,7 @@ async function enrichDerivedAsMovies(
         overview: data.overview || "",
         reason: d.reason,
         source,
+        genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
       });
     })
   );

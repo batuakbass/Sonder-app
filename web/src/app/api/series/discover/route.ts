@@ -145,6 +145,7 @@ async function enrichDerivedAsSeries(
         overview: data.overview || "",
         reason: d.reason,
         source,
+        genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
       });
     })
   );

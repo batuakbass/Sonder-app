@@ -93,6 +93,16 @@ export interface DiscoverCandidate {
   qualityBoost?: number;
   /** Wave 10 — skor bileşen dökümü (rank sonrası eklenir). */
   scoreBreakdown?: ScoreBreakdown;
+  /** T10/Gate — raw unweighted similarity signals for relevance gate */
+  rawSignals?: {
+    embedding: number;
+    person: number;
+    crossDomain: number;
+    cf: number;
+    genreMatch: number;
+    customList: number;
+    tagOverlap: number;
+  };
 }
 
 export interface DiscoverPipelineOptions {
@@ -748,6 +758,11 @@ export async function rankDiscoverCandidates(
 
       const finalScore = breakdown.final * qualityMultiplier * streamingMultiplier;
 
+      let embSim = 0;
+      if (candidateEmbedding && centroid && candidateEmbedding.length === centroid.length && candidateEmbedding.length > 0) {
+        embSim = Math.max(0, Math.min(1, (cosineSimilarity(candidateEmbedding, centroid) + 1) / 2));
+      }
+
       // Candidate'e scoreBreakdown ekle (mutasyon — opaque item korunur)
       const candWithBreakdown: DiscoverCandidate = {
         ...cand,
@@ -762,6 +777,15 @@ export async function rankDiscoverCandidates(
           qualityMultiplier,
           decadeMatch: breakdown.components.decadeMatch,
           streamingMatch: hasStreamingMatch ? 1 : 0,
+        },
+        rawSignals: {
+          embedding: embSim,
+          person: personSignatureSim,
+          crossDomain: crossDomainSignal,
+          cf: cf,
+          genreMatch: genreMatchScore,
+          customList: customListMatchScore,
+          tagOverlap: tagOverlapScore,
         },
       };
 
@@ -788,15 +812,17 @@ export async function rankDiscoverCandidates(
   if (opts.userTasteProfile) {
     const gateInput: ScoredCandidateForGate[] = deduped.map(c => ({
       extId: c.extId,
-      directorId: (c.item as Record<string, unknown>).directorId as string | undefined,
-      genres: (c.item as Record<string, unknown>).genres as number[] | undefined,
+      directorId: safeCandPersonsMap.get(c.extId)?.[0] ?? (c.item as Record<string, unknown>).directorId as string | undefined,
+      genres: (Array.isArray(c.item.genre_ids) ? c.item.genre_ids : Array.isArray(c.item.genres) ? c.item.genres : []) as number[],
       year: parseItemYear(c.item) ?? undefined,
       signals: {
-        person: c.scoreBreakdown?.person ?? 0,
-        cf: c.scoreBreakdown?.cf ?? 0,
-        embedding: c.scoreBreakdown?.embedding ?? 0,
-        crossDomain: c.scoreBreakdown?.crossDomain ?? 0,
-        customList: (c.scoreBreakdown as Record<string, number> | undefined)?.customList,
+        person: c.rawSignals?.person ?? 0,
+        cf: c.rawSignals?.cf ?? 0,
+        embedding: c.rawSignals?.embedding ?? 0,
+        crossDomain: c.rawSignals?.crossDomain ?? 0,
+        customList: c.rawSignals?.customList ?? 0,
+        genreMatch: c.rawSignals?.genreMatch ?? 0,
+        tagOverlap: c.rawSignals?.tagOverlap ?? 0,
       },
       finalScore: 0, // not used by gate
     }));
@@ -811,9 +837,9 @@ export async function rankDiscoverCandidates(
   if (opts.userTasteProfile) {
     const spamInput: (DiscoverCandidate & AntiSpamCandidate)[] = gated.map(c => ({
       ...c,
-      directorId: (c.item as Record<string, unknown>).directorId as string | undefined,
+      directorId: safeCandPersonsMap.get(c.extId)?.[0] ?? (c.item as Record<string, unknown>).directorId as string | undefined,
       directorName: (c.item as Record<string, unknown>).directorName as string | undefined,
-      genres: (c.item as Record<string, unknown>).genres as number[] | undefined,
+      genres: (Array.isArray(c.item.genre_ids) ? c.item.genre_ids : Array.isArray(c.item.genres) ? c.item.genres : []) as number[],
     }));
     const survivorIds = new Set(
       applyAntiSpamFilters(spamInput, opts.userTasteProfile).map(s => s.extId)
@@ -1021,35 +1047,71 @@ async function fetchCandidatePersons(
     return map;
   }
 
-  // SERIES fallback — eski DB-based davranış (creator_id metadata varsa)
-  const sb = getSupabaseAdmin();
-  if (!sb) return map;
-  try {
-    const { data, error } = await sb
-      .from("series")
-      .select("tmdb_id, creator_id, metadata")
-      .in("tmdb_id", extIds);
-    if (error || !data) return map;
-    for (const row of data) {
-      const tmdbId = String(row.tmdb_id ?? "");
-      if (!tmdbId) continue;
-      const colVal = (row as Record<string, unknown>)["creator_id"];
-      if (typeof colVal === "string" && colVal.trim()) {
-        map.set(tmdbId, [colVal.trim()]);
-        continue;
+  if (scope === "series") {
+    const sb = getSupabaseAdmin();
+    if (sb) {
+      try {
+        const { data, error } = await sb
+          .from("series")
+          .select("tmdb_id, creator_id, metadata")
+          .in("tmdb_id", extIds);
+        if (!error && data) {
+          for (const row of data) {
+            const tmdbId = String(row.tmdb_id ?? "");
+            if (!tmdbId) continue;
+            const colVal = (row as Record<string, unknown>)["creator_id"];
+            if (typeof colVal === "string" && colVal.trim()) {
+              map.set(tmdbId, [colVal.trim()]);
+              continue;
+            }
+            const meta = (row as Record<string, unknown>).metadata;
+            if (meta && typeof meta === "object") {
+              const metaObj = meta as Record<string, unknown>;
+              const metaVal = metaObj["creator_id"] ?? metaObj["director_id"];
+              if (typeof metaVal === "string" && metaVal.trim()) {
+                map.set(tmdbId, [metaVal.trim()]);
+              }
+            }
+          }
+        }
+      } catch {
+        // sessiz
       }
-      const meta = (row as Record<string, unknown>).metadata;
-      if (meta && typeof meta === "object") {
-        const metaObj = meta as Record<string, unknown>;
-        const metaVal = metaObj["creator_id"] ?? metaObj["director_id"];
-        if (typeof metaVal === "string" && metaVal.trim()) {
-          map.set(tmdbId, [metaVal.trim()]);
+    }
+
+    // Dynamic TMDB fetch for candidates not present in local Supabase DB
+    const missingExtIds = extIds.filter((id) => !map.has(id));
+    if (missingExtIds.length > 0) {
+      const { getSeriesCreators } = await import("@/lib/external/tmdb");
+      const slice = missingExtIds.slice(0, 100);
+      const results: PromiseSettledResult<{ extId: string; personIds: string[] } | null>[] = [];
+      const chunkSize = 10;
+      for (let i = 0; i < slice.length; i += chunkSize) {
+        const chunk = slice.slice(i, i + chunkSize);
+        const chunkResults = await Promise.allSettled(
+          chunk.map(async (extId) => {
+            const idNum = Number(extId);
+            if (!Number.isFinite(idNum)) return null;
+            const creatorIds = await getSeriesCreators(idNum);
+            return creatorIds.length > 0 ? { extId, personIds: creatorIds } : null;
+          }),
+        );
+        results.push(...chunkResults);
+        // Sleep between chunks to prevent TMDB 429 rate limits
+        if (i + chunkSize < slice.length) {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+      }
+      for (const r of results) {
+        if (r.status === "fulfilled" && r.value) {
+          map.set(r.value.extId, r.value.personIds);
         }
       }
     }
-  } catch {
-    // sessiz
+
+    return map;
   }
+
   return map;
 }
 
