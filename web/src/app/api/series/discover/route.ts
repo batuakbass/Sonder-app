@@ -50,6 +50,10 @@ interface DiscoverResponseSeries {
   scoreBreakdown?: ScoreBreakdown;
   /** T10: TMDB genre ID'leri — genre affinity ve negative profile için */
   genre_ids?: number[];
+  vote_average?: number;
+  vote_count?: number;
+  popularity?: number;
+  qualityBoost?: number;
 }
 
 type DiscoverBody = {
@@ -83,6 +87,9 @@ function tmdbToSeries(
     reason,
     source,
     genre_ids: (item as unknown as { genre_ids?: number[] }).genre_ids ?? [],
+    vote_average: item.vote_average,
+    vote_count: item.vote_count,
+    popularity: (item as unknown as { popularity?: number }).popularity,
   };
 }
 
@@ -91,7 +98,8 @@ function tmdbToSeries(
 async function traktShowsToDiscoverSeries(
   traktShows: TraktShow[],
   tmdbKey: string,
-  excludeSet: Set<number>
+  excludeSet: Set<number>,
+  isColdStart: boolean = false
 ): Promise<DiscoverResponseSeries[]> {
   const results: DiscoverResponseSeries[] = [];
 
@@ -107,6 +115,12 @@ async function traktShowsToDiscoverSeries(
         const data = await fetchJson(url);
         if (!data || !data.poster_path) return;
 
+        if (!isColdStart) {
+          const voteAvg = data.vote_average ?? 0;
+          const voteCnt = data.vote_count ?? 0;
+          if (voteAvg < 5.2 || voteCnt < 20) return;
+        }
+
         results.push({
           tmdbId,
           title: data.name || data.original_name || s.title,
@@ -116,6 +130,9 @@ async function traktShowsToDiscoverSeries(
           reason: "İzlediğin dizilerle ilişkili olarak Trakt üzerinden bulundu.",
           source: "trakt-related",
           genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
+          vote_average: data.vote_average,
+          vote_count: data.vote_count,
+          popularity: data.popularity,
         });
       })
   );
@@ -128,7 +145,8 @@ async function enrichDerivedAsSeries(
   derived: DerivedCandidate[],
   tmdbKey: string,
   excludeSet: Set<number>,
-  source: DiscoverResponseSeries["source"]
+  source: DiscoverResponseSeries["source"],
+  isColdStart: boolean = false
 ): Promise<DiscoverResponseSeries[]> {
   const out: DiscoverResponseSeries[] = [];
   await Promise.all(
@@ -137,6 +155,13 @@ async function enrichDerivedAsSeries(
       const url = `${TMDB_BASE}/tv/${d.tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
       const data = await fetchJson(url);
       if (!data || !data.poster_path) return;
+
+      if (!isColdStart) {
+        const voteAvg = data.vote_average ?? 0;
+        const voteCnt = data.vote_count ?? 0;
+        if (voteAvg < 5.2 || voteCnt < 20) return;
+      }
+
       out.push({
         tmdbId: d.tmdbId,
         title: data.name || data.original_name || "",
@@ -146,6 +171,9 @@ async function enrichDerivedAsSeries(
         reason: d.reason,
         source,
         genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
+        vote_average: data.vote_average,
+        vote_count: data.vote_count,
+        popularity: data.popularity,
       });
     })
   );
@@ -202,7 +230,8 @@ export async function POST(request: NextRequest) {
 
   // T1: Build centralized UserTasteProfile (8 parallel DB queries, 5-min LRU cache)
   const tasteProfile = await buildUserTasteProfile(user.id, "series");
-  console.log("[series-discover:T1] tasteProfile built — totalRated:", tasteProfile.totalRated);
+  const isColdStart = tasteProfile.totalRated < 15;
+  console.log("[series-discover:T1] tasteProfile built — totalRated:", tasteProfile.totalRated, "isColdStart:", isColdStart);
 
   // Wave 17: Son 30 günde gösterilen dizi başlıklarını Gemini prompt'una ekle
   let recentlyShownTitles: string[] = [];
@@ -364,19 +393,52 @@ export async function POST(request: NextRequest) {
     ? personalizedDiscoverResult.value
     : { genreDriven: [], keywordDriven: [], peopleDriven: [], totalCandidates: 0 };
   const personalizedSeries: DiscoverResponseSeries[] = [
-    ...personalizedRaw.genreDriven,
-    ...personalizedRaw.keywordDriven,
-    ...personalizedRaw.peopleDriven,
-  ].filter(item => item.poster_path && !excludeSet.has(item.id)).map(item => ({
-    tmdbId: item.id,
-    title: item.name ?? item.title ?? "",
-    posterUrl: `${TMDB_IMG}${item.poster_path}`,
-    year: String(parseYear(item.first_air_date ?? item.release_date) ?? ""),
-    overview: item.overview ?? "",
-    reason: "Profil eşleşmesi: senin zevk profiline göre seçildi.",
-    source: "tmdb-discover-keywords" as const,
-    genre_ids: item.genre_ids ?? [],
-  }));
+    ...personalizedRaw.genreDriven.map(item => ({
+      tmdbId: item.id,
+      title: item.name ?? item.title ?? "",
+      posterUrl: item.poster_path ? `${TMDB_IMG}${item.poster_path}` : "",
+      year: String(parseYear(item.first_air_date ?? item.release_date) ?? ""),
+      overview: item.overview ?? "",
+      reason: "Profil eşleşmesi: senin zevk profiline göre seçildi.",
+      source: "tmdb-discover-keywords" as const,
+      genre_ids: item.genre_ids ?? [],
+      vote_average: item.vote_average,
+      vote_count: item.vote_count,
+      popularity: item.popularity,
+    })),
+    ...personalizedRaw.keywordDriven.map(item => ({
+      tmdbId: item.id,
+      title: item.name ?? item.title ?? "",
+      posterUrl: item.poster_path ? `${TMDB_IMG}${item.poster_path}` : "",
+      year: String(parseYear(item.first_air_date ?? item.release_date) ?? ""),
+      overview: item.overview ?? "",
+      reason: "Profil eşleşmesi: senin zevk profiline göre seçildi.",
+      source: "tmdb-discover-keywords" as const,
+      genre_ids: item.genre_ids ?? [],
+      vote_average: item.vote_average,
+      vote_count: item.vote_count,
+      popularity: item.popularity,
+    })),
+    ...personalizedRaw.peopleDriven.map(item => ({
+      tmdbId: item.id,
+      title: item.name ?? item.title ?? "",
+      posterUrl: item.poster_path ? `${TMDB_IMG}${item.poster_path}` : "",
+      year: String(parseYear(item.first_air_date ?? item.release_date) ?? ""),
+      overview: item.overview ?? "",
+      reason: "Profil eşleşmesi: senin zevk profiline göre seçildi.",
+      source: "tmdb-discover-keywords" as const,
+      genre_ids: item.genre_ids ?? [],
+      vote_average: item.vote_average,
+      vote_count: item.vote_count,
+      popularity: item.popularity,
+    })),
+  ].filter(m => {
+    if (!m.posterUrl || excludeSet.has(m.tmdbId)) return false;
+    if (!isColdStart) {
+      if ((m.vote_average ?? 0) < 5.2 || (m.vote_count ?? 0) < 20) return false;
+    }
+    return true;
+  });
   // 2026-05: yeni kaynaklar
   const cfDerived: DerivedCandidate[] = cfDrivenResult.status === "fulfilled" ? cfDrivenResult.value : [];
   const embeddingDerived: DerivedCandidate[] = embeddingKnnResult.status === "fulfilled" ? embeddingKnnResult.value : [];
@@ -416,6 +478,11 @@ export async function POST(request: NextRequest) {
       const data = await fetchJson(url);
       const tmdbMatch = data?.results?.[0];
       if (tmdbMatch && tmdbMatch.id && !excludeSet.has(tmdbMatch.id) && tmdbMatch.poster_path) {
+        if (!isColdStart) {
+          const voteAvg = tmdbMatch.vote_average ?? 0;
+          const voteCnt = tmdbMatch.vote_count ?? 0;
+          if (voteAvg < 5.2 || voteCnt < 20) return;
+        }
         geminiSeries.push({
           tmdbId: tmdbMatch.id,
           title: tmdbMatch.name || tmdbMatch.original_name || suggestion.title,
@@ -425,13 +492,22 @@ export async function POST(request: NextRequest) {
           reason: suggestion.reason,
           source: "gemini",
           genre_ids: tmdbMatch.genre_ids ?? [],
+          vote_average: tmdbMatch.vote_average,
+          vote_count: tmdbMatch.vote_count,
+          popularity: tmdbMatch.popularity,
         });
       }
     })
   );
 
   const recsSeries: DiscoverResponseSeries[] = tmdbRecsItems
-    .filter((it) => !excludeSet.has(it.id))
+    .filter((it) => {
+      if (excludeSet.has(it.id)) return false;
+      if (!isColdStart) {
+        if ((it.vote_average ?? 0) < 5.2 || (it.vote_count ?? 0) < 20) return false;
+      }
+      return true;
+    })
     .map((it) =>
       tmdbToSeries(
         it,
@@ -442,7 +518,13 @@ export async function POST(request: NextRequest) {
     .filter((m): m is DiscoverResponseSeries => m !== null);
 
   const similarSeries: DiscoverResponseSeries[] = tmdbSimilarItems
-    .filter((it) => !excludeSet.has(it.id))
+    .filter((it) => {
+      if (excludeSet.has(it.id)) return false;
+      if (!isColdStart) {
+        if ((it.vote_average ?? 0) < 5.2 || (it.vote_count ?? 0) < 20) return false;
+      }
+      return true;
+    })
     .map((it) =>
       tmdbToSeries(
         it,
@@ -456,14 +538,15 @@ export async function POST(request: NextRequest) {
   const traktSeries: DiscoverResponseSeries[] = await traktShowsToDiscoverSeries(
     traktRawItems as TraktShow[],
     tmdbKey,
-    excludeSet
+    excludeSet,
+    isColdStart
   );
 
   // 2026-05: 3 yeni kaynağı TMDB ile zenginleştir — paralel.
   const [cfSeriesItems, embeddingSeriesItems, crossDomainSeriesItems] = await Promise.all([
-    enrichDerivedAsSeries(cfDerived, tmdbKey, excludeSet, "cf-neighbors"),
-    enrichDerivedAsSeries(embeddingDerived, tmdbKey, excludeSet, "embedding-knn"),
-    enrichDerivedAsSeries(crossDomainDerived, tmdbKey, excludeSet, "cross-domain"),
+    enrichDerivedAsSeries(cfDerived, tmdbKey, excludeSet, "cf-neighbors", isColdStart),
+    enrichDerivedAsSeries(embeddingDerived, tmdbKey, excludeSet, "embedding-knn", isColdStart),
+    enrichDerivedAsSeries(crossDomainDerived, tmdbKey, excludeSet, "cross-domain", isColdStart),
   ]);
 
   console.log(

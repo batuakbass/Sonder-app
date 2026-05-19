@@ -52,6 +52,10 @@ interface DiscoverResponseMovie {
   scoreBreakdown?: ScoreBreakdown;
   /** T10: TMDB genre ID'leri — genre affinity ve negative profile için */
   genre_ids?: number[];
+  vote_average?: number;
+  vote_count?: number;
+  popularity?: number;
+  qualityBoost?: number;
 }
 
 type DiscoverBody = {
@@ -85,6 +89,9 @@ function tmdbToMovie(
     reason,
     source,
     genre_ids: (item as unknown as { genre_ids?: number[] }).genre_ids ?? [],
+    vote_average: item.vote_average,
+    vote_count: item.vote_count,
+    popularity: (item as unknown as { popularity?: number }).popularity,
   };
 }
 
@@ -93,7 +100,8 @@ function tmdbToMovie(
 async function traktMoviesToDiscoverMovies(
   traktMovies: TraktMovie[],
   tmdbKey: string,
-  excludeSet: Set<number>
+  excludeSet: Set<number>,
+  isColdStart: boolean = false
 ): Promise<DiscoverResponseMovie[]> {
   const results: DiscoverResponseMovie[] = [];
 
@@ -109,6 +117,12 @@ async function traktMoviesToDiscoverMovies(
         const data = await fetchJson(url);
         if (!data || !data.poster_path) return;
 
+        if (!isColdStart) {
+          const voteAvg = data.vote_average ?? 0;
+          const voteCnt = data.vote_count ?? 0;
+          if (voteAvg < 5.2 || voteCnt < 20) return;
+        }
+
         results.push({
           tmdbId,
           title: data.title || data.original_title || m.title,
@@ -118,6 +132,9 @@ async function traktMoviesToDiscoverMovies(
           reason: "Trakt topluluğu: bu filmi sevenler favori filmlerinizi de çok sevdi.",
           source: "trakt-related",
           genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
+          vote_average: data.vote_average,
+          vote_count: data.vote_count,
+          popularity: data.popularity,
         });
       })
   );
@@ -132,7 +149,8 @@ async function enrichDerivedAsMovies(
   derived: DerivedCandidate[],
   tmdbKey: string,
   excludeSet: Set<number>,
-  source: DiscoverResponseMovie["source"]
+  source: DiscoverResponseMovie["source"],
+  isColdStart: boolean = false
 ): Promise<DiscoverResponseMovie[]> {
   const out: DiscoverResponseMovie[] = [];
   await Promise.all(
@@ -141,6 +159,13 @@ async function enrichDerivedAsMovies(
       const url = `${TMDB_BASE}/movie/${d.tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
       const data = await fetchJson(url);
       if (!data || !data.poster_path) return;
+
+      if (!isColdStart) {
+        const voteAvg = data.vote_average ?? 0;
+        const voteCnt = data.vote_count ?? 0;
+        if (voteAvg < 5.2 || voteCnt < 20) return;
+      }
+
       out.push({
         tmdbId: d.tmdbId,
         title: data.title || data.original_title || "",
@@ -150,6 +175,9 @@ async function enrichDerivedAsMovies(
         reason: d.reason,
         source,
         genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
+        vote_average: data.vote_average,
+        vote_count: data.vote_count,
+        popularity: data.popularity,
       });
     })
   );
@@ -219,7 +247,8 @@ export async function POST(request: NextRequest) {
 
   // T1: Build centralized UserTasteProfile (8 parallel DB queries, 5-min LRU cache)
   const tasteProfile = await buildUserTasteProfile(user.id, "movie");
-  console.log("[discover:T1] tasteProfile built — totalRated:", tasteProfile.totalRated, "topDirectors:", tasteProfile.topDirectors.length, "genreAffinity:", tasteProfile.genreAffinity.topGenres.length);
+  const isColdStart = tasteProfile.totalRated < 15;
+  console.log("[discover:T1] tasteProfile built — totalRated:", tasteProfile.totalRated, "topDirectors:", tasteProfile.topDirectors.length, "genreAffinity:", tasteProfile.genreAffinity.topGenres.length, "isColdStart:", isColdStart);
 
   // Wave 17: Son 30 günde gösterilen film başlıklarını Gemini prompt'una ekle
   let recentlyShownTitles: string[] = [];
@@ -407,6 +436,9 @@ export async function POST(request: NextRequest) {
       reason: "Profil genre eşleşmesi: senin en sevdiğin türlere göre seçildi.",
       source: "tmdb-discover-keywords" as const, // reuse existing source type
       genre_ids: item.genre_ids ?? [],
+      vote_average: item.vote_average,
+      vote_count: item.vote_count,
+      popularity: item.popularity,
     })),
     ...personalizedRaw.keywordDriven.map(item => ({
       tmdbId: item.id,
@@ -417,6 +449,9 @@ export async function POST(request: NextRequest) {
       reason: "Profil tema eşleşmesi: DNA temaların ve anahtar kelimelere göre seçildi.",
       source: "tmdb-discover-keywords" as const,
       genre_ids: item.genre_ids ?? [],
+      vote_average: item.vote_average,
+      vote_count: item.vote_count,
+      popularity: item.popularity,
     })),
     ...personalizedRaw.peopleDriven.map(item => ({
       tmdbId: item.id,
@@ -427,8 +462,17 @@ export async function POST(request: NextRequest) {
       reason: "Favori yönetmen filmografisi: en sevdiğin yönetmenlerin diğer eserleri.",
       source: "person-driven" as const,
       genre_ids: item.genre_ids ?? [],
+      vote_average: item.vote_average,
+      vote_count: item.vote_count,
+      popularity: item.popularity,
     })),
-  ].filter(m => m.posterUrl && !excludeSet.has(m.tmdbId));
+  ].filter(m => {
+    if (!m.posterUrl || excludeSet.has(m.tmdbId)) return false;
+    if (!isColdStart) {
+      if ((m.vote_average ?? 0) < 5.2 || (m.vote_count ?? 0) < 20) return false;
+    }
+    return true;
+  });
   // 2026-05: yeni kaynaklar — DerivedCandidate[] (henüz TMDB enrich edilmedi)
   const personDerived: DerivedCandidate[] = personDrivenResult.status === "fulfilled" ? personDrivenResult.value : [];
   const cfDerived: DerivedCandidate[] = cfDrivenResult.status === "fulfilled" ? cfDrivenResult.value : [];
@@ -472,6 +516,11 @@ export async function POST(request: NextRequest) {
       const data = await fetchJson(url);
       const tmdbMatch = data?.results?.[0];
       if (tmdbMatch && tmdbMatch.id && !excludeSet.has(tmdbMatch.id) && tmdbMatch.poster_path) {
+        if (!isColdStart) {
+          const voteAvg = tmdbMatch.vote_average ?? 0;
+          const voteCnt = tmdbMatch.vote_count ?? 0;
+          if (voteAvg < 5.2 || voteCnt < 20) return;
+        }
         geminiMovies.push({
           tmdbId: tmdbMatch.id,
           title: tmdbMatch.title || tmdbMatch.original_title || suggestion.title,
@@ -481,6 +530,9 @@ export async function POST(request: NextRequest) {
           reason: suggestion.reason,
           source: "gemini",
           genre_ids: tmdbMatch.genre_ids ?? [],
+          vote_average: tmdbMatch.vote_average,
+          vote_count: tmdbMatch.vote_count,
+          popularity: tmdbMatch.popularity,
         });
       }
     })
@@ -488,7 +540,13 @@ export async function POST(request: NextRequest) {
 
   // TMDB items → DiscoverResponseMovie (her birini 1 kez normalize, dedup ileride)
   const recsMovies: DiscoverResponseMovie[] = tmdbRecsItems
-    .filter((it) => !excludeSet.has(it.id))
+    .filter((it) => {
+      if (excludeSet.has(it.id)) return false;
+      if (!isColdStart) {
+        if ((it.vote_average ?? 0) < 5.2 || (it.vote_count ?? 0) < 20) return false;
+      }
+      return true;
+    })
     .map((it) =>
       tmdbToMovie(
         it,
@@ -499,7 +557,13 @@ export async function POST(request: NextRequest) {
     .filter((m): m is DiscoverResponseMovie => m !== null);
 
   const similarMovies: DiscoverResponseMovie[] = tmdbSimilarItems
-    .filter((it) => !excludeSet.has(it.id))
+    .filter((it) => {
+      if (excludeSet.has(it.id)) return false;
+      if (!isColdStart) {
+        if ((it.vote_average ?? 0) < 5.2 || (it.vote_count ?? 0) < 20) return false;
+      }
+      return true;
+    })
     .map((it) =>
       tmdbToMovie(
         it,
@@ -513,15 +577,16 @@ export async function POST(request: NextRequest) {
   const traktMovies: DiscoverResponseMovie[] = await traktMoviesToDiscoverMovies(
     traktRawItems as TraktMovie[],
     tmdbKey,
-    excludeSet
+    excludeSet,
+    isColdStart
   );
 
   // 2026-05: 4 yeni kaynağı TMDB ile zenginleştir — paralel.
   const [personMovies, cfMovies, embeddingMovies, crossDomainMovies] = await Promise.all([
-    enrichDerivedAsMovies(personDerived, tmdbKey, excludeSet, "person-driven"),
-    enrichDerivedAsMovies(cfDerived, tmdbKey, excludeSet, "cf-neighbors"),
-    enrichDerivedAsMovies(embeddingDerived, tmdbKey, excludeSet, "embedding-knn"),
-    enrichDerivedAsMovies(crossDomainDerived, tmdbKey, excludeSet, "cross-domain"),
+    enrichDerivedAsMovies(personDerived, tmdbKey, excludeSet, "person-driven", isColdStart),
+    enrichDerivedAsMovies(cfDerived, tmdbKey, excludeSet, "cf-neighbors", isColdStart),
+    enrichDerivedAsMovies(embeddingDerived, tmdbKey, excludeSet, "embedding-knn", isColdStart),
+    enrichDerivedAsMovies(crossDomainDerived, tmdbKey, excludeSet, "cross-domain", isColdStart),
   ]);
 
   console.log(

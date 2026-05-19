@@ -71,8 +71,17 @@ export async function fetchPersonDrivenMovieCandidates(
       const idNum = Number(p.id);
       if (!Number.isFinite(idNum)) return [];
       const credits = await getPersonMovieCredits(idNum);
-      // Yönetmen olarak çalıştığı veya cast olduğu filmler — ilk N (TMDB popularity sırası)
-      return credits.slice(0, perPerson).map((c) => ({
+      // Filtreleme: oylama sayısı >= 50 ve ortalama puan >= 5.5 olan popüler yapımlar.
+      // Sıralama: Popülerliğe göre azalan sırada.
+      const filtered = credits
+        .filter((c) => (c.voteCount ?? 0) >= 50 && (c.voteAverage ?? 0) >= 5.5)
+        .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+
+      const creditsToUse = filtered.length > 0 
+        ? filtered 
+        : credits.slice().sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+
+      return creditsToUse.slice(0, perPerson).map((c) => ({
         tmdbId: c.tmdbId,
         kind: p.kind,
         personId: p.id,

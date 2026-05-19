@@ -19,6 +19,9 @@ export interface ScoredCandidateForGate {
   directorId?: string;
   genres?: number[];
   year?: number;
+  voteAverage?: number;
+  voteCount?: number;
+  qualityBoost?: number;
   signals: {
     person: number;
     cf: number;
@@ -114,6 +117,24 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
       }
     }
 
+    // Rule 5: Genel Kalite ve Popülerlik Kapısı (Masterpiece Sourcing)
+    // 5a. Koşulsuz Kalite Vetosu: TMDB puanı 5.5 altı veya IMDb kalite endeksi < 0.50 ise doğrudan ele.
+    if (item.voteAverage !== undefined && item.voteAverage < 5.5) return false;
+    if (item.qualityBoost !== undefined && item.qualityBoost < 0.50) return false;
+
+    // 5b. Zayıf Kişisel Eşleşme - Kalite Filtresi: 6.0 TMDB altı veya 0.58 IMDb altı ise güçlü CF/Person eşleşmesi şart.
+    if (item.voteAverage !== undefined && item.voteAverage < 6.0) {
+      if ((s.cf ?? 0) < 0.25 && (s.person ?? 0) < 0.25) return false;
+    }
+    if (item.qualityBoost !== undefined && item.qualityBoost < 0.58) {
+      if ((s.cf ?? 0) < 0.25 && (s.person ?? 0) < 0.25) return false;
+    }
+
+    // 5c. Zayıf Kişisel Eşleşme - Popülerlik Filtresi: Oy sayısı 100 altı ise kişisel ilgi kanıtı şart.
+    if (item.voteCount !== undefined && item.voteCount < 100) {
+      if ((s.cf ?? 0) < 0.2 && (s.person ?? 0) < 0.2 && (s.crossDomain ?? 0) < 0.2) return false;
+    }
+
     return true;
   });
 
@@ -142,6 +163,25 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
           return false;
         }
       }
+
+      // Rule 5 (Relaxed): Genel Kalite ve Popülerlik Kapısı (Hafifletilmiş)
+      // 5a. Koşulsuz Kalite Vetosu: TMDB 5.0 altı veya IMDb < 0.45 ise doğrudan ele.
+      if (item.voteAverage !== undefined && item.voteAverage < 5.0) return false;
+      if (item.qualityBoost !== undefined && item.qualityBoost < 0.45) return false;
+
+      // 5b. Zayıf Eşleşme - Kalite Filtresi (Hafifletilmiş): 5.5 TMDB altı veya 0.50 IMDb altı ise orta düzey eşleşme şart.
+      if (item.voteAverage !== undefined && item.voteAverage < 5.5) {
+        if ((s.cf ?? 0) < 0.15 && (s.person ?? 0) < 0.15) return false;
+      }
+      if (item.qualityBoost !== undefined && item.qualityBoost < 0.50) {
+        if ((s.cf ?? 0) < 0.15 && (s.person ?? 0) < 0.15) return false;
+      }
+
+      // 5c. Zayıf Eşleşme - Popülerlik Filtresi (Hafifletilmiş): Oy sayısı 50 altı ise kişisel ilgi kanıtı şart.
+      if (item.voteCount !== undefined && item.voteCount < 50) {
+        if ((s.cf ?? 0) < 0.1 && (s.person ?? 0) < 0.1 && (s.crossDomain ?? 0) < 0.1) return false;
+      }
+
       return true;
     });
 

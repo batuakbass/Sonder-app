@@ -67,8 +67,8 @@ export async function fetchPersonalizedDiscover(
       getTmdbDiscover({
         withGenres: topGenreIds.join(","),
         withoutGenres: dislikedGenreIds.length > 0 ? dislikedGenreIds.join(",") : undefined,
-        voteCountGte: 50,
-        voteAverageGte: 6.0,
+        voteCountGte: 500,
+        voteAverageGte: 7.0,
         sortBy: "vote_average.desc",
         scope,
       }),
@@ -86,9 +86,9 @@ export async function fetchPersonalizedDiscover(
     calls.push(withTimeout(
       getTmdbDiscover({
         withGenres: topGenreIds.slice(0, 2).join(","),
-        voteCountGte: 20,
-        voteAverageGte: 6.5,
-        sortBy: "primary_release_date.desc",
+        voteCountGte: 250,
+        voteAverageGte: 7.0,
+        sortBy: "popularity.desc",
         scope,
       }),
       8000,
@@ -103,8 +103,9 @@ export async function fetchPersonalizedDiscover(
     calls.push(withTimeout(
       getTmdbDiscover({
         withPeople: topDirectorIds.join(","),
-        voteCountGte: 10,
-        sortBy: "primary_release_date.desc",
+        voteCountGte: 50,
+        voteAverageGte: 6.0,
+        sortBy: "popularity.desc",
         scope,
       }),
       8000,

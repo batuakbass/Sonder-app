@@ -296,6 +296,10 @@ export interface TmdbPersonMovieCredit {
   title: string;
   /** "Director", "Producer" vb. — yoksa cast rolü demektir */
   job?: string;
+  popularity?: number;
+  voteAverage?: number;
+  voteCount?: number;
+  releaseDate?: string;
 }
 
 interface TmdbCreditsRaw {
@@ -304,8 +308,25 @@ interface TmdbCreditsRaw {
 }
 
 interface TmdbPersonCreditsRaw {
-  cast?: Array<{ id: number; title?: string; name?: string }>;
-  crew?: Array<{ id: number; title?: string; name?: string; job: string }>;
+  cast?: Array<{
+    id: number;
+    title?: string;
+    name?: string;
+    popularity?: number;
+    vote_average?: number;
+    vote_count?: number;
+    release_date?: string;
+  }>;
+  crew?: Array<{
+    id: number;
+    title?: string;
+    name?: string;
+    job: string;
+    popularity?: number;
+    vote_average?: number;
+    vote_count?: number;
+    release_date?: string;
+  }>;
 }
 
 // GET /movie/{id}/credits → director + top 5 cast (frequency analysis için)
@@ -392,6 +413,10 @@ export async function getPersonMovieCredits(personId: number): Promise<TmdbPerso
             tmdbId: crewItem.id,
             title: crewItem.title ?? crewItem.name ?? "",
             job: crewItem.job,
+            popularity: crewItem.popularity,
+            voteAverage: crewItem.vote_average,
+            voteCount: crewItem.vote_count,
+            releaseDate: crewItem.release_date,
           });
         }
         for (const castItem of data.cast ?? []) {
@@ -400,6 +425,10 @@ export async function getPersonMovieCredits(personId: number): Promise<TmdbPerso
           result.push({
             tmdbId: castItem.id,
             title: castItem.title ?? castItem.name ?? "",
+            popularity: castItem.popularity,
+            voteAverage: castItem.vote_average,
+            voteCount: castItem.vote_count,
+            releaseDate: castItem.release_date,
           });
         }
 

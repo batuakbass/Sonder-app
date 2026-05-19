@@ -845,6 +845,9 @@ export async function rankDiscoverCandidates(
       directorId: safeCandPersonsMap.get(c.extId)?.[0] ?? (c.item as Record<string, unknown>).directorId as string | undefined,
       genres: (Array.isArray(c.item.genre_ids) ? c.item.genre_ids : Array.isArray(c.item.genres) ? c.item.genres : []) as number[],
       year: parseItemYear(c.item) ?? undefined,
+      voteAverage: (c.item as Record<string, unknown>).vote_average as number | undefined ?? (c.item as Record<string, unknown>).voteAverage as number | undefined,
+      voteCount: (c.item as Record<string, unknown>).vote_count as number | undefined ?? (c.item as Record<string, unknown>).voteCount as number | undefined,
+      qualityBoost: c.qualityBoost,
       signals: {
         person: c.rawSignals?.person ?? 0,
         cf: c.rawSignals?.cf ?? 0,
