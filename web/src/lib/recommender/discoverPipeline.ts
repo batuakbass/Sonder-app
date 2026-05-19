@@ -143,17 +143,42 @@ export function applyFilters(
   if (!filters) return candidates;
   const { genres, minImdbRating, yearRange } = filters;
 
+  // Pre-normalize filter genres to their IDs to avoid doing it per-candidate
+  const filterGenreIds = (genres && genres.length > 0)
+    ? genres.map((g) => normalizeGenreToId(g)).filter((id): id is number => id !== null)
+    : [];
+
   return candidates.filter((c) => {
     const item = c.item as Record<string, unknown>;
 
-    // Genre filter — item.genres yoksa pass
-    if (genres && genres.length > 0) {
-      const itemGenres = item.genres as string[] | undefined;
-      if (itemGenres && itemGenres.length > 0) {
-        const hasMatch = genres.some((g) => itemGenres.includes(g));
-        if (!hasMatch) return false;
+    // Genre filter
+    if (filterGenreIds.length > 0) {
+      // Check both genre_ids and genres keys, which can be arrays of number/string/object.
+      const rawCandidateGenres = (Array.isArray(item.genre_ids)
+        ? item.genre_ids
+        : Array.isArray(item.genres)
+        ? item.genres
+        : []) as unknown[];
+
+      const candidateGenreIds = rawCandidateGenres
+        .map((g) => {
+          if (g && typeof g === "object" && "id" in g) {
+            return normalizeGenreToId((g as Record<string, unknown>).id);
+          }
+          if (g && typeof g === "object" && "name" in g) {
+            return normalizeGenreToId((g as Record<string, unknown>).name);
+          }
+          return normalizeGenreToId(g);
+        })
+        .filter((gid): gid is number => gid !== null);
+
+      if (candidateGenreIds.length === 0) {
+        // If there's an active genre filter but candidate has no detectable genres, exclude it
+        return false;
       }
-      // itemGenres undefined/empty → pass (graceful)
+
+      const hasMatch = filterGenreIds.some((gId) => candidateGenreIds.includes(gId));
+      if (!hasMatch) return false;
     }
 
     // minImdbRating filter — null/undefined → pass

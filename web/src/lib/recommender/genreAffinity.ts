@@ -95,6 +95,27 @@ NAME_TO_GENRE_ID["action & adventure"] = 10759;
 NAME_TO_GENRE_ID["sci-fi & fantasy"] = 10765;
 NAME_TO_GENRE_ID["war & politics"] = 10768;
 
+// Turkish translations mapping support
+NAME_TO_GENRE_ID["dram"] = 18;
+NAME_TO_GENRE_ID["gerilim"] = 53;
+NAME_TO_GENRE_ID["aksiyon"] = 28;
+NAME_TO_GENRE_ID["komedi"] = 35;
+NAME_TO_GENRE_ID["aşk"] = 10749;
+NAME_TO_GENRE_ID["romantik"] = 10749;
+NAME_TO_GENRE_ID["korku"] = 27;
+NAME_TO_GENRE_ID["macera"] = 12;
+NAME_TO_GENRE_ID["belgesel"] = 99;
+NAME_TO_GENRE_ID["bilim kurgu"] = 878;
+NAME_TO_GENRE_ID["bilim-kurgu"] = 878;
+NAME_TO_GENRE_ID["aile"] = 10751;
+NAME_TO_GENRE_ID["fantastik"] = 14;
+NAME_TO_GENRE_ID["gizem"] = 9648;
+NAME_TO_GENRE_ID["tarih"] = 36;
+NAME_TO_GENRE_ID["müzik"] = 10402;
+NAME_TO_GENRE_ID["savaş"] = 10752;
+NAME_TO_GENRE_ID["kovboy"] = 37;
+NAME_TO_GENRE_ID["vahşi batı"] = 37;
+
 /**
  * Safely normalizes any genre representation (TMDB ID number, string number, or name)
  * to its standard TMDB numeric ID.
