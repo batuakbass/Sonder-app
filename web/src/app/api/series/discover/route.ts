@@ -20,6 +20,7 @@ import {
 import { buildUserTasteProfile } from "@/lib/recommender/userTasteProfile";
 import { buildDiscoverPromptV2 } from "@/lib/recommender/geminiPromptBuilder";
 import { fetchPersonalizedDiscover } from "@/lib/recommender/personalizedDiscover";
+import { generateWhySignals, coldStartExplanation } from "@/lib/recommender/explainability";
 
 export const maxDuration = 55;
 // HMR-bust: force recompile (scoring fixes)
@@ -56,6 +57,7 @@ interface DiscoverResponseSeries {
   vote_count?: number;
   popularity?: number;
   qualityBoost?: number;
+  whySignals?: import("@/lib/recommender/explainability").WhySignal[];
 }
 
 type DiscoverBody = {
@@ -680,10 +682,42 @@ export async function POST(request: NextRequest) {
   });
 
   const final: DiscoverResponseSeries[] = ranked
-    .map((c) => ({
-      ...(c.item as unknown as DiscoverResponseSeries),
-      scoreBreakdown: c.scoreBreakdown,
-    }))
+    .map((c) => {
+      const item = c.item as unknown as DiscoverResponseSeries;
+      const rawCandidateGenres = (Array.isArray(item.genre_ids)
+        ? item.genre_ids
+        : Array.isArray((item as any).genres)
+        ? (item as any).genres
+        : []) as unknown[];
+
+      const candidateGenres = rawCandidateGenres
+        .map((g) => {
+          if (g && typeof g === "object" && "id" in g) {
+            return (g as any).id as number;
+          }
+          if (typeof g === "string") {
+            return parseInt(g, 10);
+          }
+          return g as number;
+        })
+        .filter((gid): gid is number => typeof gid === "number" && !isNaN(gid));
+
+      const directorName = (item as unknown as Record<string, unknown>).directorName as string | undefined;
+      const whySignals = isColdStart
+        ? coldStartExplanation()
+        : generateWhySignals(
+            c.rawSignals ?? {},
+            directorName,
+            candidateGenres,
+            tasteProfile
+          );
+
+      return {
+        ...item,
+        scoreBreakdown: c.scoreBreakdown,
+        whySignals,
+      };
+    })
     .slice(0, 15);
 
   // FAZ 5.6 / 6.5 — telemetri: gösterilen her dizi için "shown" event'i logla (fire-and-forget)
