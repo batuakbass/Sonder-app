@@ -15,6 +15,7 @@ import { getPersonMovieCredits } from "@/lib/external/tmdb";
 import { getUserTopPersons } from "./personSignature";
 import { getUserCentroid, findSimilar } from "@/lib/cache/embeddings";
 import { getItemNeighbors } from "./cf";
+import type { UserTasteProfile } from "./userTasteProfile";
 
 export interface DerivedCandidate {
   /** TMDB id — int. */
@@ -421,3 +422,125 @@ export async function fetchCrossDomainSeriesCandidates(
  * sinyalini sadece scoring aşamasında alır. İleride eklenebilir.
  */
 void getSupabaseAdmin;
+
+/**
+ * 2026-05: DATABASE-DRIVEN THEMATIC CANDIDATE SOURCE.
+ *
+ * Kullanıcının zevk profilindeki en sık geçen/beğenilen temaları (themes + atmosphere)
+ * doğrudan `dna_profiles` tablosundan GIN-index-supported containment sorguları ile arar.
+ * Tamamen lokal/veri-tabanlı ve aşırı hızlı çalışır. Alakasız veya niş olmayan filmleri eler.
+ */
+export async function fetchDbThematicCandidates(
+  options: {
+    profile: UserTasteProfile;
+    scope: "movie" | "series";
+    excludeIds: Set<number>;
+    limit?: number;
+  }
+): Promise<DerivedCandidate[]> {
+  const { profile, scope, excludeIds } = options;
+  const limit = options.limit ?? 15;
+
+  // 1. Kullanıcının favori tema/atmosfer tag'lerini çıkar
+  const userThemes = (profile.dna as any)?.themes ?? [];
+  const userAtmosphere = (profile.dna as any)?.atmosphere ?? [];
+  
+  const frequencyTags = Array.from(profile.userTagFrequency.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([tag]) => tag);
+
+  const uniqueTags = new Set<string>();
+  for (const tag of [...userThemes, ...userAtmosphere, ...frequencyTags]) {
+    const normalized = tag.trim().toLowerCase();
+    if (normalized && !profile.negativeProfile.hatedTags.has(normalized)) {
+      uniqueTags.add(normalized);
+    }
+  }
+
+  const topTags = Array.from(uniqueTags).slice(0, 8);
+  if (topTags.length === 0) return [];
+
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return [];
+
+  try {
+    // 2. Paralel GIN-index containment sorguları ile adayları topla
+    const tagsToQuery = topTags.slice(0, 4); // İlk 4 tag en güçlü tercihleri temsil eder
+    const queryPromises = tagsToQuery.flatMap((tag) => [
+      supabase
+        .from("dna_profiles")
+        .select("external_id, dna")
+        .eq("media_type", scope)
+        .contains("dna", { themes: [tag] })
+        .limit(30),
+      supabase
+        .from("dna_profiles")
+        .select("external_id, dna")
+        .eq("media_type", scope)
+        .contains("dna", { atmosphere: [tag] })
+        .limit(30),
+    ]);
+
+    const queryResults = await Promise.allSettled(queryPromises);
+
+    // 3. Adayları birleştir ve dedup et
+    const candidateMap = new Map<string, any>();
+    for (const res of queryResults) {
+      if (res.status === "fulfilled" && res.value.data) {
+        for (const row of res.value.data) {
+          const extId = row.external_id as string;
+          if (extId && !excludeIds.has(Number(extId))) {
+            candidateMap.set(extId, row.dna);
+          }
+        }
+      }
+    }
+
+    if (candidateMap.size === 0) return [];
+
+    // 4. Adayları ağırlıklı tag overlap skoru ile derecelendir
+    const scoredCandidates = Array.from(candidateMap.entries()).map(([extId, rawDna]) => {
+      const dna = rawDna as { themes?: string[]; atmosphere?: string[]; cinematography?: string[] };
+      const candThemes = dna.themes ?? [];
+      const candAtmosphere = dna.atmosphere ?? [];
+      const candCinematography = dna.cinematography ?? [];
+      
+      const candTags = new Set(
+        [...candThemes, ...candAtmosphere, ...candCinematography].map((t) => t.toLowerCase().trim())
+      );
+
+      let overlapCount = 0;
+      let weightedScore = 0;
+      for (const tag of topTags) {
+        if (candTags.has(tag)) {
+          overlapCount++;
+          const freq = profile.userTagFrequency.get(tag) ?? 1;
+          weightedScore += Math.sqrt(freq); // Frekansın karekökü ile ağırlık dengesi
+        }
+      }
+
+      return {
+        tmdbId: Number(extId),
+        overlapCount,
+        weightedScore,
+        themes: candThemes.slice(0, 3).join(", "),
+      };
+    });
+
+    // 5. Skora göre azalan sırada sırala ve limit kadarını seç
+    const sorted = scoredCandidates
+      .filter((c) => c.overlapCount > 0)
+      .sort((a, b) => b.weightedScore - a.weightedScore || b.overlapCount - a.overlapCount)
+      .slice(0, limit);
+
+    return sorted.map((c) => ({
+      tmdbId: c.tmdbId,
+      origin: "embedding", // scoring loop'un embedding signal'lerinden faydalanması için 'embedding' olarak etiketlenir
+      reason: `Profiline tam oturan temalar barındırıyor: ${c.themes}.`,
+      meta: { tagOverlapScore: c.weightedScore, overlapTagsCount: c.overlapCount },
+    }));
+  } catch (err) {
+    console.error("[fetchDbThematicCandidates] exception:", err);
+    return [];
+  }
+}

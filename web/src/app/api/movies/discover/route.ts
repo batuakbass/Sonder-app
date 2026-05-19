@@ -16,6 +16,7 @@ import {
   fetchCfDrivenMovieCandidates,
   fetchEmbeddingKnnMovieCandidates,
   fetchCrossDomainMovieCandidates,
+  fetchDbThematicCandidates,
   type DerivedCandidate,
 } from "@/lib/recommender/candidateSources";
 import { buildUserTasteProfile } from "@/lib/recommender/userTasteProfile";
@@ -47,7 +48,8 @@ interface DiscoverResponseMovie {
     | "person-driven"
     | "cf-neighbors"
     | "embedding-knn"
-    | "cross-domain";
+    | "cross-domain"
+    | "db-thematic";
   /** Wave 22: movies parity — skor bileşen dökümü */
   scoreBreakdown?: ScoreBreakdown;
   /** T10: TMDB genre ID'leri — genre affinity ve negative profile için */
@@ -316,6 +318,7 @@ export async function POST(request: NextRequest) {
     cfDrivenResult,
     embeddingKnnResult,
     crossDomainResult,
+    dbThematicResult,
   ] = await Promise.allSettled([
       callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
         .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
@@ -414,6 +417,17 @@ export async function POST(request: NextRequest) {
         console.warn("[cross-domain] failed", e);
         return [];
       }),
+
+      // 2026-05 #12: DATABASE-DRIVEN THEMATIC — direct DB theme overlap query
+      fetchDbThematicCandidates({
+        profile: tasteProfile,
+        scope: "movie",
+        excludeIds: excludeSet,
+        limit: 18,
+      }).catch((e): DerivedCandidate[] => {
+        console.warn("[db-thematic] failed", e);
+        return [];
+      }),
     ]);
 
   const aiSuggestions = aiSuggestionsResult.status === "fulfilled" ? aiSuggestionsResult.value : [];
@@ -478,6 +492,7 @@ export async function POST(request: NextRequest) {
   const cfDerived: DerivedCandidate[] = cfDrivenResult.status === "fulfilled" ? cfDrivenResult.value : [];
   const embeddingDerived: DerivedCandidate[] = embeddingKnnResult.status === "fulfilled" ? embeddingKnnResult.value : [];
   const crossDomainDerived: DerivedCandidate[] = crossDomainResult.status === "fulfilled" ? crossDomainResult.value : [];
+  const dbThematicDerived: DerivedCandidate[] = dbThematicResult.status === "fulfilled" ? dbThematicResult.value : [];
 
   console.log(
     "[discover:sources] AI:", aiSuggestions.length,
@@ -490,11 +505,12 @@ export async function POST(request: NextRequest) {
     "CF:", cfDerived.length,
     "EMB:", embeddingDerived.length,
     "XD:", crossDomainDerived.length,
+    "DB-THEMATIC:", dbThematicDerived.length,
   );
 
   // 2026-05: 503 guard'ını gevşettim — kullanıcı verisi tabanlı kaynaklar bile
   // gelirse devam et. Sadece her şey boşsa hata dön.
-  const totalDerivedCount = personDerived.length + cfDerived.length + embeddingDerived.length + crossDomainDerived.length;
+  const totalDerivedCount = personDerived.length + cfDerived.length + embeddingDerived.length + crossDomainDerived.length + dbThematicDerived.length;
   if (
     aiSuggestions.length === 0 &&
     tmdbRecsItems.length === 0 &&
@@ -582,11 +598,12 @@ export async function POST(request: NextRequest) {
   );
 
   // 2026-05: 4 yeni kaynağı TMDB ile zenginleştir — paralel.
-  const [personMovies, cfMovies, embeddingMovies, crossDomainMovies] = await Promise.all([
+  const [personMovies, cfMovies, embeddingMovies, crossDomainMovies, dbThematicMovies] = await Promise.all([
     enrichDerivedAsMovies(personDerived, tmdbKey, excludeSet, "person-driven", isColdStart),
     enrichDerivedAsMovies(cfDerived, tmdbKey, excludeSet, "cf-neighbors", isColdStart),
     enrichDerivedAsMovies(embeddingDerived, tmdbKey, excludeSet, "embedding-knn", isColdStart),
     enrichDerivedAsMovies(crossDomainDerived, tmdbKey, excludeSet, "cross-domain", isColdStart),
+    enrichDerivedAsMovies(dbThematicDerived, tmdbKey, excludeSet, "db-thematic", isColdStart),
   ]);
 
   console.log(
@@ -605,6 +622,7 @@ export async function POST(request: NextRequest) {
 
   const interleave = [
     // İlk dalga (15 garanti slot) — user-verisi öncelikli
+    ...dbThematicMovies.slice(0, 3),
     ...personMovies.slice(0, 4),
     ...cfMovies.slice(0, 3),
     ...embeddingMovies.slice(0, 3),
@@ -616,6 +634,7 @@ export async function POST(request: NextRequest) {
     ...discoverKwMovies.slice(0, 2),
     ...personalizedMovies.slice(0, 6), // T4: profil-driven TMDB Discover
     // İkinci dalga (kalan tüm adaylar — havuz büyüsün, MMR/bandit seçsin)
+    ...dbThematicMovies.slice(3),
     ...personMovies.slice(4),
     ...cfMovies.slice(3),
     ...embeddingMovies.slice(3),
@@ -680,6 +699,7 @@ export async function POST(request: NextRequest) {
     "cf-neighbors": "cf",
     "embedding-knn": "external",
     "cross-domain": "cross_domain",
+    "db-thematic": "cf",
   };
 
   const variant = assignVariant(user.id);
@@ -701,6 +721,8 @@ export async function POST(request: NextRequest) {
         ? embeddingMovies
         : m.source === "cross-domain"
         ? crossDomainMovies
+        : m.source === "db-thematic"
+        ? dbThematicMovies
         : similarMovies;
     const extRankInPool = !isAi
       ? extPool.findIndex((t) => t.tmdbId === m.tmdbId)
@@ -749,6 +771,7 @@ export async function POST(request: NextRequest) {
     "cf-neighbors": "cf",
     "embedding-knn": "external",
     "cross-domain": "cross_domain",
+    "db-thematic": "cf",
   };
   void logRecommendationEventsBatch(
     final.map((item, rank) => ({
