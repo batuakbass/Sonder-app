@@ -51,12 +51,14 @@ export function customListMatchScore(
 
   // High-trust listesindeki persons: topDirectors ve topActors zaten bu listeyi içeriyor
   // (customLists'teki filmlerden türetilmiş affiniyeler)
-  // En yüksek affinite'li kişiler zaten high-trust'tur
+  // 2026-05 — Karesel affinity'ye geçildi (sum-based, unbounded).
+  // Eski 0-10 average eşiği (>=7) anlamsız → top-K mantığı.
+  // topDirectors zaten affinityScore desc sıralı (en fazla 20 entry).
   const highTrustDirectorIds = new Set(
-    profile.topDirectors.filter(d => d.affinityScore >= 7).map(d => d.extId)
+    profile.topDirectors.slice(0, 5).map(d => d.extId)
   );
   const highTrustActorIds = new Set(
-    profile.topActors.filter(a => a.affinityScore >= 7).map(a => a.extId)
+    profile.topActors.slice(0, 8).map(a => a.extId)
   );
 
   // Director match

@@ -51,12 +51,12 @@ export default function StreamingPreferencesCard() {
   }
 
   return (
-    <div className="rounded-xl border border-white/10 bg-white/5 p-5">
-      <h3 className="text-sm font-semibold uppercase tracking-wider text-white/50 mb-4">
+    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5" style={{ boxShadow: "0 1px 4px oklch(0% 0 0 / 0.06)" }}>
+      <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-4">
         Abone Olduğum Platformlar
       </h3>
       {loading ? (
-        <p className="text-white/40 text-sm">Yükleniyor…</p>
+        <p className="text-[#9CA3AF] text-sm">Yükleniyor…</p>
       ) : (
         <div className="space-y-3">
           {PLATFORMS.map((platform) => (
@@ -65,9 +65,9 @@ export default function StreamingPreferencesCard() {
                 type="checkbox"
                 checked={selected.includes(platform)}
                 onChange={() => toggle(platform)}
-                className="w-4 h-4 accent-white rounded"
+                className="w-4 h-4 accent-[#D4B886] rounded"
               />
-              <span className="text-white/90 text-sm group-hover:text-white transition">
+              <span className="text-[#111827] text-sm group-hover:text-[#6B7280] transition">
                 {platform}
               </span>
             </label>
@@ -76,12 +76,12 @@ export default function StreamingPreferencesCard() {
             <button
               onClick={save}
               disabled={saving}
-              className="px-4 py-1.5 text-sm rounded-lg bg-white/10 hover:bg-white/20 text-white/90 transition disabled:opacity-50"
+              className="px-4 py-1.5 text-sm rounded-lg bg-[#F1F5F9] hover:bg-[#E5E7EB] text-[#111827] transition disabled:opacity-50"
             >
               {saving ? "Kaydediliyor…" : "Kaydet"}
             </button>
             {saved && (
-              <span className="text-xs text-green-400">Kaydedildi</span>
+              <span className="text-xs text-green-600">Kaydedildi</span>
             )}
           </div>
         </div>

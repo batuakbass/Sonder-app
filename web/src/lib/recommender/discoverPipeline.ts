@@ -805,9 +805,10 @@ export async function rankDiscoverCandidates(
         const dirId = (itemData.directorId ?? "") as string;
         const castIds = (Array.isArray(itemData.castIds) ? itemData.castIds : []) as string[];
         if (tp.customListNames.length > 0) {
-          // High-trust director/actor from profile
-          const htDirs = new Set(tp.topDirectors.filter(d => d.affinityScore >= 7).map(d => d.extId));
-          const htActors = new Set(tp.topActors.filter(a => a.affinityScore >= 7).map(a => a.extId));
+          // 2026-05 — Karesel affinity (sum-based), eski 0-10 eşiği anlamsız → top-K.
+          // tp.topDirectors zaten affinity_score desc sıralı, ilk 5 director + ilk 8 actor high-trust.
+          const htDirs = new Set(tp.topDirectors.slice(0, 5).map(d => d.extId));
+          const htActors = new Set(tp.topActors.slice(0, 8).map(a => a.extId));
           if (dirId && htDirs.has(dirId)) customListMatchScore = 1.0;
           for (const aid of castIds) {
             if (htActors.has(aid)) { customListMatchScore = 1.0; break; }

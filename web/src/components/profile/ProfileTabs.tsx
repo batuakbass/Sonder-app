@@ -60,15 +60,15 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
   return (
     <div>
       {/* Tab bar */}
-      <div className="flex gap-1 mb-6 border-b border-white/10 overflow-x-auto">
+      <div className="flex gap-1 mb-6 border-b border-[#E5E7EB] overflow-x-auto">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => changeTab(t.id)}
             className={`px-4 py-2 text-sm transition whitespace-nowrap ${
               tab === t.id
-                ? "text-white border-b-2 border-white"
-                : "text-white/60 hover:text-white"
+                ? "text-[#111827] border-b-2 border-[#111827]"
+                : "text-[#6B7280] hover:text-[#111827]"
             }`}
           >
             {t.label}
@@ -77,16 +77,16 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
       </div>
 
       {loading ? (
-        <div className="text-white/50">Yükleniyor…</div>
+        <div className="text-[#6B7280]">Yükleniyor…</div>
       ) : data ? (
         <div className="space-y-6">
           {data.cached && data.cachedAt && (
-            <p className="text-xs text-white/40">
+            <p className="text-xs text-[#9CA3AF]">
               Önbellekten — {new Date(data.cachedAt).toLocaleString("tr-TR")}
             </p>
           )}
           {data.partial && (
-            <p className="text-xs text-amber-400">
+            <p className="text-xs text-[#92400E]">
               Bazı bilgiler şu an mevcut değil — tekrar deneyin.
             </p>
           )}
@@ -115,7 +115,7 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           )}
           {data.dominantTags && (
             <div className="space-y-4">
-              <h3 className="text-sm uppercase tracking-wider text-white/50">
+              <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">
                 Dominant Tag'ler
               </h3>
               <TagCloud type="atmosphere" tags={data.dominantTags.atmosphere ?? []} />
@@ -129,7 +129,7 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           <StreamingPreferencesCard />
         </div>
       ) : (
-        <div className="text-white/50">Profil verisi yüklenemedi.</div>
+        <div className="text-[#6B7280]">Profil verisi yüklenemedi.</div>
       )}
     </div>
   );

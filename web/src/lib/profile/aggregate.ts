@@ -9,7 +9,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { userCentroidUniversalCached } from "@/lib/cache/centroidCache";
 import { getUserTopPersons } from "@/lib/recommender/personSignature";
 import { findCrossDomainNeighbors } from "@/lib/recommender/crossDomain";
-import { getTmdbPersonAvatar } from "@/lib/external/tmdb";
+import { getTmdbPersonDetail } from "@/lib/external/tmdb";
 import { computeLetterboxdStats } from "@/lib/profile/letterboxdStats";
 import { withTimeout } from "@/lib/util/withTimeout";
 import type { UniversalDna } from "@/lib/recommender/universalDna";
@@ -96,30 +96,74 @@ function extractDominantTags(dna: UniversalDna | null): DominantTags {
   };
 }
 
-// ── Helper: PersonAffinity → PersonEntry with avatar ─────────────────────────
+// ── Helper: PersonAffinity → PersonEntry with name + avatar ─────────────────
+// 2026-05: name resolution fix. user_person_affinity'de name yok, person_signatures'tan
+// veya TMDB person endpoint'inden çekilir. Eksikse "#extId" gösterilir.
 
-async function enrichPersonsWithAvatars(
-  persons: { extId: string; affinityScore: number; interactionCount: number }[]
+async function enrichPersonsWithNameAndAvatar(
+  persons: { extId: string; affinityScore: number; interactionCount: number }[],
+  personType: "director" | "actor",
 ): Promise<PersonEntry[]> {
-  const results: PersonEntry[] = [];
-  for (const p of persons) {
-    let avatar: string | null = null;
+  if (persons.length === 0) return [];
+
+  const extIds = persons.map((p) => p.extId);
+
+  // 1. Bulk fetch names from person_signatures (cache-friendly: tek SQL sorgusu)
+  const nameMap = new Map<string, string>();
+  const sb = getSupabaseAdmin();
+  if (sb) {
     try {
-      const numId = parseInt(p.extId, 10);
-      if (!isNaN(numId)) {
-        avatar = await withTimeout(getTmdbPersonAvatar(numId), 3000, null);
+      const { data } = await sb
+        .from("person_signatures")
+        .select("ext_id, name")
+        .eq("person_type", personType)
+        .in("ext_id", extIds);
+      if (Array.isArray(data)) {
+        for (const row of data as Array<{ ext_id: string; name: string | null }>) {
+          if (row.name && row.name.trim()) {
+            nameMap.set(row.ext_id, row.name);
+          }
+        }
       }
     } catch {
-      avatar = null;
+      // sessizce TMDB fallback'e geç
     }
-    results.push({
-      extId: p.extId,
-      name: p.extId, // name not stored in affinity table — extId as fallback
-      avatar,
-      affinityScore: p.affinityScore,
-      workCount: p.interactionCount,
-    });
   }
+
+  // 2. Her person için name + avatar (paralel TMDB çağrıları cache-friendly)
+  const results: PersonEntry[] = await Promise.all(
+    persons.map(async (p) => {
+      let name: string | null = nameMap.get(p.extId) ?? null;
+      let avatar: string | null = null;
+
+      try {
+        const numId = parseInt(p.extId, 10);
+        if (!isNaN(numId)) {
+          // Avatar her zaman lazım. Eğer name de eksikse aynı çağrıdan al.
+          const detail = await withTimeout(
+            getTmdbPersonDetail(numId),
+            3000,
+            { name: null, avatar: null },
+          );
+          avatar = detail.avatar;
+          if (!name && detail.name) {
+            name = detail.name;
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      return {
+        extId: p.extId,
+        name: name ?? `#${p.extId}`, // last-resort: ID with prefix (kullanıcı bunu görmemeli)
+        avatar,
+        affinityScore: p.affinityScore,
+        workCount: p.interactionCount,
+      };
+    }),
+  );
+
   return results;
 }
 
@@ -238,10 +282,10 @@ export async function computeAggregate(
     partial = true;
   }
 
-  // 3. Enrich persons with TMDB avatars
+  // 3. Enrich persons with name + avatar (person_signatures JOIN + TMDB fallback)
   const [topDirectors, topActors] = await Promise.all([
-    enrichPersonsWithAvatars(rawDirectors),
-    enrichPersonsWithAvatars(rawActors),
+    enrichPersonsWithNameAndAvatar(rawDirectors, "director"),
+    enrichPersonsWithNameAndAvatar(rawActors, "actor"),
   ]);
 
   // 4. Derive radar axes and dominant tags from DNA

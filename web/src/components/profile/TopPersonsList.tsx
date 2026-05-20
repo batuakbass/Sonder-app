@@ -15,47 +15,54 @@ interface Props {
 }
 
 export default function TopPersonsList({ title, persons, type }: Props) {
+  // 2026-05 — Karesel affinity'ye geçildi (sum-based, ör. 17-500+).
+  // Progress bar relative normalize: max affinity = 100%, diğerleri orana göre.
+  const maxAffinity = persons.length > 0
+    ? Math.max(...persons.map((p) => p.affinityScore), 1)
+    : 1;
+
   return (
-    <div className="rounded-2xl bg-white/5 p-6">
-      <h3 className="text-sm uppercase tracking-wider text-white/50 mb-4">
+    <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6" style={{ boxShadow: "0 1px 4px oklch(0% 0 0 / 0.06)" }}>
+      <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-4">
         {title}
       </h3>
       {persons.length === 0 ? (
-        <p className="text-white/40 text-sm">Henüz yeterli veri yok.</p>
+        <p className="text-[#9CA3AF] text-sm">Henüz yeterli veri yok.</p>
       ) : (
         <ul className="space-y-3">
-          {persons.map((p) => (
-            <li key={p.extId} className="flex items-center gap-3">
-              <a
-                href={`/people/${type}/${p.extId}`}
-                className="flex items-center gap-3 flex-1 hover:bg-white/5 rounded-lg p-1 -m-1 transition"
-              >
-                {p.avatar ? (
-                  <img
-                    src={p.avatar}
-                    alt={p.name}
-                    className="w-10 h-10 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center">
-                    <span className="text-white/30 text-xs">?</span>
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-white truncate">{p.name}</p>
-                  <div className="h-1 bg-white/5 rounded-full overflow-hidden mt-1">
-                    <div
-                      className="h-full bg-emerald-400"
-                      style={{
-                        width: `${Math.min(100, p.affinityScore * 100)}%`,
-                      }}
+          {persons.map((p) => {
+            const widthPct = Math.max(8, Math.min(100, (p.affinityScore / maxAffinity) * 100));
+            return (
+              <li key={p.extId} className="flex items-center gap-3">
+                <a
+                  href={`/people/${type}/${p.extId}`}
+                  className="flex items-center gap-3 flex-1 hover:bg-[#F8F9FA] rounded-lg p-1 -m-1 transition"
+                >
+                  {p.avatar ? (
+                    <img
+                      src={p.avatar}
+                      alt={p.name}
+                      className="w-10 h-10 rounded-full object-cover"
                     />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-[#F1F5F9] flex items-center justify-center">
+                      <span className="text-[#9CA3AF] text-xs">?</span>
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-[#111827] truncate">{p.name}</p>
+                    <div className="h-1 bg-[#F1F5F9] rounded-full overflow-hidden mt-1">
+                      <div
+                        className="h-full bg-[#D4B886]"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
                   </div>
-                </div>
-                <span className="text-xs text-white/40">{p.workCount}</span>
-              </a>
-            </li>
-          ))}
+                  <span className="text-xs text-[#9CA3AF]">{p.workCount}</span>
+                </a>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

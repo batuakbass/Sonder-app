@@ -68,10 +68,20 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
   scored: T[],
   profile: UserTasteProfile
 ): T[] {
-  // Cold start → gate tamamen disabled
+  // Cold start → profile relevance check'leri atlanır ama KALİTE VETOLARI hep uygulanır.
+  // (Aksi takdirde 1 oy alan, 4.0 puanlı filmler discover'a sızıyor — bkz 2026-05 fix.)
   if (profile.totalRated < COLD_START_MIN_RATINGS) {
-    console.log(`[discover:gate] DISABLED — cold start (${profile.totalRated} ratings < ${COLD_START_MIN_RATINGS})`);
-    return scored;
+    const survivors = scored.filter(item => {
+      // Kalite tabanı — cold start'ta bile uygulanır
+      if (item.voteAverage !== undefined && item.voteAverage < 5.0) return false;
+      if (item.voteCount !== undefined && item.voteCount < 10) return false;
+      if (item.qualityBoost !== undefined && item.qualityBoost < 0.45) return false;
+      // Negatif profil vetoları (varsa) yine geçerli
+      if (item.directorId && profile.negativeProfile.dislikedDirectors.has(item.directorId)) return false;
+      return true;
+    });
+    console.log(`[discover:gate] COLD START — profile checks skipped, ${survivors.length}/${scored.length} survived quality floor`);
+    return survivors;
   }
 
   const beforeCount = scored.length;

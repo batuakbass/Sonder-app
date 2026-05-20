@@ -442,21 +442,27 @@ export async function getPersonMovieCredits(personId: number): Promise<TmdbPerso
   );
 }
 
-// GET /person/{id} — profile_path (avatar) alanını döner, 7 gün cache.
-export async function getTmdbPersonAvatar(
+// GET /person/{id} — profile_path (avatar) ve name alanlarını döner, 7 gün cache.
+// 2026-05: Detail variant (name + avatar) — eski getTmdbPersonAvatar wrapper olarak korunur.
+export interface TmdbPersonDetail {
+  name: string | null;
+  avatar: string | null;
+}
+
+export async function getTmdbPersonDetail(
   personId: number | string
-): Promise<string | null> {
+): Promise<TmdbPersonDetail> {
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
-  if (!apiKey) return null;
+  if (!apiKey) return { name: null, avatar: null };
 
-  if (isOpen("tmdb")) return null;
+  if (isOpen("tmdb")) return { name: null, avatar: null };
 
-  return cacheOrFetch(
-    { source: "tmdb", key: `person-avatar:${personId}`, ttlSeconds: 7 * 24 * 3600 },
+  return cacheOrFetch<TmdbPersonDetail>(
+    { source: "tmdb", key: `person-detail:${personId}`, ttlSeconds: 7 * 24 * 3600 },
     async () => {
       try {
         const ok = await acquireSlot("tmdb", 3000);
-        if (!ok) return null;
+        if (!ok) return { name: null, avatar: null };
 
         const url = buildUrl(`/person/${personId}`, apiKey);
         const res = await fetch(url, {
@@ -468,20 +474,30 @@ export async function getTmdbPersonAvatar(
           if (res.status >= 500 || res.status === 429) {
             recordFailure("tmdb");
           }
-          return null;
+          return { name: null, avatar: null };
         }
 
-        const data = (await res.json()) as { profile_path?: string | null };
+        const data = (await res.json()) as { name?: string | null; profile_path?: string | null };
         recordSuccess("tmdb");
 
-        if (!data?.profile_path) return null;
-        return `https://image.tmdb.org/t/p/w185${data.profile_path}`;
+        return {
+          name: data?.name ?? null,
+          avatar: data?.profile_path ? `https://image.tmdb.org/t/p/w185${data.profile_path}` : null,
+        };
       } catch {
         recordFailure("tmdb");
-        return null;
+        return { name: null, avatar: null };
       }
     },
   );
+}
+
+// Backward-compat wrapper — sadece avatar döner.
+export async function getTmdbPersonAvatar(
+  personId: number | string
+): Promise<string | null> {
+  const detail = await getTmdbPersonDetail(personId);
+  return detail.avatar;
 }
 
 // GET /discover/movie or /discover/tv — keyword-driven candidate pool

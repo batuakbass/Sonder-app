@@ -9,6 +9,7 @@ import MasonryGallery from "@/components/MasonryGallery";
 import LetterboxdImportModal from "@/components/LetterboxdImportModal";
 import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
 import KeywordsTab from "./KeywordsTab";
+import SimilarFilmsModal from "@/components/SimilarFilmsModal";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -152,7 +153,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 }
 
 // ─── Arşiv: tek film kartı ────────────────────────────────────────────────────
-function MovieCard({ item }: { item: MovieItem }) {
+function MovieCard({ item, onSimilar }: { item: MovieItem; onSimilar?: (item: MovieItem) => void }) {
   const { updateMovieStatus, rateMovie, removeMovie, analyzeMovieDNA } = useMovieStore();
   const [expanded, setExpanded] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -214,6 +215,18 @@ function MovieCard({ item }: { item: MovieItem }) {
             DNA
           </m.span>
         </m.div>
+      )}
+
+      {/* Bu Filme Benzer button — visible on hover */}
+      {!expanded && onSimilar && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onSimilar(item); }}
+          className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+          aria-label="Bu filme benzer"
+          title="Bu filme benzer"
+        >
+          <span className="material-symbols-outlined text-white" style={{ fontSize: "16px" }}>compare_arrows</span>
+        </button>
       )}
 
       {/* Default text when not expanded */}
@@ -319,7 +332,7 @@ function MovieCard({ item }: { item: MovieItem }) {
 
 // ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
 // ─── İzlenenler ve Profil Sekmesi ──────────────────────────────────────────────
-function WatchedTab({ onBack }: { onBack: () => void }) {
+function WatchedTab({ onBack, onSimilar }: { onBack: () => void; onSimilar?: (item: MovieItem) => void }) {
   const { movieLibrary, userMovieDNA } = useMovieStore();
   
   const completed = movieLibrary
@@ -347,7 +360,7 @@ function WatchedTab({ onBack }: { onBack: () => void }) {
         stagger={0.08}
         scaleOnHover={false}
         colorShiftOnHover={false}
-        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} />}
+        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} onSimilar={onSimilar} />}
       />
     );
   };
@@ -404,7 +417,7 @@ function WatchedTab({ onBack }: { onBack: () => void }) {
 }
 
 // ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
-function ArchiveTab({ onGoToWatched, onImport }: { onGoToWatched: () => void; onImport: () => void }) {
+function ArchiveTab({ onGoToWatched, onImport, onSimilar }: { onGoToWatched: () => void; onImport: () => void; onSimilar?: (item: MovieItem) => void }) {
   const { movieLibrary } = useMovieStore();
   const [showSearch, setShowSearch] = useState(false);
   const [filter, setFilter] = useState<"all" | "in_progress" | "backlog">("all");
@@ -445,7 +458,7 @@ function ArchiveTab({ onGoToWatched, onImport }: { onGoToWatched: () => void; on
         stagger={0.08}
         scaleOnHover={false}
         colorShiftOnHover={false}
-        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} />}
+        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} onSimilar={onSimilar} />}
       />
     );
   };
@@ -733,9 +746,14 @@ function SwipeCard({
     <m.div
       drag="x"
       dragConstraints={{ left: 0, right: 0 }}
-      style={{ x, rotate, aspectRatio: "2/3", touchAction: "pan-y", boxShadow: "var(--shadow-float)" }}
+      dragDirectionLock
+      // 2026-05 — Mobil kaydırma fix:
+      //  - maxHeight 55vh: kart asla buton'ların önünü kesmesin (önceden aspectRatio 2/3 + max-w-320 ile 480px yüksek olabiliyordu)
+      //  - touchAction pan-y: vertikal scroll Framer drag'ı bypass etsin
+      //  - dragDirectionLock: drag başlatıldığında sadece tek eksende kilitlenir
+      style={{ x, rotate, aspectRatio: "2/3", maxHeight: "55vh", touchAction: "pan-y", boxShadow: "var(--shadow-float)" }}
       onDragEnd={handleDragEnd}
-      className="relative w-full max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-[#E5E7EB] bg-white cursor-grab active:cursor-grabbing select-none"
+      className="relative w-auto max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-[#E5E7EB] bg-white cursor-grab active:cursor-grabbing select-none"
     >
       {item.posterUrl ? (
         <img
@@ -1150,7 +1168,15 @@ function DiscoverTab() {
 export default function CuratorMoviesView() {
   const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "keywords">("archive");
   const [showImportModal, setShowImportModal] = useState(false);
+  const [similarModal, setSimilarModal] = useState<{
+    open: boolean;
+    item: MovieItem | null;
+  }>({ open: false, item: null });
   const { movieLibrary } = useMovieStore();
+
+  const handleOpenSimilar = (item: MovieItem) => {
+    setSimilarModal({ open: true, item });
+  };
 
   return (
     <>
@@ -1205,7 +1231,7 @@ export default function CuratorMoviesView() {
             exit={{ opacity: 0, x: 12 }}
             transition={{ duration: 0.2 }}
           >
-            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} onImport={() => setShowImportModal(true)} />
+            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} onImport={() => setShowImportModal(true)} onSimilar={handleOpenSimilar} />
           </m.div>
         ) : activeTab === "watched" ? (
           <m.div
@@ -1215,7 +1241,7 @@ export default function CuratorMoviesView() {
             exit={{ opacity: 0, x: -12 }}
             transition={{ duration: 0.2 }}
           >
-            <WatchedTab onBack={() => setActiveTab("archive")} />
+            <WatchedTab onBack={() => setActiveTab("archive")} onSimilar={handleOpenSimilar} />
           </m.div>
         ) : activeTab === "discover" ? (
           <m.div
@@ -1256,6 +1282,20 @@ export default function CuratorMoviesView() {
         <LetterboxdImportModal onClose={() => setShowImportModal(false)} />
       )}
     </AnimatePresence>
+
+    {similarModal.item && (
+      <SimilarFilmsModal
+        open={similarModal.open}
+        onClose={() => setSimilarModal({ open: false, item: null })}
+        scope="movies"
+        initialTmdbId={similarModal.item.tmdbId}
+        initialTitle={similarModal.item.title}
+        initialPosterUrl={similarModal.item.posterUrl}
+        libraryItems={movieLibrary
+          .filter((m) => m.tmdbId !== similarModal.item?.tmdbId)
+          .map((m) => ({ tmdbId: m.tmdbId, title: m.title, posterUrl: m.posterUrl }))}
+      />
+    )}
     </>
   );
 }

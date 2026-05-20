@@ -123,10 +123,12 @@ async function traktMoviesToDiscoverMovies(
         const data = await fetchJson(url);
         if (!data || !data.poster_path) return;
 
+        // 2026-05 — Kalite tabanı: cold start'ta bile gerçek gürültüyü ele (1-4 oy alan filmler)
+        const voteAvgFloor = data.vote_average ?? 0;
+        const voteCntFloor = data.vote_count ?? 0;
+        if (voteCntFloor < 5 || voteAvgFloor < 4.0) return;
         if (!isColdStart) {
-          const voteAvg = data.vote_average ?? 0;
-          const voteCnt = data.vote_count ?? 0;
-          if (voteAvg < 5.2 || voteCnt < 20) return;
+          if (voteAvgFloor < 5.2 || voteCntFloor < 20) return;
         }
 
         results.push({
@@ -170,10 +172,12 @@ async function enrichDerivedAsMovies(
         const data = await fetchJson(url);
         if (!data || !data.poster_path) return;
 
+        // 2026-05 — Kalite tabanı: cold start'ta bile gerçek gürültüyü ele (1-4 oy alan filmler)
+        const voteAvgFloor = data.vote_average ?? 0;
+        const voteCntFloor = data.vote_count ?? 0;
+        if (voteCntFloor < 5 || voteAvgFloor < 4.0) return;
         if (!isColdStart) {
-          const voteAvg = data.vote_average ?? 0;
-          const voteCnt = data.vote_count ?? 0;
-          if (voteAvg < 5.2 || voteCnt < 20) return;
+          if (voteAvgFloor < 5.2 || voteCntFloor < 20) return;
         }
 
         out.push({
@@ -505,6 +509,8 @@ export async function POST(request: NextRequest) {
     })),
   ].filter(m => {
     if (!m.posterUrl || excludeSet.has(m.tmdbId)) return false;
+    // 2026-05 — Kalite tabanı: cold start'ta bile gerçek gürültüyü ele
+    if ((m.vote_count ?? 0) < 5 || (m.vote_average ?? 0) < 4.0) return false;
     if (!isColdStart) {
       if ((m.vote_average ?? 0) < 5.2 || (m.vote_count ?? 0) < 20) return false;
     }
@@ -583,6 +589,8 @@ export async function POST(request: NextRequest) {
   const recsMovies: DiscoverResponseMovie[] = tmdbRecsItems
     .filter((it) => {
       if (excludeSet.has(it.id)) return false;
+      // 2026-05 — Kalite tabanı: cold start'ta bile gerçek gürültüyü ele
+      if ((it.vote_count ?? 0) < 5 || (it.vote_average ?? 0) < 4.0) return false;
       if (!isColdStart) {
         if ((it.vote_average ?? 0) < 5.2 || (it.vote_count ?? 0) < 20) return false;
       }
@@ -600,6 +608,8 @@ export async function POST(request: NextRequest) {
   const similarMovies: DiscoverResponseMovie[] = tmdbSimilarItems
     .filter((it) => {
       if (excludeSet.has(it.id)) return false;
+      // 2026-05 — Kalite tabanı: cold start'ta bile gerçek gürültüyü ele
+      if ((it.vote_count ?? 0) < 5 || (it.vote_average ?? 0) < 4.0) return false;
       if (!isColdStart) {
         if ((it.vote_average ?? 0) < 5.2 || (it.vote_count ?? 0) < 20) return false;
       }

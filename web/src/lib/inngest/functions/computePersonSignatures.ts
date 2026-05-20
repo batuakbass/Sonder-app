@@ -228,8 +228,14 @@ export const computePersonSignaturesFn = inngest.createFunction(
 
           await savePersonSignature(record);
 
-          const totalRating = dir.works.reduce((sum, w) => sum + w.rating, 0);
-          const affinity = totalRating / dir.works.length;
+          // 2026-05 — Karesel affinity scoring:
+          //   weight per work = rating² × 0.51 → 10→51, 9→41, 8→33, 7→25, 6→18
+          //   affinity_score  = SUM(weight) across all works (unbounded, sum-based)
+          // Bu sayede: (a) yüksek puana çok daha fazla ağırlık, (b) 5 film @7 olan 1 film @10'dan yüksek skor alır.
+          // rating < 6 olanlar zaten "fetch-user-movies" adımında filtrelendi.
+          const affinity = dir.works.reduce((sum, w) => {
+            return sum + Math.round(w.rating * w.rating * 0.51);
+          }, 0);
           await updateUserPersonAffinity(
             userId,
             personType,
