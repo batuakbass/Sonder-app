@@ -15,6 +15,7 @@ import {
   fetchEmbeddingKnnSeriesCandidates,
   fetchCrossDomainSeriesCandidates,
   fetchDbThematicCandidates,
+  fetchKeywordGateCandidates,
   type DerivedCandidate,
 } from "@/lib/recommender/candidateSources";
 import { buildUserTasteProfile } from "@/lib/recommender/userTasteProfile";
@@ -48,7 +49,8 @@ interface DiscoverResponseSeries {
     | "cf-neighbors"
     | "embedding-knn"
     | "cross-domain"
-    | "db-thematic";
+    | "db-thematic"
+    | "keyword-gate";
   /** Wave 22: movies parity — skor bileşen dökümü */
   scoreBreakdown?: ScoreBreakdown;
   /** T10: TMDB genre ID'leri — genre affinity ve negative profile için */
@@ -306,6 +308,7 @@ export async function POST(request: NextRequest) {
     embeddingKnnResult,
     crossDomainResult,
     dbThematicResult,
+    keywordGateResult,
   ] = await Promise.allSettled([
       callGemini(geminiKey, prompt, { temperature: 0.9, maxOutputTokens: 8192, jsonMode: true })
         .then((raw) => parseGeminiJSON<{ title: string; year: string; reason: string }[]>(raw) || [])
@@ -402,6 +405,19 @@ export async function POST(request: NextRequest) {
         console.warn("[db-thematic] failed", e);
         return [];
       }),
+
+      // 2026-05 Faz 5: KEYWORD GATE — seçilen temalardan doğrudan DB sorgusu
+      (filters?.themes && filters.themes.length > 0)
+        ? fetchKeywordGateCandidates({
+            scope: "series",
+            selectedThemes: filters.themes,
+            excludeIds: excludeSet,
+            limit: 30,
+          }).catch((e): DerivedCandidate[] => {
+            console.warn("[keyword-gate] failed", e);
+            return [];
+          })
+        : Promise.resolve([] as DerivedCandidate[]),
     ]);
 
   const aiSuggestions = aiSuggestionsResult.status === "fulfilled" ? aiSuggestionsResult.value : [];
@@ -465,6 +481,7 @@ export async function POST(request: NextRequest) {
   const embeddingDerived: DerivedCandidate[] = embeddingKnnResult.status === "fulfilled" ? embeddingKnnResult.value : [];
   const crossDomainDerived: DerivedCandidate[] = crossDomainResult.status === "fulfilled" ? crossDomainResult.value : [];
   const dbThematicDerived: DerivedCandidate[] = dbThematicResult.status === "fulfilled" ? dbThematicResult.value : [];
+  const keywordGateDerived: DerivedCandidate[] = keywordGateResult.status === "fulfilled" ? keywordGateResult.value : [];
 
   console.log(
     "[series-discover:sources] AI:", aiSuggestions.length,
@@ -477,6 +494,7 @@ export async function POST(request: NextRequest) {
     "EMB:", embeddingDerived.length,
     "XD:", crossDomainDerived.length,
     "DB-THEMATIC:", dbThematicDerived.length,
+    "KW-GATE:", keywordGateDerived.length,
   );
 
   const totalDerivedCount = cfDerived.length + embeddingDerived.length + crossDomainDerived.length + dbThematicDerived.length;
@@ -566,11 +584,12 @@ export async function POST(request: NextRequest) {
   );
 
   // 2026-05: yeni kaynakları TMDB ile zenginleştir — paralel.
-  const [cfSeriesItems, embeddingSeriesItems, crossDomainSeriesItems, dbThematicSeriesItems] = await Promise.all([
+  const [cfSeriesItems, embeddingSeriesItems, crossDomainSeriesItems, dbThematicSeriesItems, keywordGateSeriesItems] = await Promise.all([
     enrichDerivedAsSeries(cfDerived, tmdbKey, excludeSet, "cf-neighbors", isColdStart),
     enrichDerivedAsSeries(embeddingDerived, tmdbKey, excludeSet, "embedding-knn", isColdStart),
     enrichDerivedAsSeries(crossDomainDerived, tmdbKey, excludeSet, "cross-domain", isColdStart),
     enrichDerivedAsSeries(dbThematicDerived, tmdbKey, excludeSet, "db-thematic", isColdStart),
+    enrichDerivedAsSeries(keywordGateDerived, tmdbKey, excludeSet, "keyword-gate", isColdStart),
   ]);
 
   console.log(
@@ -587,6 +606,8 @@ export async function POST(request: NextRequest) {
   const candidatesRaw: DiscoverResponseSeries[] = [];
 
   const interleave = [
+    // 2026-05 Faz 5: Keyword gate adayları EN ÖNCE
+    ...keywordGateSeriesItems.slice(0, 6),
     // İlk dalga (15 garanti slot) — user-verisi öncelikli
     ...dbThematicSeriesItems.slice(0, 3),
     ...cfSeriesItems.slice(0, 4),
@@ -609,6 +630,7 @@ export async function POST(request: NextRequest) {
     ...traktSeries.slice(1),
     ...discoverKwSeries.slice(2),
     ...personalizedSeries.slice(6),
+    ...keywordGateSeriesItems.slice(6),
   ];
 
   for (const m of interleave) {
@@ -638,6 +660,7 @@ export async function POST(request: NextRequest) {
     "embedding-knn": "external",
     "cross-domain": "cross_domain",
     "db-thematic": "cf",
+    "keyword-gate": "cf",
   };
 
   const variant = assignVariant(user.id);
@@ -683,6 +706,7 @@ export async function POST(request: NextRequest) {
     finalSize: 15,
     explorationCount: 2,
     filters,
+    selectedThemes: filters?.themes,
     userTasteProfile: tasteProfile, // T1/T8/T9
   });
 
@@ -739,6 +763,7 @@ export async function POST(request: NextRequest) {
     "cross-domain": "cross_domain",
     "trakt-popular": "external",
     "db-thematic": "cf",
+    "keyword-gate": "cf",
   };
   void logRecommendationEventsBatch(
     final.map((item, rank) => ({

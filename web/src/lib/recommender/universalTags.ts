@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Evrensel tag sistemi — film, dizi, müzik ve kitap domain'lerinde
  * ortak anlam taşıyan 66 kanonik etiketi tanımlar.
  *
@@ -53,7 +53,7 @@ export const UNIVERSAL_TAGS: UniversalTagEntry[] = [
   },
   {
     canonical: "Korku",
-    aliases: ["fear", "horror", "dread", "korku", "gerilim", "anxiety"],
+    aliases: ["fear", "horror", "dread", "korku", "anxiety"],
     domains: { music: 0.4, film: 0.9, book: 0.7, series: 0.8 },
   },
 
@@ -277,7 +277,7 @@ export const UNIVERSAL_TAGS: UniversalTagEntry[] = [
   },
   {
     canonical: "Gerilim",
-    aliases: ["thriller", "gerilim", "suspense", "tension", "psychological thriller"],
+    aliases: ["thriller", "gerilim", "suspense", "tension"],
     domains: { music: 0.3, film: 0.9, book: 0.8, series: 0.9 },
   },
 
@@ -304,7 +304,7 @@ export const UNIVERSAL_TAGS: UniversalTagEntry[] = [
   },
   {
     canonical: "Ahlaki İkilem",
-    aliases: ["moral dilemma", "ethics", "ahlaki ikilem", "etik", "right vs wrong", "moral ambiguity"],
+    aliases: ["moral dilemma", "ethics", "ahlaki ikilem", "etik", "right vs wrong"],
     domains: { music: 0.2, film: 0.8, book: 0.9, series: 0.8 },
   },
   {
@@ -392,6 +392,77 @@ export const UNIVERSAL_TAGS: UniversalTagEntry[] = [
     canonical: "Sağlık",
     aliases: ["health", "sağlık", "medical", "tıp", "hospital", "hastane", "illness", "hastalık"],
     domains: { film: 0.7, book: 0.6, series: 0.8 },
+  },
+  // -- 2026-05 -- Anahtar kelime mimarisi icin eklenen taglar
+  {
+    canonical: "Psikolojik Gerilim",
+    aliases: ["psychological thriller", "psychological tension", "psikolojik gerilim", "mind games", "psychological horror"],
+    domains: { film: 0.95, series: 0.9, book: 0.8 },
+  },
+  {
+    canonical: "Uzay Operası",
+    aliases: ["space opera", "uzay operası", "epic space", "galactic empire", "intergalactic"],
+    domains: { film: 0.9, series: 0.85, book: 0.85 },
+  },
+  {
+    canonical: "Hayatta Kalma",
+    aliases: ["survival", "hayatta kalma", "post-apocalyptic survival", "wilderness survival", "struggle to survive"],
+    domains: { film: 0.9, series: 0.85, book: 0.7 },
+  },
+  {
+    canonical: "Kader",
+    aliases: ["fate", "destiny", "kader", "predestination", "alın yazısı", "fated"],
+    domains: { film: 0.85, series: 0.75, book: 0.85 },
+  },
+  {
+    canonical: "Karmaşıklık",
+    aliases: ["complexity", "karmaşıklık", "dense narrative", "layered storytelling", "intricate plot", "complex narrative"],
+    domains: { film: 0.9, series: 0.85, book: 0.85 },
+  },
+  {
+    canonical: "Görsellik Yoğunluğu",
+    aliases: ["visual mastery", "görsellik yoğunluğu", "cinematography-driven", "visually stunning", "visual feast"],
+    domains: { film: 0.95, series: 0.8 },
+  },
+  {
+    canonical: "Anlatısal Derinlik",
+    aliases: ["narrative depth", "anlatısal derinlik", "deep storytelling", "thematic depth", "profound narrative"],
+    domains: { film: 0.9, series: 0.85, book: 0.9 },
+  },
+  {
+    canonical: "Sessizlik",
+    aliases: ["silence", "sessizlik", "slow cinema", "meditative", "contemplative", "minimal dialogue"],
+    domains: { film: 0.9, series: 0.7, book: 0.5 },
+  },
+  {
+    canonical: "Karakter Çalışması",
+    aliases: ["character study", "karakter çalışması", "character-driven", "character portrait", "psychological portrait"],
+    domains: { film: 0.9, series: 0.9, book: 0.9 },
+  },
+  {
+    canonical: "Sistem Eleştirisi",
+    aliases: ["system critique", "sistem eleştirisi", "institutional", "anti-establishment", "system criticism"],
+    domains: { film: 0.85, series: 0.8, book: 0.9 },
+  },
+  {
+    canonical: "Slow Burn",
+    aliases: ["slow burn", "slow-burn", "gradual tension", "yavaş yanış", "yavaş tempo gerilim"],
+    domains: { film: 0.85, series: 0.9, book: 0.7 },
+  },
+  {
+    canonical: "Komplo",
+    aliases: ["conspiracy", "komplo", "paranoia", "cover-up", "kumpas", "conspiracy thriller"],
+    domains: { film: 0.85, series: 0.85, book: 0.7 },
+  },
+  {
+    canonical: "Ahlaki Belirsizlik",
+    aliases: ["moral ambiguity", "ahlaki belirsizlik", "gray morality", "morally gray", "antihero", "antihero protagonist"],
+    domains: { film: 0.9, series: 0.9, book: 0.85 },
+  },
+  {
+    canonical: "Yeraltı Dünyası",
+    aliases: ["criminal underworld", "yeraltı dünyası", "mafia", "mafya", "organized crime", "gangster"],
+    domains: { film: 0.9, series: 0.85, book: 0.7 },
   },
 ];
 

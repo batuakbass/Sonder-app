@@ -39,6 +39,13 @@ export interface LibraryImportedPayload {
   count?: number;
 }
 
+export interface CanonicalTagsBackfillPayload {
+  jobId?: string;
+  mediaType?: "movie" | "series" | "all";
+  limit?: number;
+  dryRun?: boolean;
+}
+
 /** Inngest event registry (typed events). */
 export type Events = {
   "dna.batch.requested": { data: AnalyzeDnaBatchPayload };
@@ -46,4 +53,5 @@ export type Events = {
   "embed.item.requested": { data: EmbedItemPayload };
   "centroid.recompute.requested": { data: CentroidRecomputePayload };
   "library.imported": { data: LibraryImportedPayload };
+  "canonical.tags.backfill.requested": { data: CanonicalTagsBackfillPayload };
 };

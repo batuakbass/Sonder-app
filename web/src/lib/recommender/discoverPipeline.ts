@@ -21,6 +21,7 @@ import {
   hybridScoreBreakdown,
   decadeMatchScore,
   WEIGHTS_BY_VARIANT,
+  DEFAULT_WEIGHTS,
   type HybridScoreInput,
   type HybridScoreWeights,
 } from "./hybridScorer";
@@ -50,6 +51,7 @@ import { applyProfileGate, type ScoredCandidateForGate } from "./profileRelevanc
 import { applyAntiSpamFilters, type AntiSpamCandidate } from "./antiSpam";
 import { normalizeGenreToId, TMDB_GENRE_NAMES } from "./genreAffinity";
 import { geminiRerank } from "./geminiReranker";
+import { aiOutlierGate, buildDnaSummary, type OutlierGateCandidate } from "./aiOutlierGate";
 
 /** Wave 10 — skor bileşen dökümü. */
 export interface ScoreBreakdown {
@@ -65,6 +67,8 @@ export interface ScoreBreakdown {
   decadeMatch?: number;
   /** W19: Kullanıcının abone olduğu platformda mevcut mu (0 veya 1). Opsiyonel — geriye uyumlu. */
   streamingMatch?: number;
+  /** 2026-05: Kanonik tag frequency-weighted recall (0-1). */
+  themeMatch?: number;
 }
 
 /** Wave 10 — Discover filter/sort seçenekleri. */
@@ -73,6 +77,8 @@ export interface DiscoverFilters {
   sort?: "ai" | "imdb" | "year-new" | "year-old" | "random";
   minImdbRating?: number;
   yearRange?: [number, number];
+  /** 2026-05: Anahtar Kelimeler sekmesinden gelen kanonik tag filtresi */
+  themes?: string[];
 }
 
 /** Bir aday item — minimal jenerik shape. */
@@ -104,6 +110,8 @@ export interface DiscoverCandidate {
     genreMatch: number;
     customList: number;
     tagOverlap: number;
+    /** 2026-05: kanonik tag recall sinyali */
+    themeMatch: number;
   };
 }
 
@@ -126,6 +134,8 @@ export interface DiscoverPipelineOptions {
   banditStore?: Map<string, ArmStats>;
   /** Wave 10 — filter/sort seçenekleri. */
   filters?: DiscoverFilters;
+  /** 2026-05: Anahtar Kelimeler sekmesinden seçilen kanonik temalar */
+  selectedThemes?: string[];
   /** T1/T8/T9: UserTasteProfile — post-scoring gate ve anti-spam için. */
   userTasteProfile?: import("./userTasteProfile").UserTasteProfile;
 }
@@ -300,7 +310,33 @@ export async function rankDiscoverCandidates(
   const finalSize = opts.finalSize ?? 15;
   const explorationCount = opts.explorationCount ?? 2;
   const variant = opts.variant ?? "hybrid_full";
-  const weights: HybridScoreWeights = WEIGHTS_BY_VARIANT[variant] ?? WEIGHTS_BY_VARIANT.hybrid_full;
+  // 2026-05: selectedThemes aktifken weight boost uygula
+  const selectedThemes = opts.selectedThemes ?? opts.filters?.themes ?? [];
+  let weights: HybridScoreWeights = WEIGHTS_BY_VARIANT[variant] ?? WEIGHTS_BY_VARIANT.hybrid_full;
+  if (selectedThemes.length > 0) {
+    // themeMatch ağırlığını 0.13 → 0.27'ye çıkar, diğerlerini proportional ölçekle
+    const boostedThemeWeight = 0.27;
+    const currentThemeWeight = weights.themeMatch ?? 0.13;
+    const extra = boostedThemeWeight - currentThemeWeight;
+    const nonThemeTotal = 1.0 - currentThemeWeight;
+    const scale = nonThemeTotal > 0 ? (nonThemeTotal - extra) / nonThemeTotal : 1.0;
+    weights = {
+      ...weights,
+      embedding: weights.embedding * scale,
+      person: weights.person * scale,
+      crossDomain: weights.crossDomain * scale,
+      cf: weights.cf * scale,
+      external: weights.external * scale,
+      ai: weights.ai * scale,
+      novelty: weights.novelty * scale,
+      decadeMatch: weights.decadeMatch * scale,
+      genreMatch: weights.genreMatch * scale,
+      customList: weights.customList * scale,
+      tagOverlap: 0,
+      themeMatch: boostedThemeWeight,
+    };
+    console.log(`[discoverPipeline:THEME_BOOST] selectedThemes=[${selectedThemes.join(",")}] themeMatch weight boosted to ${boostedThemeWeight}`);
+  }
 
   const historySet = new Set(opts.userHistoryExtIds ?? []);
 
@@ -630,6 +666,74 @@ export async function rankDiscoverCandidates(
   // Geçici: ilk candidate'ın scoreBreakdown'ına _diag ekle ki client görsün
   (globalThis as unknown as { __SCORING_DIAG__?: typeof _diag }).__SCORING_DIAG__ = _diag;
 
+  // 2026-05: batchLoadCanonicalTags — item_themes tablosundan tüm adayların kanonik tag'lerini çek
+  let candidateTagsMap = new Map<string, string[]>();
+  if (sb) {
+    try {
+      const scopeStr = opts.scope === "series" ? "series" : "movie";
+      const { data: tagRows } = await sb
+        .from("item_themes")
+        .select("ext_id, canonical_tag")
+        .eq("scope", scopeStr)
+        .in("ext_id", candidateExtIds);
+      if (tagRows && tagRows.length > 0) {
+        for (const row of tagRows) {
+          const extId = String(row.ext_id);
+          const existing = candidateTagsMap.get(extId) ?? [];
+          existing.push(row.canonical_tag as string);
+          candidateTagsMap.set(extId, existing);
+        }
+      }
+      console.log(`[discoverPipeline:THEME] batchLoadCanonicalTags loaded ${candidateTagsMap.size} items with tags`);
+    } catch (err) {
+      console.warn("[discoverPipeline:THEME] batchLoadCanonicalTags error:", err);
+    }
+  }
+
+  // 2026-05: selectedThemes inject — profile'un userCanonicalTagFrequency'ına çok yüksek ağırlık ekle
+  if (selectedThemes.length > 0 && opts.userTasteProfile) {
+    for (const theme of selectedThemes) {
+      opts.userTasteProfile.userCanonicalTagFrequency.set(
+        theme,
+        (opts.userTasteProfile.userCanonicalTagFrequency.get(theme) ?? 0) + 9999
+      );
+    }
+  }
+
+  // 2026-05: AI Outlier Gate — selectedThemes set olduğunda her aday için Gemini ile tema doğrulama
+  // Pass=false dönen adayların themeMatch sinyali *= 0.3 ile yumuşak cezalandırılır (eleme yapılmaz).
+  // 24h cache'li, Flash-lite, ~$0.0004/discover. Sadece selectedThemes set + ≥30 aday durumunda tetiklenir.
+  let outlierMap: Map<string, { pass: boolean; reason: string }> = new Map();
+  if (selectedThemes.length > 0 && workCandidates.length >= 30 && opts.userTasteProfile) {
+    try {
+      const outlierCandidates: OutlierGateCandidate[] = workCandidates.map((c) => {
+        const itemData = c.item as Record<string, unknown>;
+        const rawCandGenres = (Array.isArray(itemData.genre_ids) ? itemData.genre_ids : Array.isArray(itemData.genres) ? itemData.genres : []) as unknown[];
+        const genreNames = rawCandGenres
+          .map((g) => (typeof g === "number" ? TMDB_GENRE_NAMES[g] : typeof g === "string" ? g : undefined))
+          .filter((g): g is string => Boolean(g));
+        const itemYear = parseItemYear(itemData);
+        return {
+          extId: c.extId,
+          title: (itemData.title ?? itemData.name ?? "") as string,
+          year: itemYear ?? undefined,
+          overview: (itemData.overview ?? "") as string,
+          genres: genreNames,
+          director: itemData.directorName as string | undefined,
+        };
+      });
+      const dnaSummary = buildDnaSummary(opts.userTasteProfile.dna as Parameters<typeof buildDnaSummary>[0]);
+      outlierMap = await aiOutlierGate({
+        candidates: outlierCandidates,
+        selectedThemes,
+        userDnaSummary: dnaSummary,
+        scope: opts.scope === "series" ? "series" : "movie",
+      });
+    } catch (err) {
+      console.warn("[discoverPipeline:OUTLIER_GATE] failed, defaulting to pass-all:", err instanceof Error ? err.message : err);
+    }
+  }
+
   // 2. Her aday için skor hesapla
   const aiMax = Math.max(...workCandidates.map((c) => c.aiRank ?? -1), 0);
   const externalMax = Math.max(...workCandidates.map((c) => c.externalRank ?? -1), 0);
@@ -681,6 +785,7 @@ export async function rankDiscoverCandidates(
       let genreMatchScore = 0;
       let customListMatchScore = 0;
       let tagOverlapScore = 0;
+      let themeMatchScore = 0;
       let negativePenaltyScore = 1.0; // default: ceza yok
 
       if (opts.userTasteProfile) {
@@ -756,6 +861,33 @@ export async function rankDiscoverCandidates(
             negativePenaltyScore = Math.max(0, 1.0 - (penalties / penaltyChecks));
           }
         }
+
+        // 2026-05: themeMatch — kanonik tag frequency-weighted recall
+        if (tp.userCanonicalTagFrequency && tp.userCanonicalTagFrequency.size > 0) {
+          const candTags = candidateTagsMap.get(cand.extId) ?? [];
+          if (candTags.length > 0) {
+            const userTopSet = new Set(
+              [...tp.userCanonicalTagFrequency.entries()]
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 15)
+                .map(([t]) => t)
+            );
+            let matchedFreq = 0;
+            let totalFreq = 0;
+            for (const [tag, freq] of tp.userCanonicalTagFrequency.entries()) {
+              if (userTopSet.size > 0 && !userTopSet.has(tag)) continue;
+              totalFreq += freq;
+              if (candTags.includes(tag)) matchedFreq += freq;
+            }
+            themeMatchScore = totalFreq > 0 ? matchedFreq / totalFreq : 0;
+
+            // 2026-05: AI Outlier Gate yumuşak ceza — AI "bu tema bu filme uymaz" dediyse skor düşür
+            const outlierResult = outlierMap.get(cand.extId);
+            if (outlierResult && outlierResult.pass === false) {
+              themeMatchScore *= 0.3;
+            }
+          }
+        }
       }
 
       const input: HybridScoreInput = {
@@ -771,6 +903,7 @@ export async function rankDiscoverCandidates(
         genreMatch: genreMatchScore,
         customListMatch: customListMatchScore,
         tagOverlap: tagOverlapScore,
+        themeMatch: themeMatchScore,
         negativePenalty: negativePenaltyScore,
       };
 
@@ -808,6 +941,7 @@ export async function rankDiscoverCandidates(
           qualityMultiplier,
           decadeMatch: breakdown.components.decadeMatch,
           streamingMatch: hasStreamingMatch ? 1 : 0,
+          themeMatch: breakdown.components.themeMatch,
         },
         rawSignals: {
           embedding: embSim,
@@ -817,6 +951,7 @@ export async function rankDiscoverCandidates(
           genreMatch: genreMatchScore,
           customList: customListMatchScore,
           tagOverlap: tagOverlapScore,
+          themeMatch: themeMatchScore,
         },
       };
 
@@ -857,6 +992,7 @@ export async function rankDiscoverCandidates(
         customList: c.rawSignals?.customList ?? 0,
         genreMatch: c.rawSignals?.genreMatch ?? 0,
         tagOverlap: c.rawSignals?.tagOverlap ?? 0,
+        themeMatch: c.rawSignals?.themeMatch ?? 0,
       },
       finalScore: 0, // not used by gate
     }));
@@ -904,7 +1040,8 @@ export async function rankDiscoverCandidates(
   // T11: Profile-Aware Gemini Cognitive Reranker (ratings >= 10)
   if (opts.userTasteProfile && opts.userTasteProfile.totalRated >= 10 && !opts.filters?.sort) {
     try {
-      const candidatesToRerank = mmrDeduped.slice(0, 25).map((c, i) => {
+      // 2026-05: Top-25 → Top-50 (Gemini'nin daha geniş aday havuzunda derin değerlendirme yapması için)
+      const candidatesToRerank = mmrDeduped.slice(0, 50).map((c, i) => {
         const itemData = c.item as Record<string, unknown>;
         const rawCandGenres = (Array.isArray(itemData.genre_ids) ? itemData.genre_ids : Array.isArray(itemData.genres) ? itemData.genres : []) as number[];
         const genreNames = rawCandGenres.map(gid => TMDB_GENRE_NAMES[gid]).filter(Boolean);
@@ -931,7 +1068,7 @@ export async function rankDiscoverCandidates(
       });
 
       console.log(`[discoverPipeline:RERANK] Triggering Gemini Reranker for user ${opts.userId} with ${candidatesToRerank.length} candidates`);
-      const rerankResult = await geminiRerank(candidatesToRerank, opts.userTasteProfile, finalSize);
+      const rerankResult = await geminiRerank(candidatesToRerank, opts.userTasteProfile, finalSize, selectedThemes);
 
       if (rerankResult.source === "gemini-rerank") {
         const newResult: DiscoverCandidate[] = [];

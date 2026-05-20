@@ -61,7 +61,8 @@ const RERANK_TIMEOUT_MS = 12_000;
 function buildRerankPrompt(
   candidates: RerankCandidate[],
   profile: UserTasteProfile,
-  topN: number
+  topN: number,
+  selectedThemes?: string[],
 ): string {
   const parts: string[] = [];
 
@@ -136,6 +137,23 @@ Your ultimate directive is to curate films that perfectly align with the user's 
     parts.push(`User Custom Tag Frequency: ${sortedTags}`);
   }
 
+  // 2026-05: Canonical tag frequency (item_themes tablosundan)
+  if (profile.userCanonicalTagFrequency && profile.userCanonicalTagFrequency.size > 0) {
+    const sortedCanonical = [...profile.userCanonicalTagFrequency.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 15)
+      .map(([t, score]) => `${t} (w:${score.toFixed(1)})`)
+      .join(", ");
+    parts.push(`Canonical Theme Preferences (weighted): ${sortedCanonical}`);
+  }
+
+  // 2026-05: Selected themes emphasis
+  if (selectedThemes && selectedThemes.length > 0) {
+    parts.push(`\n### ⚡ CRITICAL: User-Selected Themes`);
+    parts.push(`The user has EXPLICITLY selected these themes: [${selectedThemes.join(", ")}]`);
+    parts.push(`You MUST strongly prioritize candidates that match these themes. Films matching these themes should be ranked significantly higher. If a candidate's themes/atmosphere/overview aligns with the selected themes, it is a STRONG match.`);
+  }
+
   // Candidates
   parts.push(`\n## Candidates (pre-scored, algorithmic order)`);
   for (const c of candidates) {
@@ -174,7 +192,8 @@ Your ultimate directive is to curate films that perfectly align with the user's 
 export async function geminiRerank(
   candidates: RerankCandidate[],
   profile: UserTasteProfile,
-  topN: number = 10
+  topN: number = 10,
+  selectedThemes?: string[],
 ): Promise<RerankerOutput> {
   // Cold start check
   if (profile.totalRated < MIN_RATINGS_FOR_RERANK) {
@@ -192,7 +211,7 @@ export async function geminiRerank(
   }
 
   try {
-    const prompt = buildRerankPrompt(candidates, profile, topN);
+    const prompt = buildRerankPrompt(candidates, profile, topN, selectedThemes);
     const cfg = aiConfig("discover-seed" as never); // reuse discover-seed config for now
     
     const raw = await withTimeout(

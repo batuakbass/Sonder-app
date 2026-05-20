@@ -65,6 +65,8 @@ export interface UserTasteProfile {
   customListNames: string[];
   /** User tag frequency (tag → count) */
   userTagFrequency: Map<string, number>;
+  /** 2026-05: item_themes tablosundan derive edilen kanonik tag frekans haritası */
+  userCanonicalTagFrequency: Map<string, number>;
   /** Recently shown recommendation ext_ids (for dedup) */
   recentlyShown: Set<string>;
   /** Total rated count — used for cold start detection */
@@ -243,6 +245,38 @@ export async function buildUserTasteProfile(
     }
   }
 
+  // ── 2026-05: Canonical tag frequency (item_themes tablosundan) ──
+  // Kullanıcının rating >= 6 verdiği tüm item'ların kanonik tag'lerini çek,
+  // rating >= 8 ise 2x ağırlık, rating >= 6 ise 1x ağırlık.
+  const userCanonicalTagFrequency = new Map<string, number>();
+  if (sb && ratings.length > 0) {
+    try {
+      const ratedExtIds = ratings.filter(r => r.rating >= 6).map(r => r.extId);
+      const ratingMap = new Map(ratings.map(r => [r.extId, r.rating]));
+      if (ratedExtIds.length > 0) {
+        const { data: tagRows } = await sb
+          .from("item_themes")
+          .select("ext_id, canonical_tag, weight")
+          .eq("scope", scope)
+          .in("ext_id", ratedExtIds);
+        if (tagRows && tagRows.length > 0) {
+          for (const row of tagRows) {
+            const r = ratingMap.get(String(row.ext_id)) ?? 6;
+            const ratingWeight = r >= 8 ? 2 : 1; // yüksek puanlı filmler 2x ağırlık
+            const tagWeight = (row.weight as number) ?? 1;
+            const contribution = ratingWeight * tagWeight;
+            userCanonicalTagFrequency.set(
+              row.canonical_tag as string,
+              (userCanonicalTagFrequency.get(row.canonical_tag as string) ?? 0) + contribution
+            );
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[userTasteProfile] canonical tag frequency error:", err instanceof Error ? err.message : err);
+    }
+  }
+
   // ── Recently shown set ──
   const recentlyShown = new Set<string>();
   for (const row of recentlyShownData as Record<string, unknown>[]) {
@@ -268,6 +302,7 @@ export async function buildUserTasteProfile(
     decadeDist,
     customListNames: [...customListSet],
     userTagFrequency,
+    userCanonicalTagFrequency,
     recentlyShown,
     totalRated: ratings.length,
     builtAt: Date.now(),

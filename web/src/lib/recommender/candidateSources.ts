@@ -550,3 +550,76 @@ export async function fetchDbThematicCandidates(
     return [];
   }
 }
+
+// ── KEYWORD GATE (2026-05) ─────────────────────────────────────────────────
+
+/**
+ * Kullanıcının seçtiği kanonik temalara göre `item_themes` tablosundan
+ * doğrudan aday üreten sorgu. Samanlıkta iğne aramak yerine, seçilen
+ * temaları barındıran filmleri direkt olarak DB'den çeker.
+ *
+ * OR semantiği: adayın seçilen temalardan EN AZ 1'ini içermesi yeterli.
+ * matchCount ≥ 2 olan adaylar daha yüksek sıralanır.
+ */
+export async function fetchKeywordGateCandidates(options: {
+  scope: "movie" | "series";
+  selectedThemes: string[];
+  excludeIds: Set<number>;
+  limit?: number;
+}): Promise<DerivedCandidate[]> {
+  const { scope, selectedThemes, excludeIds, limit = 30 } = options;
+
+  if (selectedThemes.length === 0) return [];
+
+  try {
+    const sb = getSupabaseAdmin();
+    if (!sb) return [];
+
+    // item_themes tablosundan seçilen kanonik tag'lere sahip ext_id'leri çek
+    const { data: tagRows, error } = await sb
+      .from("item_themes")
+      .select("ext_id, canonical_tag, weight")
+      .eq("scope", scope)
+      .in("canonical_tag", selectedThemes);
+
+    if (error || !tagRows || tagRows.length === 0) {
+      console.log(`[fetchKeywordGateCandidates] no results for themes=[${selectedThemes.join(",")}] scope=${scope}`);
+      return [];
+    }
+
+    // ext_id → { matchCount, weightedScore, matchedThemes }
+    const extIdMap = new Map<string, { matchCount: number; weightedScore: number; matchedThemes: string[] }>();
+    for (const row of tagRows) {
+      const extId = String(row.ext_id);
+      const tmdbId = Number(extId);
+      if (excludeIds.has(tmdbId)) continue;
+
+      const existing = extIdMap.get(extId) ?? { matchCount: 0, weightedScore: 0, matchedThemes: [] };
+      existing.matchCount++;
+      existing.weightedScore += (row.weight as number) ?? 1;
+      existing.matchedThemes.push(row.canonical_tag as string);
+      extIdMap.set(extId, existing);
+    }
+
+    // Sıralama: çoklu tema eşleşmesi > tekli, ağırlıklı skor > düşük
+    const sorted = [...extIdMap.entries()]
+      .sort(([, a], [, b]) => b.weightedScore - a.weightedScore || b.matchCount - a.matchCount)
+      .slice(0, limit);
+
+    console.log(`[fetchKeywordGateCandidates] scope=${scope} themes=[${selectedThemes.join(",")}] found=${extIdMap.size} returning=${sorted.length}`);
+
+    return sorted.map(([extId, info]) => ({
+      tmdbId: Number(extId),
+      origin: "embedding" as const, // scoring loop'da doğru sinyal alması için
+      reason: `Seçtiğin tema(lar)la doğrudan eşleşiyor: ${info.matchedThemes.join(", ")}.`,
+      meta: {
+        keywordGateMatchCount: info.matchCount,
+        keywordGateWeightedScore: info.weightedScore,
+        matchedThemes: info.matchedThemes,
+      },
+    }));
+  } catch (err) {
+    console.error("[fetchKeywordGateCandidates] exception:", err);
+    return [];
+  }
+}

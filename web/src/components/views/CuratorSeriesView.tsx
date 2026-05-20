@@ -8,6 +8,7 @@ import DnaInsightCard from "@/components/DnaInsightCard";
 import MasonryGallery from "@/components/MasonryGallery";
 import SeriesImportModal from "@/components/SeriesImportModal";
 import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
+import KeywordsTab from "./KeywordsTab";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -1147,7 +1148,7 @@ function DiscoverTab() {
 
 // ─── Ana bileşen ──────────────────────────────────────────────────────────────
 export default function CuratorSeriessView() {
-  const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched">("archive");
+  const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "keywords">("archive");
   const [showImportModal, setShowImportModal] = useState(false);
   const { seriesLibrary } = useSeriesStore();
 
@@ -1179,6 +1180,17 @@ export default function CuratorSeriessView() {
         >
           Keşfet
         </button>
+        <button
+          onClick={() => setActiveTab("keywords")}
+          className={`flex-1 py-2.5 rounded-xl text-[12px] font-sans font-medium transition-all duration-200 ${
+            activeTab === "keywords"
+              ? "bg-[#F1F5F9] text-[#111827]"
+              : "text-[#6B7280] hover:text-[#111827]/60"
+          }`}
+          style={activeTab === "keywords" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.08)" } : {}}
+        >
+          Anahtar Kelimeler
+        </button>
       </div>
 
       {/* Tab content */}
@@ -1203,9 +1215,29 @@ export default function CuratorSeriessView() {
           >
             <WatchedTab onBack={() => setActiveTab("archive")} />
           </m.div>
-        ) : (
+        ) : activeTab === "discover" ? (
           <m.div
             key="discover"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <DiscoverTab />
+          </m.div>
+        ) : activeTab === "keywords" ? (
+          <m.div
+            key="keywords"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <KeywordsTab scope="series" />
+          </m.div>
+        ) : (
+          <m.div
+            key="keywords-fallback"
             initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -12 }}

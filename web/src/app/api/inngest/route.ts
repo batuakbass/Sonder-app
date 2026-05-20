@@ -6,6 +6,7 @@ import { embedItemFn } from "@/lib/inngest/functions/embedItem";
 import { recomputeUserCentroidFn } from "@/lib/inngest/functions/recomputeUserCentroid";
 import { profileAggregateNightly } from "@/lib/inngest/functions/profileAggregateNightly";
 import { libraryEnrichment } from "@/lib/inngest/functions/libraryEnrichment";
+import { backfillCanonicalTagsFn } from "@/lib/inngest/functions/backfillCanonicalTags";
 
 export const { GET, POST, PUT } = serve({
   client: inngest,
@@ -16,5 +17,6 @@ export const { GET, POST, PUT } = serve({
     recomputeUserCentroidFn,
     profileAggregateNightly,
     libraryEnrichment,
+    backfillCanonicalTagsFn,
   ],
 });

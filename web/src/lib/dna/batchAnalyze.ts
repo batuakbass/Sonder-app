@@ -16,6 +16,7 @@ import { getMovieKeywords, getSeriesKeywords } from "@/lib/external/tmdb";
 import { extractMovieSymbolic, extractSeriesSymbolic, formatSymbolicBlock } from "@/lib/recommender/symbolicFeatures";
 import { aiConfig } from "@/lib/ai/router";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { persistCanonicalTags } from "@/lib/recommender/canonicalTagPersist";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const MAX_BATCH = 15;
@@ -217,6 +218,14 @@ KURALLAR:
   } else {
     safeItems.forEach((i) => failedIds.push(i.tmdbId));
   }
+
+  // ── 2026-05 — Anahtar kelime mimarisi: batch kanonik tag persist (best-effort) ──
+  // Promise.allSettled ile fire-and-survive — persist hatası batch sonucunu bozmaz.
+  await Promise.allSettled(
+    Object.entries(dnas).map(([tmdbIdStr, dna]) =>
+      persistCanonicalTags(scope, Number(tmdbIdStr), dna)
+    )
+  );
 
   return {
     dnas,

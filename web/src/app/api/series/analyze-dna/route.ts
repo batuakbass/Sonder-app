@@ -9,6 +9,7 @@ import {
   validateSeriesDna,
   type DnaValidationContext,
 } from "@/lib/recommender/dnaValidator";
+import { persistCanonicalTags } from "@/lib/recommender/canonicalTagPersist";
 
 export const maxDuration = 55;
 
@@ -315,6 +316,7 @@ TEKRAR: Yalnızca geçerli JSON döndür.`;
               );
             }
 
+            await persistCanonicalTags("series", tmdbId, retryDna).catch(() => {});
             return NextResponse.json({ dna: retryDna });
           }
         } catch (retryErr) {
@@ -336,6 +338,9 @@ TEKRAR: Yalnızca geçerli JSON döndür.`;
       );
     }
     // ── FAZ 2-C5 sonu ─────────────────────────────────────────────────────────
+
+    // ── 2026-05 — Anahtar kelime mimarisi: kanonik tag persist (best-effort) ──
+    await persistCanonicalTags("series", tmdbId, dna).catch(() => {});
 
     return NextResponse.json({ dna });
   } catch (err) {

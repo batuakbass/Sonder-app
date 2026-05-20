@@ -6,6 +6,7 @@ import { aiConfig } from "@/lib/ai/router";
 import { DNA_ANCHORS, DNA_TAG_RULES, MOVIES_FEW_SHOT } from "@/lib/prompts/dna/calibration";
 import { getMovieKeywords } from "@/lib/external/tmdb";
 import { extractMovieSymbolic, formatSymbolicBlock } from "@/lib/recommender/symbolicFeatures";
+import { persistCanonicalTags } from "@/lib/recommender/canonicalTagPersist";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const MAX_BATCH = 15; // FAZ 2.3 revize: 25 → 15 (truncation marjı)
@@ -160,6 +161,15 @@ export const analyzeDnaBatchFn = inngest.createFunction(
           finished_at: new Date().toISOString(),
         }).eq("id", jobId);
       }
+    });
+
+    // Step 5: 2026-05 — Anahtar kelime mimarisi: kanonik tag persist (best-effort)
+    await step.run("persist-canonical-tags", async () => {
+      await Promise.allSettled(
+        Object.entries(dnas).map(([tmdbIdStr, dna]) =>
+          persistCanonicalTags(scope, Number(tmdbIdStr), dna)
+        )
+      );
     });
 
     return { ok: true, processed: Object.keys(dnas).length, failed: failedIds.length };

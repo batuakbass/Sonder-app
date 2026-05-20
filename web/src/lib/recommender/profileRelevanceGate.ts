@@ -30,6 +30,8 @@ export interface ScoredCandidateForGate {
     customList?: number;
     genreMatch?: number;
     tagOverlap?: number;
+    /** 2026-05: kanonik tag frequency-weighted recall, item_themes tablosundan */
+    themeMatch?: number;
     [key: string]: number | undefined;
   };
   finalScore: number;
@@ -84,7 +86,8 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
       s.crossDomain ?? 0,
       s.customList ?? 0,
       s.genreMatch ?? 0,
-      s.tagOverlap ?? 0
+      s.tagOverlap ?? 0,
+      s.themeMatch ?? 0
     );
     // Embedding çok smooth olduğu için tek başına 0.15'i aşması çok kolay.
     // O yüzden sadece embedding'e dayanarak geçecekse çok yüksek bir benzerlik (>=0.75) isteriz.
@@ -150,7 +153,8 @@ export function applyProfileGate<T extends ScoredCandidateForGate>(
         s.crossDomain ?? 0,
         s.customList ?? 0,
         s.genreMatch ?? 0,
-        s.tagOverlap ?? 0
+        s.tagOverlap ?? 0,
+        s.themeMatch ?? 0
       );
       const softProfileSignal = (s.embedding ?? 0) >= 0.65 ? 0.2 : 0; // relaxed for embedding
       const maxProfileSignal = Math.max(hardProfileSignal, softProfileSignal);
