@@ -153,34 +153,39 @@ async function enrichDerivedAsSeries(
   isColdStart: boolean = false
 ): Promise<DiscoverResponseSeries[]> {
   const out: DiscoverResponseSeries[] = [];
-  await Promise.all(
-    derived.map(async (d) => {
-      if (excludeSet.has(d.tmdbId)) return;
-      const url = `${TMDB_BASE}/tv/${d.tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
-      const data = await fetchJson(url);
-      if (!data || !data.poster_path) return;
+  
+  const chunkSize = 5; // TMDB metadata sorgularını 5'erli chunk'lar halinde batch'le
+  for (let i = 0; i < derived.length; i += chunkSize) {
+    const chunk = derived.slice(i, i + chunkSize);
+    await Promise.all(
+      chunk.map(async (d) => {
+        if (excludeSet.has(d.tmdbId)) return;
+        const url = `${TMDB_BASE}/tv/${d.tmdbId}?api_key=${tmdbKey}&language=tr-TR`;
+        const data = await fetchJson(url);
+        if (!data || !data.poster_path) return;
 
-      if (!isColdStart) {
-        const voteAvg = data.vote_average ?? 0;
-        const voteCnt = data.vote_count ?? 0;
-        if (voteAvg < 5.2 || voteCnt < 20) return;
-      }
+        if (!isColdStart) {
+          const voteAvg = data.vote_average ?? 0;
+          const voteCnt = data.vote_count ?? 0;
+          if (voteAvg < 5.2 || voteCnt < 20) return;
+        }
 
-      out.push({
-        tmdbId: d.tmdbId,
-        title: data.name || data.original_name || "",
-        posterUrl: `${TMDB_IMG}${data.poster_path}`,
-        year: (data.first_air_date || "")?.split("-")[0] || "",
-        overview: data.overview || "",
-        reason: d.reason,
-        source,
-        genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
-        vote_average: data.vote_average,
-        vote_count: data.vote_count,
-        popularity: data.popularity,
-      });
-    })
-  );
+        out.push({
+          tmdbId: d.tmdbId,
+          title: data.name || data.original_name || "",
+          posterUrl: `${TMDB_IMG}${data.poster_path}`,
+          year: (data.first_air_date || "")?.split("-")[0] || "",
+          overview: data.overview || "",
+          reason: d.reason,
+          source,
+          genre_ids: (data.genres as { id: number }[] | undefined)?.map(g => g.id) ?? [],
+          vote_average: data.vote_average,
+          vote_count: data.vote_count,
+          popularity: data.popularity,
+        });
+      })
+    );
+  }
   return out;
 }
 

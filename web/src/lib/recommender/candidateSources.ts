@@ -67,28 +67,34 @@ export async function fetchPersonDrivenMovieCandidates(
     ...actors.map((a) => ({ id: a.extId, kind: "actor" as const, name: a.extId })),
   ];
 
-  const results = await Promise.allSettled(
-    personFetchers.map(async (p) => {
-      const idNum = Number(p.id);
-      if (!Number.isFinite(idNum)) return [];
-      const credits = await getPersonMovieCredits(idNum);
-      // Filtreleme: oylama sayısı >= 50 ve ortalama puan >= 5.5 olan popüler yapımlar.
-      // Sıralama: Popülerliğe göre azalan sırada.
-      const filtered = credits
-        .filter((c) => (c.voteCount ?? 0) >= 50 && (c.voteAverage ?? 0) >= 5.5)
-        .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+  const results: PromiseSettledResult<any[]>[] = [];
+  const chunkSize = 3; // TMDB'ye aynı anda maksimum 3 sorgu gönder
+  for (let i = 0; i < personFetchers.length; i += chunkSize) {
+    const chunk = personFetchers.slice(i, i + chunkSize);
+    const chunkResults = await Promise.allSettled(
+      chunk.map(async (p) => {
+        const idNum = Number(p.id);
+        if (!Number.isFinite(idNum)) return [];
+        const credits = await getPersonMovieCredits(idNum);
+        // Filtreleme: oylama sayısı >= 50 ve ortalama puan >= 5.5 olan popüler yapımlar.
+        // Sıralama: Popülerliğe göre azalan sırada.
+        const filtered = credits
+          .filter((c) => (c.voteCount ?? 0) >= 50 && (c.voteAverage ?? 0) >= 5.5)
+          .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
 
-      const creditsToUse = filtered.length > 0 
-        ? filtered 
-        : credits.slice().sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+        const creditsToUse = filtered.length > 0 
+          ? filtered 
+          : credits.slice().sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
 
-      return creditsToUse.slice(0, perPerson).map((c) => ({
-        tmdbId: c.tmdbId,
-        kind: p.kind,
-        personId: p.id,
-      }));
-    }),
-  );
+        return creditsToUse.slice(0, perPerson).map((c) => ({
+          tmdbId: c.tmdbId,
+          kind: p.kind,
+          personId: p.id,
+        }));
+      }),
+    );
+    results.push(...chunkResults);
+  }
 
   const out: DerivedCandidate[] = [];
   const seen = new Set<number>();

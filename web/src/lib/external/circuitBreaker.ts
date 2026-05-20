@@ -38,12 +38,28 @@ const DEFAULT_THRESHOLD = 0.3;
 const DEFAULT_MIN_SAMPLES = 5;
 const DEFAULT_COOLDOWN_MS = 60_000;
 
-function resolveConfig(config?: CircuitBreakerConfig): Required<CircuitBreakerConfig> {
+// Source-specific circuit breaker configurations to handle aggressive parallel burst requests
+const SOURCE_DEFAULTS: Record<string, Required<CircuitBreakerConfig>> = {
+  tmdb: {
+    windowMs: 60_000,
+    threshold: 0.5,     // Tolerate up to 50% failures in bursts
+    minSamples: 15,     // Require a larger sample pool (at least 15) before opening circuit
+    cooldownMs: 20_000, // Recover faster (20 seconds instead of 60 seconds)
+  },
+};
+
+function resolveConfig(source: string, config?: CircuitBreakerConfig): Required<CircuitBreakerConfig> {
+  const defaults = SOURCE_DEFAULTS[source] ?? {
+    windowMs: DEFAULT_WINDOW_MS,
+    threshold: DEFAULT_THRESHOLD,
+    minSamples: DEFAULT_MIN_SAMPLES,
+    cooldownMs: DEFAULT_COOLDOWN_MS,
+  };
   return {
-    windowMs: config?.windowMs ?? DEFAULT_WINDOW_MS,
-    threshold: config?.threshold ?? DEFAULT_THRESHOLD,
-    minSamples: config?.minSamples ?? DEFAULT_MIN_SAMPLES,
-    cooldownMs: config?.cooldownMs ?? DEFAULT_COOLDOWN_MS,
+    windowMs: config?.windowMs ?? defaults.windowMs,
+    threshold: config?.threshold ?? defaults.threshold,
+    minSamples: config?.minSamples ?? defaults.minSamples,
+    cooldownMs: config?.cooldownMs ?? defaults.cooldownMs,
   };
 }
 
@@ -62,7 +78,7 @@ export function recordFailure(source: string, config?: CircuitBreakerConfig): vo
 }
 
 function _record(source: string, ok: boolean, config?: CircuitBreakerConfig): void {
-  const { windowMs, threshold, minSamples, cooldownMs } = resolveConfig(config);
+  const { windowMs, threshold, minSamples, cooldownMs } = resolveConfig(source, config);
   const now = Date.now();
 
   const arr = outcomeWindows.get(source) ?? [];
