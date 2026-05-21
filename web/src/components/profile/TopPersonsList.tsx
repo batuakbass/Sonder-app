@@ -15,11 +15,10 @@ interface Props {
 }
 
 export default function TopPersonsList({ title, persons, type }: Props) {
-  // 2026-05 — Karesel affinity'ye geçildi (sum-based, ör. 17-500+).
-  // Progress bar relative normalize: max affinity = 100%, diğerleri orana göre.
-  const maxAffinity = persons.length > 0
-    ? Math.max(...persons.map((p) => p.affinityScore), 1)
-    : 1;
+  // Logaritmik ölçekleme: düşük farkları daha görünür yapar.
+  // affinityScore 0–500+ aralığında olabilir; log ölçek ile barlar daha ayırt edici olur.
+  const logScores = persons.map((p) => Math.log1p(p.affinityScore));
+  const maxLog = logScores.length > 0 ? Math.max(...logScores, 0.01) : 1;
 
   return (
     <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6" style={{ boxShadow: "0 1px 4px oklch(0% 0 0 / 0.06)" }}>
@@ -30,8 +29,9 @@ export default function TopPersonsList({ title, persons, type }: Props) {
         <p className="text-[#9CA3AF] text-sm">Henüz yeterli veri yok.</p>
       ) : (
         <ul className="space-y-3">
-          {persons.map((p) => {
-            const widthPct = Math.max(8, Math.min(100, (p.affinityScore / maxAffinity) * 100));
+          {persons.map((p, idx) => {
+            const logScore = logScores[idx];
+            const widthPct = Math.max(12, Math.min(100, (logScore / maxLog) * 100));
             return (
               <li key={p.extId} className="flex items-center gap-3">
                 <a
@@ -51,14 +51,19 @@ export default function TopPersonsList({ title, persons, type }: Props) {
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-[#111827] truncate">{p.name}</p>
-                    <div className="h-1 bg-[#F1F5F9] rounded-full overflow-hidden mt-1">
+                    <div className="h-1.5 bg-[#F1F5F9] rounded-full overflow-hidden mt-1">
                       <div
-                        className="h-full bg-[#D4B886]"
+                        className="h-full bg-[#D4B886] rounded-full transition-all duration-500"
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>
                   </div>
-                  <span className="text-xs text-[#9CA3AF]">{p.workCount}</span>
+                  <span
+                    className="text-xs text-[#9CA3AF] tabular-nums"
+                    title={`Affinity: ${p.affinityScore.toFixed(0)} · ${p.workCount} eser`}
+                  >
+                    {p.workCount}
+                  </span>
                 </a>
               </li>
             );

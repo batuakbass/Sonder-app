@@ -10,7 +10,7 @@ import LetterboxdImportModal from "@/components/LetterboxdImportModal";
 import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
 import KeywordsTab from "./KeywordsTab";
 import AIDirectTab from "./AIDirectTab";
-import SimilarFilmsModal from "@/components/SimilarFilmsModal";
+import FilmDetailSheet, { DetailItem } from "@/components/FilmDetailSheet";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -154,7 +154,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 }
 
 // ─── Arşiv: tek film kartı ────────────────────────────────────────────────────
-function MovieCard({ item, onSimilar }: { item: MovieItem; onSimilar?: (item: MovieItem) => void }) {
+function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: MovieItem) => void }) {
   const { updateMovieStatus, rateMovie, removeMovie, analyzeMovieDNA } = useMovieStore();
   const [expanded, setExpanded] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -218,15 +218,15 @@ function MovieCard({ item, onSimilar }: { item: MovieItem; onSimilar?: (item: Mo
         </m.div>
       )}
 
-      {/* Bu Filme Benzer button — visible on hover */}
-      {!expanded && onSimilar && (
+      {/* Film Detayı button — visible on hover */}
+      {!expanded && onDetail && (
         <button
-          onClick={(e) => { e.stopPropagation(); onSimilar(item); }}
+          onClick={(e) => { e.stopPropagation(); onDetail(item); }}
           className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
-          aria-label="Bu filme benzer"
-          title="Bu filme benzer"
+          aria-label="Film detayı"
+          title="Film detayı"
         >
-          <span className="material-symbols-outlined text-white" style={{ fontSize: "16px" }}>compare_arrows</span>
+          <span className="material-symbols-outlined text-white" style={{ fontSize: "16px" }}>info</span>
         </button>
       )}
 
@@ -250,6 +250,14 @@ function MovieCard({ item, onSimilar }: { item: MovieItem; onSimilar?: (item: Mo
             className="absolute inset-0 bg-black/60 backdrop-blur-xl p-4 flex flex-col justify-start gap-3 z-10 overflow-y-auto [&::-webkit-scrollbar]:hidden border-t border-white/20"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Close button */}
+            <button
+              onClick={(e) => { e.stopPropagation(); setExpanded(false); }}
+              className="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/20 flex items-center justify-center z-20"
+              aria-label="Kapat"
+            >
+              <span className="material-symbols-outlined text-white text-[16px]">close</span>
+            </button>
             <div className="flex flex-col gap-1">
               <span className="font-sans text-[14px] font-bold text-white leading-tight line-clamp-2">
                 {item.title}
@@ -333,7 +341,7 @@ function MovieCard({ item, onSimilar }: { item: MovieItem; onSimilar?: (item: Mo
 
 // ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
 // ─── İzlenenler ve Profil Sekmesi ──────────────────────────────────────────────
-function WatchedTab({ onBack, onSimilar }: { onBack: () => void; onSimilar?: (item: MovieItem) => void }) {
+function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item: MovieItem) => void }) {
   const { movieLibrary, userMovieDNA } = useMovieStore();
   
   const completed = movieLibrary
@@ -361,7 +369,7 @@ function WatchedTab({ onBack, onSimilar }: { onBack: () => void; onSimilar?: (it
         stagger={0.08}
         scaleOnHover={false}
         colorShiftOnHover={false}
-        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} onSimilar={onSimilar} />}
+        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} onDetail={onDetail} />}
       />
     );
   };
@@ -418,7 +426,7 @@ function WatchedTab({ onBack, onSimilar }: { onBack: () => void; onSimilar?: (it
 }
 
 // ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
-function ArchiveTab({ onGoToWatched, onImport, onSimilar }: { onGoToWatched: () => void; onImport: () => void; onSimilar?: (item: MovieItem) => void }) {
+function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () => void; onImport: () => void; onDetail?: (item: MovieItem) => void }) {
   const { movieLibrary } = useMovieStore();
   const [showSearch, setShowSearch] = useState(false);
   const [filter, setFilter] = useState<"all" | "in_progress" | "backlog">("all");
@@ -459,7 +467,7 @@ function ArchiveTab({ onGoToWatched, onImport, onSimilar }: { onGoToWatched: () 
         stagger={0.08}
         scaleOnHover={false}
         colorShiftOnHover={false}
-        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} onSimilar={onSimilar} />}
+        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} onDetail={onDetail} />}
       />
     );
   };
@@ -506,9 +514,13 @@ function ArchiveTab({ onGoToWatched, onImport, onSimilar }: { onGoToWatched: () 
           </div>
           <div className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 [&::-webkit-scrollbar]:hidden">
             {completed.slice(0, 10).map((item) => (
-              <div key={item.id} className="flex-shrink-0 w-[84px] flex flex-col gap-1">
+              <button
+                key={item.id}
+                onClick={() => onDetail && onDetail(item)}
+                className="flex-shrink-0 w-[84px] flex flex-col gap-1 text-left cursor-pointer group"
+              >
                 <div
-                  className="relative w-[84px] h-[124px] rounded-xl overflow-hidden bg-[#F1F5F9]"
+                  className="relative w-[84px] h-[124px] rounded-xl overflow-hidden bg-[#F1F5F9] transition-transform duration-300 group-hover:scale-[1.03]"
                   style={{ boxShadow: "0 4px 14px -4px oklch(0% 0 0 / 0.15)" }}
                 >
                   {item.posterUrl ? (
@@ -529,9 +541,9 @@ function ArchiveTab({ onGoToWatched, onImport, onSimilar }: { onGoToWatched: () 
                     </div>
                   )}
                 </div>
-                <p className="font-sans text-[10px] text-[#374151] font-medium line-clamp-1 leading-tight">{item.title}</p>
+                <p className="font-sans text-[10px] text-[#374151] font-medium line-clamp-1 leading-tight group-hover:text-[#111827] transition-colors">{item.title}</p>
                 <p className="font-sans text-[9px] text-[#9CA3AF]">{item.year}</p>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -675,6 +687,14 @@ function DiscoverGridCard({ item, onInfo }: { item: DiscoverMovieItem; onInfo?: 
             className="absolute inset-0 bg-black/60 backdrop-blur-xl p-4 flex flex-col justify-between z-10 border-t border-white/20"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Close button */}
+            <button
+              onClick={(e) => { e.stopPropagation(); setShowReason(false); }}
+              className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/20 flex items-center justify-center z-20"
+              aria-label="Kapat"
+            >
+              <span className="material-symbols-outlined text-white text-[14px]">close</span>
+            </button>
             <div>
               <p className="font-sans text-[14px] font-bold text-white leading-tight line-clamp-2 mb-1">
                 {item.title}
@@ -1169,14 +1189,23 @@ function DiscoverTab() {
 export default function CuratorMoviesView() {
   const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "keywords" | "ai">("archive");
   const [showImportModal, setShowImportModal] = useState(false);
-  const [similarModal, setSimilarModal] = useState<{
+  const [detailSheet, setDetailSheet] = useState<{
     open: boolean;
-    item: MovieItem | null;
+    item: DetailItem | null;
   }>({ open: false, item: null });
   const { movieLibrary } = useMovieStore();
 
-  const handleOpenSimilar = (item: MovieItem) => {
-    setSimilarModal({ open: true, item });
+  const handleOpenDetail = (item: MovieItem) => {
+    setDetailSheet({
+      open: true,
+      item: {
+        tmdbId: item.tmdbId,
+        title: item.title,
+        posterUrl: item.posterUrl,
+        year: item.year,
+        overview: item.overview,
+      },
+    });
   };
 
   return (
@@ -1248,7 +1277,7 @@ export default function CuratorMoviesView() {
             exit={{ opacity: 0, x: 12 }}
             transition={{ duration: 0.2 }}
           >
-            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} onImport={() => setShowImportModal(true)} onSimilar={handleOpenSimilar} />
+            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} onImport={() => setShowImportModal(true)} onDetail={handleOpenDetail} />
           </m.div>
         ) : activeTab === "watched" ? (
           <m.div
@@ -1258,7 +1287,7 @@ export default function CuratorMoviesView() {
             exit={{ opacity: 0, x: -12 }}
             transition={{ duration: 0.2 }}
           >
-            <WatchedTab onBack={() => setActiveTab("archive")} onSimilar={handleOpenSimilar} />
+            <WatchedTab onBack={() => setActiveTab("archive")} onDetail={handleOpenDetail} />
           </m.div>
         ) : activeTab === "discover" ? (
           <m.div
@@ -1288,7 +1317,7 @@ export default function CuratorMoviesView() {
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.2 }}
           >
-            <AIDirectTab scope="movies" />
+            <AIDirectTab scope="movies" onDetail={handleOpenDetail} />
           </m.div>
         ) : (
           <m.div
@@ -1310,19 +1339,12 @@ export default function CuratorMoviesView() {
       )}
     </AnimatePresence>
 
-    {similarModal.item && (
-      <SimilarFilmsModal
-        open={similarModal.open}
-        onClose={() => setSimilarModal({ open: false, item: null })}
-        scope="movies"
-        initialTmdbId={similarModal.item.tmdbId}
-        initialTitle={similarModal.item.title}
-        initialPosterUrl={similarModal.item.posterUrl}
-        libraryItems={movieLibrary
-          .filter((m) => m.tmdbId !== similarModal.item?.tmdbId)
-          .map((m) => ({ tmdbId: m.tmdbId, title: m.title, posterUrl: m.posterUrl }))}
-      />
-    )}
+    <FilmDetailSheet
+      open={detailSheet.open}
+      onClose={() => setDetailSheet({ open: false, item: null })}
+      scope="movies"
+      initial={detailSheet.item}
+    />
     </>
   );
 }

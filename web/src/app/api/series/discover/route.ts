@@ -534,7 +534,7 @@ export async function POST(request: NextRequest) {
           tmdbId: tmdbMatch.id,
           title: tmdbMatch.name || tmdbMatch.original_name || suggestion.title,
           posterUrl: `${TMDB_IMG}${tmdbMatch.poster_path}`,
-          year: (tmdbMatch.first_air_date || suggestion.year)?.split("-")[0] || "",
+          year: String(tmdbMatch.first_air_date || suggestion.year || "")?.split("-")[0] || "",
           overview: tmdbMatch.overview || "",
           reason: suggestion.reason,
           source: "gemini",

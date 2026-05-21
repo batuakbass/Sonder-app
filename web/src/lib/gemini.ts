@@ -89,7 +89,7 @@ export async function callGemini(
 ): Promise<string> {
   const {
     temperature = 0.5,
-    maxOutputTokens = 2048,
+    maxOutputTokens = 4096,
     maxRetries = 2,
     model = "flash-lite",
     jsonMode = false,
@@ -123,8 +123,8 @@ export async function callGemini(
     generationConfig,
   });
 
-  // Vercel Hobby: 60s limit → her attempt max 15s
-  const FETCH_TIMEOUT = 15000;
+  // Vercel Pro / Premium: 60s limit → her attempt max 30s
+  const FETCH_TIMEOUT = 30000;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     let res: Response;

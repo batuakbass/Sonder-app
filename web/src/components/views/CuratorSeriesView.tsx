@@ -10,7 +10,7 @@ import SeriesImportModal from "@/components/SeriesImportModal";
 import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
 import KeywordsTab from "./KeywordsTab";
 import AIDirectTab from "./AIDirectTab";
-import SimilarFilmsModal from "@/components/SimilarFilmsModal";
+import FilmDetailSheet, { DetailItem } from "@/components/FilmDetailSheet";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -153,7 +153,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 }
 
 // ─── Arşiv: tek dizi kartı ────────────────────────────────────────────────────
-function SeriesCard({ item, onSimilar }: { item: SeriesItem; onSimilar?: (item: SeriesItem) => void }) {
+function SeriesCard({ item, onDetail }: { item: SeriesItem; onDetail?: (item: SeriesItem) => void }) {
   const { updateSeriesStatus, rateSeries, removeSeries, analyzeSeriesDNA } = useSeriesStore();
   const [expanded, setExpanded] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -217,15 +217,15 @@ function SeriesCard({ item, onSimilar }: { item: SeriesItem; onSimilar?: (item: 
         </m.div>
       )}
 
-      {/* Bu Diziye Benzer button — visible on hover */}
-      {!expanded && onSimilar && (
+      {/* Dizi Detayı button — visible on hover */}
+      {!expanded && onDetail && (
         <button
-          onClick={(e) => { e.stopPropagation(); onSimilar(item); }}
+          onClick={(e) => { e.stopPropagation(); onDetail(item); }}
           className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
-          aria-label="Bu diziye benzer"
-          title="Bu diziye benzer"
+          aria-label="Dizi detayı"
+          title="Dizi detayı"
         >
-          <span className="material-symbols-outlined text-white" style={{ fontSize: "16px" }}>compare_arrows</span>
+          <span className="material-symbols-outlined text-white" style={{ fontSize: "16px" }}>info</span>
         </button>
       )}
 
@@ -249,6 +249,14 @@ function SeriesCard({ item, onSimilar }: { item: SeriesItem; onSimilar?: (item: 
             className="absolute inset-0 bg-black/60 backdrop-blur-xl p-4 flex flex-col justify-start gap-3 z-10 overflow-y-auto [&::-webkit-scrollbar]:hidden border-t border-white/20"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Close button */}
+            <button
+              onClick={(e) => { e.stopPropagation(); setExpanded(false); }}
+              className="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/20 flex items-center justify-center z-20"
+              aria-label="Kapat"
+            >
+              <span className="material-symbols-outlined text-white text-[16px]">close</span>
+            </button>
             <div className="flex flex-col gap-1">
               <span className="font-sans text-[14px] font-bold text-white leading-tight line-clamp-2">
                 {item.title}
@@ -332,7 +340,7 @@ function SeriesCard({ item, onSimilar }: { item: SeriesItem; onSimilar?: (item: 
 
 // ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
 // ─── İzlenenler ve Profil Sekmesi ──────────────────────────────────────────────
-function WatchedTab({ onBack, onSimilar }: { onBack: () => void; onSimilar?: (item: SeriesItem) => void }) {
+function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item: SeriesItem) => void }) {
   const { seriesLibrary, userSeriesDNA } = useSeriesStore();
   
   const completed = seriesLibrary
@@ -360,7 +368,7 @@ function WatchedTab({ onBack, onSimilar }: { onBack: () => void; onSimilar?: (it
         stagger={0.08}
         scaleOnHover={false}
         colorShiftOnHover={false}
-        renderItem={(mItem) => <SeriesCard item={mItem.originalItem as SeriesItem} onSimilar={onSimilar} />}
+        renderItem={(mItem) => <SeriesCard item={mItem.originalItem as SeriesItem} onDetail={onDetail} />}
       />
     );
   };
@@ -419,7 +427,7 @@ function WatchedTab({ onBack, onSimilar }: { onBack: () => void; onSimilar?: (it
 }
 
 // ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
-function ArchiveTab({ onGoToWatched, onImport, onSimilar }: { onGoToWatched: () => void; onImport: () => void; onSimilar?: (item: SeriesItem) => void }) {
+function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () => void; onImport: () => void; onDetail?: (item: SeriesItem) => void }) {
   const { seriesLibrary } = useSeriesStore();
   const [showSearch, setShowSearch] = useState(false);
   const [filter, setFilter] = useState<"all" | "in_progress" | "backlog">("all");
@@ -460,7 +468,7 @@ function ArchiveTab({ onGoToWatched, onImport, onSimilar }: { onGoToWatched: () 
         stagger={0.08}
         scaleOnHover={false}
         colorShiftOnHover={false}
-        renderItem={(mItem) => <SeriesCard item={mItem.originalItem as SeriesItem} onSimilar={onSimilar} />}
+        renderItem={(mItem) => <SeriesCard item={mItem.originalItem as SeriesItem} onDetail={onDetail} />}
       />
     );
   };
@@ -676,6 +684,14 @@ function DiscoverGridCard({ item, onInfo }: { item: DiscoverSeriesItem; onInfo?:
             className="absolute inset-0 bg-black/60 backdrop-blur-xl p-4 flex flex-col justify-between z-10 border-t border-white/20"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Close button */}
+            <button
+              onClick={(e) => { e.stopPropagation(); setShowReason(false); }}
+              className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/20 flex items-center justify-center z-20"
+              aria-label="Kapat"
+            >
+              <span className="material-symbols-outlined text-white text-[14px]">close</span>
+            </button>
             <div>
               <p className="font-sans text-[14px] font-bold text-white leading-tight line-clamp-2 mb-1">
                 {item.title}
@@ -1166,14 +1182,23 @@ function DiscoverTab() {
 export default function CuratorSeriessView() {
   const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "keywords" | "ai">("archive");
   const [showImportModal, setShowImportModal] = useState(false);
-  const [similarModal, setSimilarModal] = useState<{
+  const [detailSheet, setDetailSheet] = useState<{
     open: boolean;
-    item: SeriesItem | null;
+    item: DetailItem | null;
   }>({ open: false, item: null });
   const { seriesLibrary } = useSeriesStore();
 
-  const handleOpenSimilar = (item: SeriesItem) => {
-    setSimilarModal({ open: true, item });
+  const handleOpenDetail = (item: SeriesItem) => {
+    setDetailSheet({
+      open: true,
+      item: {
+        tmdbId: item.tmdbId,
+        title: item.title,
+        posterUrl: item.posterUrl,
+        year: item.year,
+        overview: item.overview,
+      },
+    });
   };
 
   return (
@@ -1243,7 +1268,7 @@ export default function CuratorSeriessView() {
             exit={{ opacity: 0, x: 12 }}
             transition={{ duration: 0.2 }}
           >
-            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} onImport={() => setShowImportModal(true)} onSimilar={handleOpenSimilar} />
+            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} onImport={() => setShowImportModal(true)} onDetail={handleOpenDetail} />
           </m.div>
         ) : activeTab === "watched" ? (
           <m.div
@@ -1253,7 +1278,7 @@ export default function CuratorSeriessView() {
             exit={{ opacity: 0, x: -12 }}
             transition={{ duration: 0.2 }}
           >
-            <WatchedTab onBack={() => setActiveTab("archive")} onSimilar={handleOpenSimilar} />
+            <WatchedTab onBack={() => setActiveTab("archive")} onDetail={handleOpenDetail} />
           </m.div>
         ) : activeTab === "discover" ? (
           <m.div
@@ -1283,7 +1308,7 @@ export default function CuratorSeriessView() {
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.2 }}
           >
-            <AIDirectTab scope="series" />
+            <AIDirectTab scope="series" onDetail={handleOpenDetail} />
           </m.div>
         ) : (
           <m.div
@@ -1305,19 +1330,12 @@ export default function CuratorSeriessView() {
       )}
     </AnimatePresence>
 
-    {similarModal.item && (
-      <SimilarFilmsModal
-        open={similarModal.open}
-        onClose={() => setSimilarModal({ open: false, item: null })}
-        scope="series"
-        initialTmdbId={similarModal.item.tmdbId}
-        initialTitle={similarModal.item.title}
-        initialPosterUrl={similarModal.item.posterUrl}
-        libraryItems={seriesLibrary
-          .filter((s) => s.tmdbId !== similarModal.item?.tmdbId)
-          .map((s) => ({ tmdbId: s.tmdbId, title: s.title, posterUrl: s.posterUrl }))}
-      />
-    )}
+    <FilmDetailSheet
+      open={detailSheet.open}
+      onClose={() => setDetailSheet({ open: false, item: null })}
+      scope="series"
+      initial={detailSheet.item}
+    />
     </>
   );
 }

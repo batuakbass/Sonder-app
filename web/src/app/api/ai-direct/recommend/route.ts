@@ -4,7 +4,7 @@ import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 import { checkAndIncrementQuota } from "@/lib/quota/perUser";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-export const maxDuration = 55;
+export const maxDuration = 60;
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -56,7 +56,7 @@ async function callGeminiPro(
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: {
       temperature: 0.7,
-      maxOutputTokens: 4096,
+      maxOutputTokens: 8192,
       responseMimeType: "application/json",
     },
   });
@@ -65,7 +65,7 @@ async function callGeminiPro(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body,
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.timeout(50000),
   });
 
   if (!res.ok) {
@@ -242,16 +242,29 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       rawText = await callGemini(geminiKey, prompt, {
         model: "flash",
         temperature: 0.7,
-        maxOutputTokens: 4096,
+        maxOutputTokens: 8192,
         jsonMode: true,
-        maxRetries: 1,
+        maxRetries: 2,
       });
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[ai-direct/recommend] Gemini error:", msg);
+
+    // More informative error messages based on error type
+    let userMsg = "AI yanıt vermiyor. Lütfen birkaç dakika sonra tekrar deneyin.";
+    if (msg.includes("RATE_LIMIT") || msg.includes("429")) {
+      userMsg = "AI servisi şu an yoğun. Lütfen 30 saniye sonra tekrar deneyin.";
+    } else if (msg.includes("QUOTA")) {
+      userMsg = "AI kullanım kotası doldu. Lütfen daha sonra tekrar deneyin.";
+    } else if (msg.includes("CIRCUIT_OPEN")) {
+      userMsg = "AI servisi geçici olarak devre dışı. 1 dakika sonra tekrar deneyin.";
+    } else if (msg.includes("NETWORK") || msg.includes("TIMEOUT") || msg.includes("timeout")) {
+      userMsg = "AI yanıt süresi aşıldı. Lütfen tekrar deneyin.";
+    }
+
     return NextResponse.json(
-      { error: "AI yanıt vermiyor. Lütfen birkaç dakika sonra tekrar deneyin." },
+      { error: userMsg },
       { status: 503 }
     );
   }

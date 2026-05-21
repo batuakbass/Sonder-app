@@ -24,7 +24,7 @@ interface ProfileSummary {
 
 // ── ResultCard ────────────────────────────────────────────────────────────────
 
-function ResultCard({ item }: { item: ResultItem }) {
+function ResultCard({ item, onDetail }: { item: ResultItem; onDetail?: (item: ResultItem) => void }) {
   const [showReason, setShowReason] = useState(false);
 
   return (
@@ -49,24 +49,65 @@ function ResultCard({ item }: { item: ResultItem }) {
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity duration-500" />
       </div>
 
+      {/* Info button — visible on hover */}
+      {!showReason && onDetail && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDetail(item);
+          }}
+          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
+          aria-label="Detayları gör"
+          title="Detayları gör"
+        >
+          <span className="material-symbols-outlined text-white text-[14px]">info</span>
+        </button>
+      )}
+
       {/* Reason overlay */}
       {showReason ? (
         <div
           className="absolute inset-0 bg-black/65 backdrop-blur-xl p-3 flex flex-col justify-between z-10"
           onClick={(e) => e.stopPropagation()}
         >
+          {/* Close button inside overlay */}
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowReason(false);
+            }}
+            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/20 flex items-center justify-center z-20"
+            aria-label="Kapat"
+          >
+            <span className="material-symbols-outlined text-white text-[14px]">close</span>
+          </button>
+
           <div>
-            <p className="font-sans text-[13px] font-bold text-white leading-tight line-clamp-2 mb-0.5">
+            <p className="font-sans text-[13px] font-bold text-white leading-tight line-clamp-2 mb-0.5 pr-5">
               {item.title}
             </p>
             <span className="font-sans text-[10px] text-white/60">{item.year}</span>
-            <p className="font-sans text-[10px] text-white/80 mt-2 leading-relaxed line-clamp-6">
+            <p className="font-sans text-[10px] text-white/80 mt-2 leading-relaxed line-clamp-5">
               {item.reason}
             </p>
           </div>
-          <div className="flex items-center gap-1 mt-1">
-            <span className="material-symbols-outlined text-[12px] text-yellow-400">star</span>
-            <span className="text-[10px] text-white/70">{item.vote_average.toFixed(1)}</span>
+          <div className="flex items-center justify-between mt-1">
+            <div className="flex items-center gap-1">
+              <span className="material-symbols-outlined text-[12px] text-yellow-400">star</span>
+              <span className="text-[10px] text-white/70">{item.vote_average.toFixed(1)}</span>
+            </div>
+            {onDetail && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDetail(item);
+                }}
+                className="px-2 py-1 rounded bg-white/20 hover:bg-white/30 text-white text-[9px] font-sans font-medium flex items-center gap-0.5 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[10px]">info</span>
+                Detaylar
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -85,9 +126,10 @@ function ResultCard({ item }: { item: ResultItem }) {
 
 interface Props {
   scope: "movies" | "series";
+  onDetail?: (item: any) => void;
 }
 
-export default function AIDirectTab({ scope }: Props) {
+export default function AIDirectTab({ scope, onDetail }: Props) {
   const [prompt, setPrompt] = useState("");
   const [defaultPrompt, setDefaultPrompt] = useState("");
   const [deepMode, setDeepMode] = useState(false);
@@ -306,7 +348,7 @@ export default function AIDirectTab({ scope }: Props) {
           </p>
           <div className="grid grid-cols-2 gap-3">
             {results.map((item) => (
-              <ResultCard key={item.tmdbId} item={item} />
+              <ResultCard key={item.tmdbId} item={item} onDetail={onDetail} />
             ))}
           </div>
         </div>
