@@ -9,6 +9,8 @@ import CrossDomainBridge from "./CrossDomainBridge";
 import TasteStatement from "./TasteStatement";
 import TagCloud from "@/components/TagCloud";
 import StreamingPreferencesCard from "./StreamingPreferencesCard";
+import PersonalityCard from "./PersonalityCard";
+import LovedKeywordsCard from "./LovedKeywordsCard";
 
 type Scope = "movies" | "series" | "music" | "cross-domain";
 
@@ -95,6 +97,9 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
             dominantTags={data.dominantTags ?? undefined}
           />
           <TasteStatement statement={data.tasteStatement} />
+          {(tab === "movies" || tab === "series") && (
+            <PersonalityCard scope={tab as "movies" | "series"} />
+          )}
           <div className="grid md:grid-cols-2 gap-6">
             <TopPersonsList
               title="Top Yönetmenler"
@@ -107,6 +112,9 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
               type="actor"
             />
           </div>
+          {(tab === "movies" || tab === "series") && (
+            <LovedKeywordsCard scope={tab as "movies" | "series"} />
+          )}
           {tab === "movies" && (
             <LetterboxdImpactCard stats={data.letterboxdStats} />
           )}

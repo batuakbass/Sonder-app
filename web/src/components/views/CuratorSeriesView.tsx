@@ -9,6 +9,7 @@ import MasonryGallery from "@/components/MasonryGallery";
 import SeriesImportModal from "@/components/SeriesImportModal";
 import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
 import KeywordsTab from "./KeywordsTab";
+import AIDirectTab from "./AIDirectTab";
 import SimilarFilmsModal from "@/components/SimilarFilmsModal";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
@@ -1163,7 +1164,7 @@ function DiscoverTab() {
 
 // ─── Ana bileşen ──────────────────────────────────────────────────────────────
 export default function CuratorSeriessView() {
-  const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "keywords">("archive");
+  const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "keywords" | "ai">("archive");
   const [showImportModal, setShowImportModal] = useState(false);
   const [similarModal, setSimilarModal] = useState<{
     open: boolean;
@@ -1178,41 +1179,57 @@ export default function CuratorSeriessView() {
   return (
     <>
     <div className="flex flex-col px-5 py-6 gap-6 pb-32">
-      {/* Tab switcher */}
-      <div className="flex items-center gap-1 p-1 bg-white border border-[#E5E7EB] rounded-2xl">
+      {/* Tab switcher — 2 rows for 5 tabs */}
+      <div className="flex flex-col gap-1 p-1 bg-white border border-[#E5E7EB] rounded-2xl">
+        {/* Row 1: Arşiv · Keşfet · Anahtar Kelimeler */}
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setActiveTab("archive")}
+            className={`flex-1 py-2 rounded-xl text-[11px] font-sans uppercase tracking-widest transition-colors ${
+              activeTab === "archive" || activeTab === "watched"
+                ? "bg-[#F1F5F9] text-[#111827]"
+                : "text-[#6B7280] hover:text-[#111827]/60"
+            }`}
+          >
+            Arşiv
+            {seriesLibrary.length > 0 && (
+              <span className="ml-1 text-[9px] text-[#6B7280]">({seriesLibrary.filter(m => m.status !== "completed").length})</span>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab("discover")}
+            className={`flex-1 py-2 rounded-xl text-[11px] font-sans uppercase tracking-widest transition-colors ${
+              activeTab === "discover"
+                ? "bg-[#F1F5F9] text-[#111827]"
+                : "text-[#6B7280] hover:text-[#111827]/60"
+            }`}
+          >
+            Keşfet
+          </button>
+          <button
+            onClick={() => setActiveTab("keywords")}
+            className={`flex-1 py-2 rounded-xl text-[11px] font-sans font-medium transition-all duration-200 ${
+              activeTab === "keywords"
+                ? "bg-[#F1F5F9] text-[#111827]"
+                : "text-[#6B7280] hover:text-[#111827]/60"
+            }`}
+            style={activeTab === "keywords" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.08)" } : {}}
+          >
+            Anahtar Kelimeler
+          </button>
+        </div>
+        {/* Row 2: AI Önerisi */}
         <button
-          onClick={() => setActiveTab("archive")}
-          className={`flex-1 py-2.5 rounded-xl text-[12px] font-sans uppercase tracking-widest transition-colors ${
-            activeTab === "archive" || activeTab === "watched"
-              ? "bg-[#F1F5F9] text-[#111827]"
-              : "text-[#6B7280] hover:text-[#111827]/60"
+          onClick={() => setActiveTab("ai")}
+          className={`w-full py-2 rounded-xl text-[11px] font-sans font-medium transition-all duration-200 flex items-center justify-center gap-1.5 ${
+            activeTab === "ai"
+              ? "bg-[#111827] text-white"
+              : "text-[#6B7280] hover:text-[#111827]"
           }`}
+          style={activeTab === "ai" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.12)" } : {}}
         >
-          Arşiv
-          {seriesLibrary.length > 0 && (
-            <span className="ml-1.5 text-[9px] text-[#6B7280]">({seriesLibrary.filter(m => m.status !== "completed").length})</span>
-          )}
-        </button>
-        <button
-          onClick={() => setActiveTab("discover")}
-          className={`flex-1 py-2.5 rounded-xl text-[12px] font-sans uppercase tracking-widest transition-colors ${
-            activeTab === "discover"
-              ? "bg-[#F1F5F9] text-[#111827]"
-              : "text-[#6B7280] hover:text-[#111827]/60"
-          }`}
-        >
-          Keşfet
-        </button>
-        <button
-          onClick={() => setActiveTab("keywords")}
-          className={`flex-1 py-2.5 rounded-xl text-[12px] font-sans font-medium transition-all duration-200 ${
-            activeTab === "keywords"
-              ? "bg-[#F1F5F9] text-[#111827]"
-              : "text-[#6B7280] hover:text-[#111827]/60"
-          }`}
-          style={activeTab === "keywords" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.08)" } : {}}
-        >
-          Anahtar Kelimeler
+          <span className="material-symbols-outlined text-[13px]">auto_awesome</span>
+          AI Önerisi
         </button>
       </div>
 
@@ -1257,6 +1274,16 @@ export default function CuratorSeriessView() {
             transition={{ duration: 0.2 }}
           >
             <KeywordsTab scope="series" />
+          </m.div>
+        ) : activeTab === "ai" ? (
+          <m.div
+            key="ai"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <AIDirectTab scope="series" />
           </m.div>
         ) : (
           <m.div
