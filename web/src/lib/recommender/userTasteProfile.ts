@@ -10,6 +10,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getUserTopPersons } from "@/lib/recommender/personSignature";
 import { normalizeGenreToId } from "./genreAffinity";
 import { buildNegativeProfile, emptyNegativeProfile } from "@/lib/recommender/negativeProfile";
+import { getTmdbPersonDetail } from "@/lib/external/tmdb";
 import { computeGenreAffinity } from "@/lib/recommender/genreAffinity";
 import { userCentroidUniversalCached } from "@/lib/cache/centroidCache";
 import { withTimeout } from "@/lib/util/withTimeout";
@@ -93,6 +94,66 @@ export function invalidateTasteProfileCache(userId: string): void {
   }
 }
 
+async function enrichPersonNames(
+  persons: { extId: string; affinityScore: number; interactionCount: number }[],
+  sb: any
+): Promise<PersonAffinity[]> {
+  if (persons.length === 0) return [];
+
+  const extIds = persons.map((p) => p.extId);
+  const nameMap = new Map<string, string>();
+
+  // 1. Fetch from person_signatures
+  if (sb) {
+    try {
+      const { data } = await sb
+        .from("person_signatures")
+        .select("ext_id, name")
+        .in("ext_id", extIds);
+      if (data) {
+        for (const row of data) {
+          if (row.name) {
+            nameMap.set(String(row.ext_id), row.name);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[enrichPersonNames] Failed to query person_signatures:", err);
+    }
+  }
+
+  // 2. Fetch from TMDB for missing names
+  const missingExtIds = extIds.filter((id) => !nameMap.has(id));
+  if (missingExtIds.length > 0) {
+    try {
+      const details = await Promise.all(
+        missingExtIds.map(async (id) => {
+          try {
+            const detail = await getTmdbPersonDetail(id);
+            return { id, name: detail.name };
+          } catch {
+            return { id, name: null };
+          }
+        })
+      );
+      for (const d of details) {
+        if (d.name) {
+          nameMap.set(d.id, d.name);
+        }
+      }
+    } catch (err) {
+      console.warn("[enrichPersonNames] Failed to fetch names from TMDB:", err);
+    }
+  }
+
+  return persons.map((p) => ({
+    extId: p.extId,
+    name: nameMap.get(p.extId) || `Person #${p.extId}`,
+    affinityScore: p.affinityScore,
+    interactionCount: p.interactionCount,
+  }));
+}
+
 // ── Main Builder ──────────────────────────────────────────────────────────────
 
 export async function buildUserTasteProfile(
@@ -171,13 +232,18 @@ export async function buildUserTasteProfile(
     ? ((ratingsResult.value as { data: unknown[] | null }).data ?? [])
     : [];
 
-  const directors: PersonAffinity[] = directorsResult.status === "fulfilled"
-    ? (directorsResult.value as PersonAffinity[])
+  const rawDirectors = directorsResult.status === "fulfilled"
+    ? (directorsResult.value as { extId: string; affinityScore: number; interactionCount: number }[])
     : [];
 
-  const actors: PersonAffinity[] = actorsResult.status === "fulfilled"
-    ? (actorsResult.value as PersonAffinity[])
+  const rawActors = actorsResult.status === "fulfilled"
+    ? (actorsResult.value as { extId: string; affinityScore: number; interactionCount: number }[])
     : [];
+
+  const [directors, actors] = await Promise.all([
+    enrichPersonNames(rawDirectors, sb),
+    enrichPersonNames(rawActors, sb),
+  ]);
 
   const centroid = centroidResult.status === "fulfilled"
     ? (centroidResult.value as UniversalDna | null)

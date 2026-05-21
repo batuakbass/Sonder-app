@@ -126,23 +126,20 @@ export default function FilmDetailSheet({
             className="fixed inset-0 bg-black/55 backdrop-blur-sm z-[60]"
             onClick={onClose}
           />
-          <m.div
-            key="fds-sheet"
-            initial={{ y: "100%", opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: "100%", opacity: 0 }}
-            transition={{ type: "spring", stiffness: 320, damping: 32 }}
-            className="fixed bottom-0 left-0 right-0 z-[61] md:left-1/2 md:right-auto md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:bottom-auto"
-            style={{ maxWidth: "30rem", margin: "0 auto", width: "100%" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="bg-white rounded-t-3xl md:rounded-3xl border border-[#E5E7EB] flex flex-col overflow-hidden"
+          <div className="fixed inset-0 z-[61] pointer-events-none flex items-end justify-center md:items-center">
+            <m.div
+              key="fds-sheet"
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="pointer-events-auto w-full max-w-[30rem] bg-white rounded-t-3xl md:rounded-3xl border border-[#E5E7EB] flex flex-col overflow-hidden"
               style={{
                 boxShadow: "var(--shadow-float)",
                 maxHeight: "92vh",
                 height: "92vh",
               }}
+              onClick={(e) => e.stopPropagation()}
             >
               {/* Top bar */}
               <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-[#E5E7EB] flex-shrink-0">
@@ -181,8 +178,8 @@ export default function FilmDetailSheet({
                   onClose={onClose}
                 />
               </div>
-            </div>
-          </m.div>
+            </m.div>
+          </div>
         </>
       )}
     </AnimatePresence>
