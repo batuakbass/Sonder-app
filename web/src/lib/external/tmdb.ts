@@ -793,3 +793,74 @@ export async function getSeriesCreators(tmdbId: number): Promise<string[]> {
     },
   );
 }
+
+// GET /movie/{id} — 7-day cache
+export async function getTmdbMovieDetail(tmdbId: number): Promise<any> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return null;
+
+  if (isOpen('tmdb')) return null;
+
+  return cacheOrFetch(
+    { source: "tmdb", key: `movie-detail:${tmdbId}`, ttlSeconds: 7 * 24 * 3600 },
+    async () => {
+      try {
+        const ok = await acquireSlot("tmdb", 3000);
+        if (!ok) return null;
+        const url = buildUrl(`/movie/${tmdbId}`, apiKey, { language: "tr-TR" });
+        const res = await fetch(url, {
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        });
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            recordFailure('tmdb');
+          }
+          return null;
+        }
+        const data = await res.json();
+        recordSuccess('tmdb');
+        return data;
+      } catch {
+        recordFailure('tmdb');
+        return null;
+      }
+    },
+  );
+}
+
+// GET /tv/{id} — 7-day cache
+export async function getTmdbSeriesDetail(tmdbId: number): Promise<any> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return null;
+
+  if (isOpen('tmdb')) return null;
+
+  return cacheOrFetch(
+    { source: "tmdb", key: `tv-detail:${tmdbId}`, ttlSeconds: 7 * 24 * 3600 },
+    async () => {
+      try {
+        const ok = await acquireSlot("tmdb", 3000);
+        if (!ok) return null;
+        const url = buildUrl(`/tv/${tmdbId}`, apiKey, { language: "tr-TR" });
+        const res = await fetch(url, {
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 86400 },
+        });
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            recordFailure('tmdb');
+          }
+          return null;
+        }
+        const data = await res.json();
+        recordSuccess('tmdb');
+        return data;
+      } catch {
+        recordFailure('tmdb');
+        return null;
+      }
+    },
+  );
+}
+

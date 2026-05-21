@@ -263,3 +263,45 @@ export async function getUserCentroid(
     return null;
   }
 }
+
+/** Bir scope için birden fazla ext_id ile toplu embedding çek. */
+export async function getEmbeddingsBatch(
+  scope: EmbeddingScope,
+  extIds: string[]
+): Promise<Map<string, number[]>> {
+  const map = new Map<string, number[]>();
+  if (extIds.length === 0) return map;
+  try {
+    const sb = getSupabaseAdmin();
+    if (!sb) return map;
+
+    const { data, error } = await sb
+      .from("embeddings")
+      .select("ext_id, embedding")
+      .eq("scope", scope)
+      .in("ext_id", extIds);
+
+    if (error || !data) return map;
+
+    for (const row of data) {
+      const raw = row.embedding;
+      let val: number[] | null = null;
+      if (Array.isArray(raw)) {
+        val = raw as number[];
+      } else if (typeof raw === "string") {
+        try {
+          val = JSON.parse(raw) as number[];
+        } catch {
+          val = null;
+        }
+      }
+      if (val) {
+        map.set(row.ext_id, val);
+      }
+    }
+  } catch (err) {
+    console.error("[embeddings] getEmbeddingsBatch exception:", err);
+  }
+  return map;
+}
+

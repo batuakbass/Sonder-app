@@ -7,11 +7,12 @@
  * Hata toleransı: her adım try/catch ile sarılıdır; eksik veri 0 puan alır.
  */
 
-import { getEmbedding, findSimilar } from "@/lib/cache/embeddings";
+import { getEmbedding, findSimilar, getEmbeddingsBatch } from "@/lib/cache/embeddings";
 import { getItemNeighbors } from "@/lib/recommender/cf";
-import { getMovieCredits } from "@/lib/external/tmdb";
+import { getMovieCredits, getTmdbMovieDetail, getTmdbSeriesDetail } from "@/lib/external/tmdb";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { cosineSimilarity, averageVectors } from "@/lib/recommender/cosine";
+import { acquireSlot } from "@/lib/external/throttle";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -145,16 +146,11 @@ async function fetchTmdbDetail(
   tmdbId: number
 ): Promise<{ genreIds: number[] }> {
   try {
-    const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
-    if (!apiKey) return { genreIds: [] };
-    const endpoint = scope === "movie" ? "movie" : "tv";
-    const res = await fetch(
-      `https://api.themoviedb.org/3/${endpoint}/${tmdbId}?api_key=${apiKey}&language=tr-TR`,
-      { signal: AbortSignal.timeout(6000), next: { revalidate: 86400 } }
-    );
-    if (!res.ok) return { genreIds: [] };
-    const data = (await res.json()) as { genres?: Array<{ id: number }> };
-    return { genreIds: (data.genres ?? []).map((g) => g.id) };
+    const data = scope === "movie"
+      ? await getTmdbMovieDetail(tmdbId)
+      : await getTmdbSeriesDetail(tmdbId);
+    if (!data) return { genreIds: [] };
+    return { genreIds: (data.genres ?? []).map((g: any) => g.id) };
   } catch {
     return { genreIds: [] };
   }
@@ -355,36 +351,68 @@ export async function findSimilarItems(input: SimilarItemsInput): Promise<Simila
     if (cd) cd.tags = tags;
   }
 
-  // Batch fetch embeddings + credits + detail (5 at a time)
-  for (let i = 0; i < candidateIds.length; i += CHUNK) {
-    const chunk = candidateIds.slice(i, i + CHUNK);
-    await Promise.allSettled(
-      chunk.map(async (id) => {
-        try {
-          const [embedding, credits, detail] = await Promise.allSettled([
-            getEmbedding(scope, String(id)),
-            fetchCredits(scope, id),
-            fetchTmdbDetail(scope, id),
-          ]);
-          const cd = candidateDataMap.get(id);
-          if (!cd) return;
-          if (embedding.status === "fulfilled") cd.embedding = embedding.value;
-          if (credits.status === "fulfilled") {
-            cd.director = credits.value.director;
-            cd.castIds = credits.value.cast;
-          }
-          if (detail.status === "fulfilled") cd.genreIds = detail.value.genreIds;
-        } catch (e) {
-          console.warn("[findSimilarItems] candidate data error for", id, e);
-        }
-      })
-    );
+  // Batch fetch embeddings for all candidates in ONE call
+  try {
+    const embeddingsMap = await getEmbeddingsBatch(scope, candidateIds.map(String));
+    for (const [id, cd] of candidateDataMap) {
+      cd.embedding = embeddingsMap.get(String(id)) ?? null;
+    }
+  } catch (e) {
+    console.warn("[findSimilarItems] batch embeddings error:", e);
   }
+
+  // Pre-score to filter top candidates (based on embedding, cf, tag signals which are 75% of total weight)
+  const candidatesWithBaseScore = Array.from(candidateDataMap.values()).map((cd) => {
+    let embSig = 0;
+    if (centroid && cd.embedding) {
+      const cos = cosineSimilarity(centroid, cd.embedding);
+      embSig = Math.max(0, Math.min(1, (cos + 1) / 2));
+    }
+    const cfSig = cd.cfScore;
+    const tagSig = jaccard(targetTagSet, new Set(cd.tags));
+    const baseScore = 0.30 * embSig + 0.25 * cfSig + 0.20 * tagSig;
+    return { cd, baseScore };
+  });
+
+  // Sort by baseScore descending
+  candidatesWithBaseScore.sort((a, b) => b.baseScore - a.baseScore);
+
+  // Take top candidates for full enrichment (genres & credits)
+  // Let's enrich top N candidates where N = Math.max(24, limit + 12)
+  const enrichmentLimit = Math.max(24, limit + 12);
+  const topCandidates = candidatesWithBaseScore.slice(0, enrichmentLimit);
+
+  console.log(`[findSimilarItems] Selected top ${topCandidates.length} candidates for TMDB enrichment out of ${candidateIds.length}`);
+
+  // Fetch credits + detail in parallel for all top candidates (throttling is handled inside TMDB/credits calls via acquireSlot)
+  await Promise.allSettled(
+    topCandidates.map(async (tc) => {
+      const id = tc.cd.tmdbId;
+      try {
+        const [credits, detail] = await Promise.allSettled([
+          fetchCredits(scope, id),
+          fetchTmdbDetail(scope, id),
+        ]);
+        const cd = candidateDataMap.get(id);
+        if (!cd) return;
+        if (credits.status === "fulfilled") {
+          cd.director = credits.value.director;
+          cd.castIds = credits.value.cast;
+        }
+        if (detail.status === "fulfilled") {
+          cd.genreIds = detail.value.genreIds;
+        }
+      } catch (e) {
+        console.warn("[findSimilarItems] candidate data enrichment error for", id, e);
+      }
+    })
+  );
 
   // ── ADIM 5-6: Skorlama + sıralama ─────────────────────────────────────────
   const scored: SimilarItem[] = [];
 
-  for (const [id, cd] of candidateDataMap) {
+  for (const tc of topCandidates) {
+    const cd = tc.cd;
     try {
       // embedding signal
       let embSig = 0;
@@ -451,7 +479,7 @@ export async function findSimilarItems(input: SimilarItemsInput): Promise<Simila
       const reason = buildReason(breakdown, directorName, matchedTags);
 
       scored.push({
-        tmdbId: id,
+        tmdbId: cd.tmdbId,
         finalScore,
         breakdown,
         matchedTags,
@@ -459,7 +487,7 @@ export async function findSimilarItems(input: SimilarItemsInput): Promise<Simila
         reason,
       });
     } catch (e) {
-      console.warn("[findSimilarItems] scoring error for", id, e);
+      console.warn("[findSimilarItems] scoring error for", cd.tmdbId, e);
     }
   }
 

@@ -1,21 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { findSimilarItems } from "@/lib/recommender/similarItems";
+import { getTmdbMovieDetail } from "@/lib/external/tmdb";
 
 export const maxDuration = 30;
 
-const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
-
-async function fetchJson(url: string) {
-  try {
-    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
-}
 
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
@@ -59,12 +49,32 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. TMDB enrich (5 at a time)
-  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json({ error: "TMDB API anahtarı eksik." }, { status: 500 });
-  }
+  const results = await Promise.allSettled(
+    similar.map(async (item) => {
+      const data = await getTmdbMovieDetail(item.tmdbId);
+      if (!data || !data.poster_path) return null;
 
-  const CHUNK = 5;
+      const voteAvg: number = data.vote_average ?? 0;
+      const voteCnt: number = data.vote_count ?? 0;
+      if (voteCnt < 5 || voteAvg < 4.0) return null;
+
+      return {
+        tmdbId: item.tmdbId,
+        title: (data.title || data.original_title || "") as string,
+        posterUrl: `${TMDB_IMG}${data.poster_path}`,
+        year: ((data.release_date as string | undefined) ?? "").split("-")[0] ?? "",
+        overview: (data.overview ?? "") as string,
+        vote_average: voteAvg,
+        vote_count: voteCnt,
+        reason: item.reason,
+        breakdown: item.breakdown,
+        matchedTags: item.matchedTags ?? [],
+        matchedPersons: item.matchedPersons ?? [],
+        finalScore: item.finalScore,
+      };
+    })
+  );
+
   const enriched: Array<{
     tmdbId: number;
     title: string;
@@ -80,39 +90,9 @@ export async function POST(request: NextRequest) {
     finalScore: number;
   }> = [];
 
-  for (let i = 0; i < similar.length; i += CHUNK) {
-    const chunk = similar.slice(i, i + CHUNK);
-    const results = await Promise.allSettled(
-      chunk.map(async (item) => {
-        const url = `${TMDB_BASE}/movie/${item.tmdbId}?api_key=${apiKey}&language=tr-TR`;
-        const data = await fetchJson(url);
-        if (!data || !data.poster_path) return null;
-
-        const voteAvg: number = data.vote_average ?? 0;
-        const voteCnt: number = data.vote_count ?? 0;
-        if (voteCnt < 5 || voteAvg < 4.0) return null;
-
-        return {
-          tmdbId: item.tmdbId,
-          title: (data.title || data.original_title || "") as string,
-          posterUrl: `${TMDB_IMG}${data.poster_path}`,
-          year: ((data.release_date as string | undefined) ?? "").split("-")[0] ?? "",
-          overview: (data.overview ?? "") as string,
-          vote_average: voteAvg,
-          vote_count: voteCnt,
-          reason: item.reason,
-          breakdown: item.breakdown,
-          matchedTags: item.matchedTags ?? [],
-          matchedPersons: item.matchedPersons ?? [],
-          finalScore: item.finalScore,
-        };
-      })
-    );
-
-    for (const r of results) {
-      if (r.status === "fulfilled" && r.value !== null) {
-        enriched.push(r.value);
-      }
+  for (const r of results) {
+    if (r.status === "fulfilled" && r.value !== null) {
+      enriched.push(r.value);
     }
   }
 
