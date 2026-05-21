@@ -113,77 +113,82 @@ export default function FilmDetailSheet({
     return () => window.removeEventListener("keydown", handleKey);
   }, [open, canGoBack, handleBack, onClose]);
 
-  return (
-    <AnimatePresence>
-      {open && current && (
-        <>
-          <m.div
-            key="fds-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
-            className="fixed inset-0 bg-black/55 backdrop-blur-sm z-[60]"
-            onClick={onClose}
-          />
-          <div className="fixed inset-0 z-[61] pointer-events-none flex items-end justify-center md:items-center">
+  try {
+    return (
+      <AnimatePresence>
+        {open && current && (
+          <>
             <m.div
-              key="fds-sheet"
-              initial={{ y: "100%", opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: "100%", opacity: 0 }}
-              transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="pointer-events-auto w-full max-w-[30rem] bg-white rounded-t-3xl md:rounded-3xl border border-[#E5E7EB] flex flex-col overflow-hidden"
-              style={{
-                boxShadow: "var(--shadow-float)",
-                maxHeight: "92vh",
-                height: "92vh",
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Top bar */}
-              <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-[#E5E7EB] flex-shrink-0">
-                <button
-                  onClick={handleBack}
-                  className="w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#374151] hover:bg-[#E5E7EB] transition-colors"
-                  aria-label={canGoBack ? "Geri" : "Kapat"}
-                >
-                  <span className="material-symbols-outlined text-[20px]">
-                    {canGoBack ? "arrow_back" : "close"}
-                  </span>
-                </button>
-                <p className="font-sans text-[10px] uppercase tracking-[0.15em] text-[#9CA3AF]">
-                  {scope === "movies" ? "Film Detayı" : "Dizi Detayı"}
-                  {stack.length > 1 && (
-                    <span className="ml-1.5 text-[#D1D5DB]">· {stack.length}</span>
-                  )}
-                </p>
-                <button
-                  onClick={onClose}
-                  className="w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#374151] hover:bg-[#E5E7EB] transition-colors"
-                  aria-label="Kapat"
-                >
-                  <span className="material-symbols-outlined text-[20px]">close</span>
-                </button>
-              </div>
+              key="fds-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22 }}
+              className="fixed inset-0 bg-black/55 backdrop-blur-sm z-[60]"
+              onClick={onClose}
+            />
+            <div className="fixed inset-0 z-[61] pointer-events-none flex items-end justify-center md:items-center">
+              <m.div
+                key="fds-sheet"
+                initial={{ y: "100%", opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: "100%", opacity: 0 }}
+                transition={{ type: "spring", stiffness: 320, damping: 32 }}
+                className="pointer-events-auto w-full max-w-[30rem] bg-white rounded-t-3xl md:rounded-3xl border border-[#E5E7EB] flex flex-col overflow-hidden"
+                style={{
+                  boxShadow: "var(--shadow-float)",
+                  maxHeight: "92vh",
+                  height: "92vh",
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Top bar */}
+                <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-[#E5E7EB] flex-shrink-0">
+                  <button
+                    onClick={handleBack}
+                    className="w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#374151] hover:bg-[#E5E7EB] transition-colors"
+                    aria-label={canGoBack ? "Geri" : "Kapat"}
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      {canGoBack ? "arrow_back" : "close"}
+                    </span>
+                  </button>
+                  <p className="font-sans text-[10px] uppercase tracking-[0.15em] text-[#9CA3AF]">
+                    {scope === "movies" ? "Film Detayı" : "Dizi Detayı"}
+                    {stack.length > 1 && (
+                      <span className="ml-1.5 text-[#D1D5DB]">· {stack.length}</span>
+                    )}
+                  </p>
+                  <button
+                    onClick={onClose}
+                    className="w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#374151] hover:bg-[#E5E7EB] transition-colors"
+                    aria-label="Kapat"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">close</span>
+                  </button>
+                </div>
 
-              {/* Body */}
-              <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden">
-                <FilmDetailContent
-                  key={`${scope}-${current.tmdbId}`}
-                  scope={scope}
-                  item={current}
-                  discoverActions={stack.length === 1 ? discoverActions : undefined}
-                  onPushSimilar={handlePushSimilar}
-                  onClose={onClose}
-                />
-              </div>
-            </m.div>
-          </div>
-        </>
-      )}
-    </AnimatePresence>
-  );
+                {/* Body */}
+                <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden">
+                  <FilmDetailContent
+                    key={`${scope}-${current.tmdbId}`}
+                    scope={scope}
+                    item={current}
+                    discoverActions={stack.length === 1 ? discoverActions : undefined}
+                    onPushSimilar={handlePushSimilar}
+                    onClose={onClose}
+                  />
+                </div>
+              </m.div>
+            </div>
+          </>
+        )}
+      </AnimatePresence>
+    );
+  } catch (err) {
+    console.error("[FilmDetailSheet] Outer render error:", err);
+    return null;
+  }
 }
 
 // ─── Inner content (re-mounts per stack item via key) ─────────────────────────
@@ -314,261 +319,279 @@ function FilmDetailContent({
   const displayOverview = details?.overview || item.overview || libraryItem?.overview || "";
   const displayRating = details?.voteAverage ?? 0;
 
-  return (
-    <div className="flex flex-col gap-5 px-5 pt-5 pb-8">
-      {/* Hero: poster + IMDb */}
-      <div className="flex flex-col items-center gap-3">
-        <div
-          className="relative w-[150px] aspect-[2/3] rounded-2xl overflow-hidden bg-[#F1F5F9]"
-          style={{ boxShadow: "var(--shadow-float)" }}
-        >
-          {displayPoster ? (
-            <img src={displayPoster} alt={item.title} className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-[#9CA3AF] text-[11px] p-3 text-center">
-              {item.title}
-            </div>
-          )}
-          {displayRating > 0 && (
-            <div className="absolute top-2 right-2 bg-gradient-to-br from-amber-400 to-amber-500 px-2 py-1 rounded-lg shadow-md flex items-center gap-1">
-              <span
-                className="material-symbols-outlined text-white text-[12px]"
-                style={{ fontVariationSettings: "'FILL' 1" }}
-              >
-                star
-              </span>
-              <span className="font-sans text-[11px] font-bold text-white">
-                {displayRating.toFixed(1)}
-              </span>
-            </div>
-          )}
-          {libraryItem?.rating && libraryItem.status === "completed" && (
-            <div className="absolute bottom-2 left-2 bg-emerald-500 px-2 py-1 rounded-lg shadow-md">
-              <span className="font-sans text-[10px] font-bold text-white">
-                Senin: {libraryItem.rating}/10
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="text-center px-2">
-          <h2 className="font-sans text-[20px] font-bold text-[#111827] leading-tight">
-            {item.title}
-          </h2>
-          <div className="flex items-center justify-center gap-2 mt-1 text-[11px] font-sans text-[#6B7280] flex-wrap">
-            {displayYear && <span>{displayYear}</span>}
-            {details?.runtime ? (
-              <>
-                <span className="w-1 h-1 rounded-full bg-[#D1D5DB]" />
-                <span>{details.runtime} dk</span>
-              </>
-            ) : null}
-            {scope === "series" && details?.numberOfSeasons ? (
-              <>
-                <span className="w-1 h-1 rounded-full bg-[#D1D5DB]" />
-                <span>{details.numberOfSeasons} sezon</span>
-              </>
-            ) : null}
-            {details?.voteCount ? (
-              <>
-                <span className="w-1 h-1 rounded-full bg-[#D1D5DB]" />
-                <span>{details.voteCount.toLocaleString("tr-TR")} oy</span>
-              </>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      {/* Action row */}
-      <ActionRow
-        scope={scope}
-        item={item}
-        libraryItem={libraryItem}
-        discoverActions={discoverActions}
-        onAfterAction={onClose}
-      />
-
-      {/* DNA card (if library item has DNA) */}
-      {libraryItem?.dna && (
-        <div>
-          <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-2">
-            Film DNA
-          </p>
-          <DnaInsightCard
-            dna={libraryItem.dna}
-            type={scope === "movies" ? "movie" : "series"}
-            title="DNA Detayı"
-            compact
-          />
-        </div>
-      )}
-
-      {/* Director + cast */}
-      {(details?.director || (details?.cast.length ?? 0) > 0) && (
-        <div className="flex flex-col gap-3">
-          {details?.director && (
-            <div>
-              <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-1">
-                {scope === "movies" ? "Yönetmen" : "Yaratıcı"}
-              </p>
-              <p className="font-sans text-[13px] text-[#111827] font-medium">
-                {details.director}
-              </p>
-            </div>
-          )}
-          {details && details.cast.length > 0 && (
-            <div>
-              <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-2">
-                Başroller
-              </p>
-              <div className="flex gap-3 overflow-x-auto [&::-webkit-scrollbar]:hidden -mx-1 px-1 pb-1">
-                {details.cast.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex-shrink-0 flex flex-col items-center gap-1 w-[64px]"
-                    title={c.character || c.name}
-                  >
-                    {c.profilePath ? (
-                      <img
-                        src={c.profilePath}
-                        alt={c.name}
-                        className="w-14 h-14 rounded-full object-cover bg-[#F1F5F9]"
-                      />
-                    ) : (
-                      <div className="w-14 h-14 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#9CA3AF] text-[11px] font-medium">
-                        {c.name
-                          .split(" ")
-                          .map((w) => w[0])
-                          .join("")
-                          .slice(0, 2)
-                          .toUpperCase()}
-                      </div>
-                    )}
-                    <p className="font-sans text-[10px] text-[#374151] font-medium text-center leading-tight line-clamp-2">
-                      {c.name}
-                    </p>
-                  </div>
-                ))}
+  try {
+    return (
+      <div className="flex flex-col gap-5 px-5 pt-5 pb-8">
+        {/* Hero: poster + IMDb */}
+        <div className="flex flex-col items-center gap-3">
+          <div
+            className="relative w-[150px] aspect-[2/3] rounded-2xl overflow-hidden bg-[#F1F5F9]"
+            style={{ boxShadow: "var(--shadow-float)" }}
+          >
+            {displayPoster ? (
+              <img src={displayPoster} alt={item.title} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-[#9CA3AF] text-[11px] p-3 text-center">
+                {item.title}
               </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Genres */}
-      {details && details.genres.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {details.genres.map((g) => (
-            <span
-              key={g}
-              className="px-2.5 py-1 rounded-full bg-[#F1F5F9] border border-[#E5E7EB] text-[10px] text-[#374151] font-sans"
-            >
-              {g}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Overview */}
-      {displayOverview && (
-        <div>
-          <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-2">
-            Özet
-          </p>
-          <p className="font-sans text-[12px] text-[#374151] leading-relaxed whitespace-pre-line">
-            {displayOverview}
-          </p>
-        </div>
-      )}
-
-      {/* IMDb deep link */}
-      {details?.imdbId && (
-        <a
-          href={`https://www.imdb.com/title/${details.imdbId}/`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F8F9FA] transition-colors"
-        >
-          <span className="font-sans text-[10px] font-bold text-[#F5C518]">IMDb</span>
-          <span className="font-sans text-[10px] text-[#6B7280]">sayfasında aç</span>
-          <span className="material-symbols-outlined text-[12px] text-[#9CA3AF]">
-            open_in_new
-          </span>
-        </a>
-      )}
-
-      {/* Loading placeholder for details */}
-      {detailsLoading && !details && (
-        <div className="flex justify-center py-4">
-          <span className="material-symbols-outlined text-[#9CA3AF] animate-spin text-[20px]">
-            progress_activity
-          </span>
-        </div>
-      )}
-
-      {/* Similar films */}
-      <div className="pt-4 border-t border-[#E5E7EB]">
-        <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-3">
-          Benzer {scope === "movies" ? "Filmler" : "Diziler"}
-        </p>
-        {similarLoading ? (
-          <div className="grid grid-cols-4 gap-2">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <div
-                key={i}
-                className="aspect-[2/3] rounded-lg bg-[#F1F5F9] animate-pulse"
-              />
-            ))}
+            )}
+            {displayRating > 0 && (
+              <div className="absolute top-2 right-2 bg-gradient-to-br from-amber-400 to-amber-500 px-2 py-1 rounded-lg shadow-md flex items-center gap-1">
+                <span
+                  className="material-symbols-outlined text-white text-[12px]"
+                  style={{ fontVariationSettings: "'FILL' 1" }}
+                >
+                  star
+                </span>
+                <span className="font-sans text-[11px] font-bold text-white">
+                  {displayRating.toFixed(1)}
+                </span>
+              </div>
+            )}
+            {libraryItem?.rating && libraryItem.status === "completed" && (
+              <div className="absolute bottom-2 left-2 bg-emerald-500 px-2 py-1 rounded-lg shadow-md">
+                <span className="font-sans text-[10px] font-bold text-white">
+                  Senin: {libraryItem.rating}/10
+                </span>
+              </div>
+            )}
           </div>
-        ) : similar.length === 0 ? (
-          <p className="font-sans text-[11px] text-[#9CA3AF] py-2 text-center">
-            Benzer içerik bulunamadı.
-          </p>
-        ) : (
-          <div className="grid grid-cols-4 gap-2">
-            {similar.map((s) => (
-              <button
-                key={s.tmdbId}
-                onClick={() => onPushSimilar(s)}
-                className="group relative rounded-lg overflow-hidden bg-[#F1F5F9] aspect-[2/3]"
-                aria-label={`${s.title} detaylarını aç`}
-              >
-                {s.posterUrl ? (
-                  <img
-                    src={s.posterUrl}
-                    alt={s.title}
-                    loading="lazy"
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center text-[#9CA3AF] text-[9px] p-1 text-center">
-                    {s.title}
-                  </div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="absolute inset-x-0 bottom-0 p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <p className="text-[8px] text-white font-medium line-clamp-2 leading-tight">
-                    {s.title}
-                  </p>
-                </div>
-                {s.vote_average > 0 && (
-                  <div className="absolute top-1 right-1 bg-black/55 backdrop-blur-sm px-1 py-0.5 rounded text-[8px] text-white font-semibold flex items-center gap-0.5">
-                    <span
-                      className="material-symbols-outlined text-[8px]"
-                      style={{ fontVariationSettings: "'FILL' 1" }}
+
+          <div className="text-center px-2">
+            <h2 className="font-sans text-[20px] font-bold text-[#111827] leading-tight">
+              {item.title}
+            </h2>
+            <div className="flex items-center justify-center gap-2 mt-1 text-[11px] font-sans text-[#6B7280] flex-wrap">
+              {displayYear && <span>{displayYear}</span>}
+              {details?.runtime ? (
+                <>
+                  <span className="w-1 h-1 rounded-full bg-[#D1D5DB]" />
+                  <span>{details.runtime} dk</span>
+                </>
+              ) : null}
+              {scope === "series" && details?.numberOfSeasons ? (
+                <>
+                  <span className="w-1 h-1 rounded-full bg-[#D1D5DB]" />
+                  <span>{details.numberOfSeasons} sezon</span>
+                </>
+              ) : null}
+              {details?.voteCount ? (
+                <>
+                  <span className="w-1 h-1 rounded-full bg-[#D1D5DB]" />
+                  <span>{details.voteCount.toLocaleString("tr-TR")} oy</span>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        {/* Action row */}
+        <ActionRow
+          scope={scope}
+          item={item}
+          libraryItem={libraryItem}
+          discoverActions={discoverActions}
+          onAfterAction={onClose}
+        />
+
+        {/* DNA card (if library item has DNA) */}
+        {libraryItem?.dna && (
+          <div>
+            <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-2">
+              Film DNA
+            </p>
+            <DnaInsightCard
+              dna={libraryItem.dna}
+              type={scope === "movies" ? "movie" : "series"}
+              title="DNA Detayı"
+              compact
+            />
+          </div>
+        )}
+
+        {/* Director + cast */}
+        {(details?.director || (details?.cast.length ?? 0) > 0) && (
+          <div className="flex flex-col gap-3">
+            {details?.director && (
+              <div>
+                <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-1">
+                  {scope === "movies" ? "Yönetmen" : "Yaratıcı"}
+                </p>
+                <p className="font-sans text-[13px] text-[#111827] font-medium">
+                  {details.director}
+                </p>
+              </div>
+            )}
+            {details && details.cast.length > 0 && (
+              <div>
+                <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-2">
+                  Başroller
+                </p>
+                <div className="flex gap-3 overflow-x-auto [&::-webkit-scrollbar]:hidden -mx-1 px-1 pb-1">
+                  {details.cast.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex-shrink-0 flex flex-col items-center gap-1 w-[64px]"
+                      title={c.character || c.name}
                     >
-                      star
-                    </span>
-                    {s.vote_average.toFixed(1)}
-                  </div>
-                )}
-              </button>
+                      {c.profilePath ? (
+                        <img
+                          src={c.profilePath}
+                          alt={c.name}
+                          className="w-14 h-14 rounded-full object-cover bg-[#F1F5F9]"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#9CA3AF] text-[11px] font-medium">
+                          {c.name
+                            ? c.name
+                                .split(" ")
+                                .map((w) => w[0])
+                                .join("")
+                                .slice(0, 2)
+                                .toUpperCase()
+                            : "Cast"}
+                        </div>
+                      )}
+                      <p className="font-sans text-[10px] text-[#374151] font-medium text-center leading-tight line-clamp-2">
+                        {c.name}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Genres */}
+        {details && details.genres.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {details.genres.map((g) => (
+              <span
+                key={g}
+                className="px-2.5 py-1 rounded-full bg-[#F1F5F9] border border-[#E5E7EB] text-[10px] text-[#374151] font-sans"
+              >
+                {g}
+              </span>
             ))}
           </div>
         )}
+
+        {/* Overview */}
+        {displayOverview && (
+          <div>
+            <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-2">
+              Özet
+            </p>
+            <p className="font-sans text-[12px] text-[#374151] leading-relaxed whitespace-pre-line">
+              {displayOverview}
+            </p>
+          </div>
+        )}
+
+        {/* IMDb deep link */}
+        {details?.imdbId && (
+          <a
+            href={`https://www.imdb.com/title/${details.imdbId}/`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F8F9FA] transition-colors"
+          >
+            <span className="font-sans text-[10px] font-bold text-[#F5C518]">IMDb</span>
+            <span className="font-sans text-[10px] text-[#6B7280]">sayfasında aç</span>
+            <span className="material-symbols-outlined text-[12px] text-[#9CA3AF]">
+              open_in_new
+            </span>
+          </a>
+        )}
+
+        {/* Loading placeholder for details */}
+        {detailsLoading && !details && (
+          <div className="flex justify-center py-4">
+            <span className="material-symbols-outlined text-[#9CA3AF] animate-spin text-[20px]">
+              progress_activity
+            </span>
+          </div>
+        )}
+
+        {/* Similar films */}
+        <div className="pt-4 border-t border-[#E5E7EB]">
+          <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-3">
+            Benzer {scope === "movies" ? "Filmler" : "Diziler"}
+          </p>
+          {similarLoading ? (
+            <div className="grid grid-cols-4 gap-2">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <div
+                  key={i}
+                  className="aspect-[2/3] rounded-lg bg-[#F1F5F9] animate-pulse"
+                />
+              ))}
+            </div>
+          ) : similar.length === 0 ? (
+            <p className="font-sans text-[11px] text-[#9CA3AF] py-2 text-center">
+              Benzer içerik bulunamadı.
+            </p>
+          ) : (
+            <div className="grid grid-cols-4 gap-2">
+              {similar.map((s) => (
+                <button
+                  key={s.tmdbId}
+                  onClick={() => onPushSimilar(s)}
+                  className="group relative rounded-lg overflow-hidden bg-[#F1F5F9] aspect-[2/3]"
+                  aria-label={`${s.title} detaylarını aç`}
+                >
+                  {s.posterUrl ? (
+                    <img
+                      src={s.posterUrl}
+                      alt={s.title}
+                      loading="lazy"
+                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 flex items-center justify-center text-[#9CA3AF] text-[9px] p-1 text-center">
+                      {s.title}
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <div className="absolute inset-x-0 bottom-0 p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <p className="text-[8px] text-white font-medium line-clamp-2 leading-tight">
+                      {s.title}
+                    </p>
+                  </div>
+                  {s.vote_average > 0 && (
+                    <div className="absolute top-1 right-1 bg-black/55 backdrop-blur-sm px-1 py-0.5 rounded text-[8px] text-white font-semibold flex items-center gap-0.5">
+                      <span
+                        className="material-symbols-outlined text-[8px]"
+                        style={{ fontVariationSettings: "'FILL' 1" }}
+                      >
+                        star
+                      </span>
+                      {s.vote_average.toFixed(1)}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
-  );
+    );
+  } catch (err) {
+    console.error("[FilmDetailContent] Inner render error:", err);
+    return (
+      <div className="p-5 text-center flex flex-col gap-2">
+        <span className="material-symbols-outlined text-rose-500 text-[32px] mx-auto">error</span>
+        <p className="font-sans text-[13px] font-bold text-[#111827]">Bir hata oluştu</p>
+        <p className="font-sans text-[11px] text-[#6B7280] max-w-[280px] mx-auto leading-relaxed">
+          Detaylar yüklenirken bir render hatası oluştu. Lütfen konsol loglarını kontrol edin.
+        </p>
+        <p className="text-[10px] text-rose-600 bg-rose-50 border border-rose-100 rounded-lg p-2 font-mono whitespace-pre-wrap text-left mt-2">
+          {(err as Error)?.stack || String(err)}
+        </p>
+      </div>
+    );
+  }
 }
 
 // ─── Action row ───────────────────────────────────────────────────────────────

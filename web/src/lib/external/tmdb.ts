@@ -376,6 +376,64 @@ export async function getMovieCredits(tmdbId: number): Promise<TmdbMovieCredits>
   );
 }
 
+// GET /tv/{id}/credits + /tv/{id}/aggregate_credits → creators/cast for series
+// Dizilerde yönetmen yok; "creators" (created_by) + recurring cast'in en üstündekiler kullanılır.
+export async function getSeriesCredits(tmdbId: number): Promise<TmdbMovieCredits> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return { cast: [] };
+
+  if (isOpen('tmdb')) return { cast: [] };
+
+  return cacheOrFetch(
+    { source: "tmdb", key: `tv-credits:${tmdbId}`, ttlSeconds: 7 * 24 * 3600 },
+    async () => {
+      try {
+        const ok = await acquireSlot("tmdb", 3000);
+        if (!ok) return { cast: [] };
+
+        // /tv/{id} → created_by listesini almak için
+        const detailUrl = buildUrl(`/tv/${tmdbId}`, apiKey);
+        const creditsUrl = buildUrl(`/tv/${tmdbId}/credits`, apiKey);
+
+        const [detailRes, creditsRes] = await Promise.all([
+          fetch(detailUrl, { signal: AbortSignal.timeout(8000), next: { revalidate: 86400 } }),
+          fetch(creditsUrl, { signal: AbortSignal.timeout(8000), next: { revalidate: 86400 } }),
+        ]);
+
+        if (!detailRes.ok && !creditsRes.ok) {
+          recordFailure('tmdb');
+          return { cast: [] };
+        }
+
+        let creator: { id: number; name: string } | undefined;
+        if (detailRes.ok) {
+          const detail = (await detailRes.json()) as {
+            created_by?: Array<{ id: number; name: string }>;
+          };
+          const first = detail.created_by?.[0];
+          if (first?.id && first?.name) creator = { id: first.id, name: first.name };
+        }
+
+        let cast: TmdbCastMember[] = [];
+        if (creditsRes.ok) {
+          const data = (await creditsRes.json()) as TmdbCreditsRaw;
+          cast = (data.cast ?? [])
+            .slice()
+            .sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
+            .slice(0, 5)
+            .map((c) => ({ id: c.id, name: c.name }));
+        }
+
+        recordSuccess('tmdb');
+        return { director: creator, cast };
+      } catch {
+        recordFailure('tmdb');
+        return { cast: [] };
+      }
+    },
+  );
+}
+
 // GET /person/{id}/movie_credits → bir kişinin (yönetmen/oyuncu) tüm filmleri
 export async function getPersonMovieCredits(personId: number): Promise<TmdbPersonMovieCredit[]> {
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;

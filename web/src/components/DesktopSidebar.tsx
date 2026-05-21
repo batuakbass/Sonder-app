@@ -5,6 +5,7 @@ import type { Language } from "@/store/locales";
 import { m } from "framer-motion";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import { useAuthStore } from "@/store/useAuthStore";
+import { usePathname, useRouter } from "next/navigation";
 
 type Module = "ledger" | "focus" | "vault" | "curator";
 
@@ -70,6 +71,18 @@ export default function DesktopSidebar() {
   const user = useAuthStore((s) => s.user);
   const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle);
   const signOut = useAuthStore((s) => s.signOut);
+
+  const pathname = usePathname();
+  const router = useRouter();
+  const isOnProfile = pathname?.startsWith("/profile") ?? false;
+
+  const handleModuleClick = (key: Module) => {
+    setActiveModule(key);
+    // /profile gibi sub-route'tan modül tıklayınca ana shell'e dön
+    if (pathname && pathname !== "/") {
+      router.push("/");
+    }
+  };
 
   const userMeta = user?.user_metadata ?? {};
   const displayName: string =
@@ -149,19 +162,17 @@ export default function DesktopSidebar() {
           <SidebarItem
             key={mod.key}
             mod={mod}
-            isActive={activeModule === mod.key}
-            onClick={() => setActiveModule(mod.key)}
+            isActive={!isOnProfile && activeModule === mod.key}
+            onClick={() => handleModuleClick(mod.key)}
           />
         ))}
 
-        {/* Profil linki */}
-        <a
-          href="/profile?tab=movies"
-          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-left transition-colors duration-200 text-[#6B7280] hover:bg-[#F1F5F9] hover:text-[#111827]"
-        >
-          <span className="material-symbols-outlined text-[18px]">person</span>
-          <span className="font-sans text-[13px] font-medium tracking-wide">Profil</span>
-        </a>
+        {/* Profil — modüllerle aynı seviyede, kendi aktif state'i ile */}
+        <SidebarItem
+          mod={{ key: "profile", icon: "person", label: "Profil" }}
+          isActive={isOnProfile}
+          onClick={() => router.push("/profile?tab=movies")}
+        />
       </nav>
 
       {/* ── Birincil Eylem (FAB) ──────────────────────────── */}

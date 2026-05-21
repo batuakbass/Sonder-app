@@ -93,6 +93,19 @@ const withPWA = withPWAInit({
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   turbopack: {},
+  // 2026-05-21: next/image artık external src için remotePatterns gerektiriyor.
+  // Bu config eksikse `/movies/[tmdbId]` ve `/series/[tmdbId]` sayfaları
+  // TMDB poster/backdrop'larını render ederken hata atıyordu.
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "image.tmdb.org" },
+      { protocol: "https", hostname: "books.google.com" },
+      { protocol: "https", hostname: "i.scdn.co" },
+      { protocol: "https", hostname: "e-cdn-images.dzcdn.net" },
+      { protocol: "https", hostname: "api.dicebear.com" },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+    ],
+  },
 };
 
 export default withPWA(nextConfig);

@@ -82,10 +82,22 @@ export const libraryEnrichment = inngest.createFunction(
       // FIX 2026-05: event name "persons.recompute" → "person.signatures.recompute"
       // (computePersonSignaturesFn'in dinlediği isim). Eski isim hiç eşleşmediği
       // için library import sonrası director/actor affinity güncellenmiyordu.
+      // 2026-05-21: scope'u event'e dahil et. Movies importu → scope="movies"
+      // satırlarını günceller, series importu → scope="series" satırlarını
+      // günceller. Böylece profile Movies tab'i ve Series tab'i ayrı listeler
+      // gösterir.
       if (scope === "movies" || scope === "series") {
         await step.run("recompute-persons", async () => {
           const sbAdmin = getSupabaseAdmin();
-          const events: Array<{ name: "person.signatures.recompute"; data: { jobId: string; userId: string; personType: "director" | "actor" } }> = [];
+          const events: Array<{
+            name: "person.signatures.recompute";
+            data: {
+              jobId: string;
+              userId: string;
+              personType: "director" | "actor";
+              scope: "movies" | "series";
+            };
+          }> = [];
           for (const personType of ["director", "actor"] as const) {
             const jobId = randomUUID();
             if (sbAdmin) {
@@ -94,12 +106,12 @@ export const libraryEnrichment = inngest.createFunction(
                 user_id: userId,
                 kind: personType === "director" ? "person-sig-director" : "person-sig-actor",
                 status: "queued",
-                payload: { personType },
+                payload: { personType, scope },
               }).then(() => {}, () => {}); // best-effort
             }
             events.push({
               name: "person.signatures.recompute",
-              data: { jobId, userId, personType },
+              data: { jobId, userId, personType, scope },
             });
           }
           await inngest.send(events);

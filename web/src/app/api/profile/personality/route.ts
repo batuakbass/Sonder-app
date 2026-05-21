@@ -96,9 +96,27 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 10);
 
-  const prompt = `Sen psikolojik analizci ve sinema küratörüsün. Aşağıdaki kullanıcı profilinin sinema/dizi tercihlerinden onun nasıl bir izleyici olduğunu 4-5 akıcı Türkçe cümleyle çıkar.
+  // DNA değer yorumları — promptta açıklayıcı bağlam olarak kullanılır
+  const dnaInterpretation = [
+    typeof dna?.pacing === "number"
+      ? `Tempo ${dnaPacing}/10 (${dna.pacing >= 7 ? "hızlı/akışkan" : dna.pacing <= 4 ? "yavaş/meditatif" : "dengeli ritim"})`
+      : null,
+    typeof dna?.mood === "number"
+      ? `Ruh ${dnaMood}/10 (${dna.mood >= 7 ? "aydınlık/pozitif" : dna.mood <= 4 ? "karanlık/melankolik" : "nötr ton"})`
+      : null,
+    typeof dna?.complexity === "number"
+      ? `Karmaşıklık ${dnaComplexity}/10 (${dna.complexity >= 7 ? "katmanlı/zorlayıcı" : dna.complexity <= 4 ? "doğrudan/sade" : "ortalama derinlik"})`
+      : null,
+    typeof dna?.visuality === "number"
+      ? `Görsellik ${dnaVisuality}/10 (${dna.visuality >= 7 ? "sinematik/stilize" : dna.visuality <= 4 ? "minimalist/sade" : "ortalama görsellik"})`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-DNA: Tempo ${dnaPacing}/10 · Ruh ${dnaMood}/10 · Karmaşıklık ${dnaComplexity}/10 · Görsellik ${dnaVisuality}/10
+  const prompt = `Sen psikolojik analizci ve sinema küratörüsün. Aşağıdaki kullanıcı profilinden onun nasıl bir izleyici olduğunu 6-7 akıcı Türkçe cümleyle çıkar.
+
+DNA: ${dnaInterpretation || "henüz yetersiz"}
 
 SEVDİĞİ KANONİK TEMALAR (frekans sıralı, top 10):
 ${topThemes.map(([t, f]) => "- " + t + " (×" + Math.round(f) + ")").join("\n")}
@@ -117,9 +135,13 @@ EN BEĞENDİĞİ İÇERİKLER: ${profile.topRated
     .join(", ")}
 
 Çıktı KURALLAR:
-- 4-5 cümle, akıcı bir Türkçe paragraf
-- Klişeden kaçın ("sen melankoli seven biri" gibi düz cümleler yasak)
-- Spesifik gözlemler yap: "Hem Tarkovsky'nin yavaş anlatısını hem Nolan'ın katmanlı yapılarını seviyorsun" gibi
+- 6-7 cümle, akıcı bir Türkçe paragraf
+- İlk 3-4 cümle: kullanıcının izleme kişiliği — tema, yönetmen, içerik bazlı somut gözlemler
+- Son 2-3 cümle: DNA değerlerini DOĞRUDAN YORUMLA. Örnek:
+   "Karmaşıklık 7.2 ve görsellik 6.5 değerleri, senin doğrudan anlatımdan çok katman ve atmosfer arayan bir izleyici olduğunu söylüyor."
+   "Yüksek karmaşıklık + düşük tempo kombinasyonu, art-house ve slow cinema'ya açıksın demek."
+- Klişe yasak ("melankoli seven biri" gibi düz cümleler kullanma)
+- Spesifik gözlem yap: "Hem Tarkovsky'nin yavaş anlatısını hem Nolan'ın katmanlı yapılarını seviyorsun" gibi
 - Sonu pozitif/öngörülü bitir: "Bu profille kesinlikle X tarzı yeni keşifler senin için doğru olacak"
 - Markdown YAZMA. Sadece düz paragraf.`;
 
@@ -131,9 +153,10 @@ EN BEĞENDİĞİ İÇERİKLER: ${profile.topRated
     const raw = await callGemini(apiKey, prompt, {
       model: "flash",
       temperature: 0.7,
-      maxOutputTokens: 600,
+      maxOutputTokens: 1200,
       jsonMode: false,
       maxRetries: 2,
+      thinkingBudget: 0,
     });
     // Strip markdown if present
     statement = raw

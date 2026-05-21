@@ -7,7 +7,11 @@
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { userCentroidUniversalCached } from "@/lib/cache/centroidCache";
-import { getUserTopPersons } from "@/lib/recommender/personSignature";
+import {
+  getUserTopPersons,
+  type AffinityScope,
+  type PersonAffinity,
+} from "@/lib/recommender/personSignature";
 import { findCrossDomainNeighbors } from "@/lib/recommender/crossDomain";
 import { getTmdbPersonDetail } from "@/lib/external/tmdb";
 import { computeLetterboxdStats } from "@/lib/profile/letterboxdStats";
@@ -34,6 +38,13 @@ export interface PersonEntry {
   avatar?: string | null;
   affinityScore: number;
   workCount: number;
+  /**
+   * Cross-domain örtüşme durumu (sadece scope="cross-domain" aggregate'inde dolar).
+   *   - "movies": yalnız filmlerde
+   *   - "series": yalnız dizilerde
+   *   - "both"  : hem film hem dizide — overlap rozeti
+   */
+  overlap?: "movies" | "series" | "both";
 }
 
 export interface CrossDomainBridgeEntry {
@@ -101,7 +112,12 @@ function extractDominantTags(dna: UniversalDna | null): DominantTags {
 // veya TMDB person endpoint'inden çekilir. Eksikse "#extId" gösterilir.
 
 async function enrichPersonsWithNameAndAvatar(
-  persons: { extId: string; affinityScore: number; interactionCount: number }[],
+  persons: {
+    extId: string;
+    affinityScore: number;
+    interactionCount: number;
+    overlap?: "movies" | "series" | "both";
+  }[],
   personType: "director" | "actor",
 ): Promise<PersonEntry[]> {
   if (persons.length === 0) return [];
@@ -160,6 +176,7 @@ async function enrichPersonsWithNameAndAvatar(
         avatar,
         affinityScore: p.affinityScore,
         workCount: p.interactionCount,
+        overlap: p.overlap,
       };
     }),
   );
@@ -217,6 +234,60 @@ async function computeCrossDomainBridges(
 
 // ── Main compute function ─────────────────────────────────────────────────────
 
+/**
+ * 2026-05-21: `getUserTopPersons` artık scope kabul ediyor.
+ *   - ProfileScope "movies" → AffinityScope "movies"
+ *   - ProfileScope "series" → AffinityScope "series"
+ *   - ProfileScope "music"  → AffinityScope "music"
+ *   - ProfileScope "cross-domain" → undefined (tüm scope'lar birleştirilir +
+ *     overlap rozeti hesaplanır; aşağıda mergePersonsCrossDomain ile)
+ */
+function affinityScopeFor(scope: ProfileScope): AffinityScope | undefined {
+  if (scope === "movies") return "movies";
+  if (scope === "series") return "series";
+  if (scope === "music") return "music";
+  return undefined; // cross-domain → tüm scope'lar
+}
+
+/**
+ * Movie + series scope'undaki affinity satırlarını birleştirir.
+ * Hem filmlerde hem dizilerde geçen kişiler için affinity skorları toplanır,
+ * `overlap` "both" damgası vurulur. Sadece bir scope'ta geçenler "movies" veya
+ * "series" damgası alır. Cross-domain tab'i bu çıktıyı kullanır.
+ */
+async function mergePersonsCrossDomain(
+  userId: string,
+  personType: "director" | "actor",
+  limit: number,
+): Promise<PersonAffinity[]> {
+  const [movies, series] = await Promise.all([
+    getUserTopPersons(userId, personType, 50, "movies"),
+    getUserTopPersons(userId, personType, 50, "series"),
+  ]);
+  const byId = new Map<string, PersonAffinity & { overlap: "movies" | "series" | "both" }>();
+  for (const p of movies) {
+    byId.set(p.extId, { ...p, overlap: "movies" });
+  }
+  for (const p of series) {
+    const existing = byId.get(p.extId);
+    if (existing) {
+      existing.affinityScore += p.affinityScore;
+      existing.interactionCount += p.interactionCount;
+      existing.overlap = "both";
+    } else {
+      byId.set(p.extId, { ...p, overlap: "series" });
+    }
+  }
+  // Önce "both" olanları (örtüşme), sonra affinity'ye göre
+  return Array.from(byId.values())
+    .sort((a, b) => {
+      if (a.overlap === "both" && b.overlap !== "both") return -1;
+      if (b.overlap === "both" && a.overlap !== "both") return 1;
+      return b.affinityScore - a.affinityScore;
+    })
+    .slice(0, limit);
+}
+
 export async function computeAggregate(
   userId: string,
   scope: ProfileScope
@@ -224,12 +295,26 @@ export async function computeAggregate(
   const failures: string[] = [];
   let partial = false;
 
+  const affinityScope = affinityScopeFor(scope);
+
   // 1. Parallel jobs with timeout
   const [dnaResult, directorsResult, actorsResult, letterboxdResult, crossDomainResult] =
     await Promise.allSettled([
       withTimeout(userCentroidUniversalCached(userId, scope), 8000, null),
-      withTimeout(getUserTopPersons(userId, "director", 8), 8000, []),
-      withTimeout(getUserTopPersons(userId, "actor", 8), 8000, []),
+      withTimeout(
+        scope === "cross-domain"
+          ? mergePersonsCrossDomain(userId, "director", 8)
+          : getUserTopPersons(userId, "director", 8, affinityScope),
+        8000,
+        [],
+      ),
+      withTimeout(
+        scope === "cross-domain"
+          ? mergePersonsCrossDomain(userId, "actor", 8)
+          : getUserTopPersons(userId, "actor", 8, affinityScope),
+        8000,
+        [],
+      ),
       withTimeout(
         scope === "movies" || scope === "cross-domain"
           ? computeLetterboxdStats(userId)

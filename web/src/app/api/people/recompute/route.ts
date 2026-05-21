@@ -7,6 +7,8 @@ import type { PersonType } from "@/lib/recommender/personSignature";
 
 type Body = {
   personType: "director" | "artist" | "actor";
+  /** 2026-05-21: hangi domain'den hesaplanacak. Movies / series / music. */
+  scope?: "movies" | "series" | "music";
 };
 
 export async function POST(request: NextRequest) {
@@ -28,6 +30,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Scope normalize — artist için music, diğerleri için movies/series serbest.
+  const scope: "movies" | "series" | "music" =
+    personType === "artist"
+      ? "music"
+      : body.scope === "series"
+        ? "series"
+        : "movies";
+
   const sb = getSupabaseAdmin();
   if (!sb) return NextResponse.json({ error: "Job sistemi devre dışı." }, { status: 503 });
 
@@ -44,7 +54,7 @@ export async function POST(request: NextRequest) {
     user_id: user.id,
     kind,
     status: "queued",
-    payload: { personType },
+    payload: { personType, scope },
   });
   if (error) return NextResponse.json({ error: "Job oluşturulamadı." }, { status: 500 });
 
@@ -54,8 +64,9 @@ export async function POST(request: NextRequest) {
       jobId,
       userId: user.id,
       personType: personType as PersonType,
+      scope,
     },
   });
 
-  return NextResponse.json({ jobId, status: "queued" }, { status: 202 });
+  return NextResponse.json({ jobId, status: "queued", scope }, { status: 202 });
 }

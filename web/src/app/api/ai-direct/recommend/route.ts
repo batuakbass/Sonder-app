@@ -259,6 +259,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       userMsg = "AI kullanım kotası doldu. Lütfen daha sonra tekrar deneyin.";
     } else if (msg.includes("CIRCUIT_OPEN")) {
       userMsg = "AI servisi geçici olarak devre dışı. 1 dakika sonra tekrar deneyin.";
+    } else if (msg.includes("MAX_TOKENS")) {
+      userMsg = "AI cevabı tokenleri tüketti. Daha kısa bir prompt deneyin veya 'Derin Mod'a alıp tekrar deneyin.";
+    } else if (msg.includes("EMPTY_RESPONSE")) {
+      userMsg = "AI boş cevap döndü. Promptunuzu biraz daha açıklayıcı yazıp tekrar deneyin.";
     } else if (msg.includes("NETWORK") || msg.includes("TIMEOUT") || msg.includes("timeout")) {
       userMsg = "AI yanıt süresi aşıldı. Lütfen tekrar deneyin.";
     }

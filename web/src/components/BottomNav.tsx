@@ -2,6 +2,7 @@
 
 import { useStore } from "@/store/useStore";
 import { m } from "framer-motion";
+import { usePathname, useRouter } from "next/navigation";
 
 type Module = "ledger" | "focus" | "vault" | "curator";
 
@@ -30,6 +31,17 @@ export default function BottomNav() {
     t,
   } = useStore();
 
+  const pathname = usePathname();
+  const router = useRouter();
+  const isOnProfile = pathname?.startsWith("/profile") ?? false;
+
+  const goToModule = (key: Module) => {
+    setActiveModule(key);
+    if (pathname && pathname !== "/") router.push("/");
+  };
+
+  const goToProfile = () => router.push("/profile?tab=movies");
+
   const handleFAB = () => {
     switch (activeModule) {
       case "ledger": setIsEntryModalOpen(true); break;
@@ -52,14 +64,14 @@ export default function BottomNav() {
 
         {/* İlk iki sekme */}
         {moduleConfig.slice(0, 2).map((mod) => {
-          const isActive = activeModule === mod.key;
+          const isActive = !isOnProfile && activeModule === mod.key;
           return (
             <m.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               transition={{ type: "spring", stiffness: 400, damping: 25 }}
               key={mod.key}
-              onClick={() => setActiveModule(mod.key)}
+              onClick={() => goToModule(mod.key)}
               className="flex flex-col items-center justify-center w-16 pt-1.5 relative"
               style={{ color: isActive ? "#111827" : "#6B7280" }}
             >
@@ -110,14 +122,14 @@ export default function BottomNav() {
 
         {/* Son iki sekme */}
         {moduleConfig.slice(2, 4).map((mod) => {
-          const isActive = activeModule === mod.key;
+          const isActive = !isOnProfile && activeModule === mod.key;
           return (
             <m.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               transition={{ type: "spring", stiffness: 400, damping: 25 }}
               key={mod.key}
-              onClick={() => setActiveModule(mod.key)}
+              onClick={() => goToModule(mod.key)}
               className="flex flex-col items-center justify-center w-16 pt-1.5 relative"
               style={{ color: isActive ? "#111827" : "#6B7280" }}
             >
@@ -144,6 +156,34 @@ export default function BottomNav() {
             </m.button>
           );
         })}
+
+        {/* Profil sekmesi — ayrı tab */}
+        <m.button
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          transition={{ type: "spring", stiffness: 400, damping: 25 }}
+          onClick={goToProfile}
+          className="flex flex-col items-center justify-center w-14 pt-1.5 relative"
+          style={{ color: isOnProfile ? "#111827" : "#6B7280" }}
+        >
+          {isOnProfile && (
+            <m.div
+              layoutId="bottom-nav-active"
+              className="absolute -top-3 w-5 h-[2px] rounded-full"
+              style={{ backgroundColor: "#111827" }}
+            />
+          )}
+          <span
+            className={`material-symbols-outlined text-xl mb-1 transition-colors duration-200 ${
+              isOnProfile ? "icon-filled text-[#111827]" : ""
+            }`}
+          >
+            person
+          </span>
+          <span className="font-sans text-[8px] font-medium tracking-[0.12em] uppercase">
+            Profil
+          </span>
+        </m.button>
       </div>
     </m.nav>
   );

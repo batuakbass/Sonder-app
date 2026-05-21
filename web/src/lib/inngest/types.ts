@@ -16,6 +16,14 @@ export interface PersonSignaturesRecomputePayload {
   jobId: string;
   userId: string;
   personType: "director" | "artist" | "actor";
+  /**
+   * 2026-05-21: hangi domain'den affinity hesaplanacağı.
+   *   - "movies" (varsayılan): movies tablosundan
+   *   - "series": series tablosundan (creators + cast)
+   *   - "music": Spotify path (artist için)
+   * Eski payload'larda yoksa "movies" kabul edilir → geriye dönük uyumlu.
+   */
+  scope?: "movies" | "series" | "music";
 }
 
 export interface EmbedItemPayload {

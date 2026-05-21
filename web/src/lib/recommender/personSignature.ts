@@ -203,6 +203,17 @@ export async function getPersonSignature(
 }
 
 /**
+ * Affinity scope — kullanıcının bir person'la olan ilişkisi hangi domainden geliyor.
+ *   - "movies"  : yalnız film izlemelerinden hesaplanmış
+ *   - "series"  : yalnız dizi izlemelerinden hesaplanmış
+ *   - "music"   : Spotify top-artist sıralamasından
+ *
+ * 2026-05-21 migrasyonu ile user_person_affinity tablosuna `scope` kolonu eklendi.
+ * Mevcut tüm satırlar (eski veri) default 'movies' ile damgalanır.
+ */
+export type AffinityScope = "movies" | "series" | "music";
+
+/**
  * Bir kullanıcının bir person ile affinity'sini güncelle.
  * Affinity = kullanıcının bu person'ın eserleriyle ne kadar etkileştiği (rating × count).
  */
@@ -211,7 +222,8 @@ export async function updateUserPersonAffinity(
   personType: PersonType,
   extId: string,
   affinityScore: number,
-  interactionCount: number
+  interactionCount: number,
+  scope: AffinityScope = "movies",
 ): Promise<boolean> {
   const sb = getSupabaseAdmin();
   if (!sb) return false;
@@ -220,6 +232,7 @@ export async function updateUserPersonAffinity(
       user_id: userId,
       person_type: personType,
       ext_id: extId,
+      scope,
       affinity_score: affinityScore,
       interaction_count: interactionCount,
       updated_at: new Date().toISOString(),
@@ -232,10 +245,15 @@ export async function updateUserPersonAffinity(
 
 // ── W13.1: getUserTopPersons LRU cache ──────────────────────────────────────
 
-export type PersonAffinity = { extId: string; affinityScore: number; interactionCount: number };
+export type PersonAffinity = {
+  extId: string;
+  affinityScore: number;
+  interactionCount: number;
+  scope?: AffinityScope;
+};
 
 // In-memory LRU: 100 entry, 10 dakika TTL
-// Key: `${userId}:${personType}:${limit}`
+// Key: `${userId}:${personType}:${scope ?? "all"}:${limit}`
 // Cache insertion-ordered Map — oldest entries first (eviction).
 const personCache = new Map<string, { data: PersonAffinity[]; at: number }>();
 const PERSON_CACHE_MAX = 100;
@@ -262,15 +280,20 @@ export async function _getUserTopPersonsImpl(
   userId: string,
   personType: PersonType,
   limit: number,
+  scope?: AffinityScope,
 ): Promise<PersonAffinity[]> {
   const sb = getSupabaseAdmin();
   if (!sb) return [];
   try {
-    const { data, error } = await sb
+    let query = sb
       .from("user_person_affinity")
-      .select("ext_id, affinity_score, interaction_count")
+      .select("ext_id, affinity_score, interaction_count, scope")
       .eq("user_id", userId)
-      .eq("person_type", personType)
+      .eq("person_type", personType);
+    if (scope) {
+      query = query.eq("scope", scope);
+    }
+    const { data, error } = await query
       .order("affinity_score", { ascending: false })
       .order("interaction_count", { ascending: false }) // tie-breaker: çok izlenen director önce
       .limit(limit);
@@ -279,6 +302,7 @@ export async function _getUserTopPersonsImpl(
       extId: d.ext_id,
       affinityScore: d.affinity_score,
       interactionCount: d.interaction_count,
+      scope: (d.scope as AffinityScope | undefined) ?? "movies",
     }));
   } catch {
     return [];
@@ -288,14 +312,19 @@ export async function _getUserTopPersonsImpl(
 /** Kullanıcının top N person'ını affinity'ye göre döner (örn: top 20 yönetmen).
  *
  * W13.1: In-memory LRU cache (100 entry, 10 dk TTL) — cache hit'te DB sorgusu atlanır.
- * Invalidation: invalidatePersonCache(userId) — Wave 9'da rateMovie/rateSeries'e eklenecek.
+ * 2026-05-21: scope parametresi eklendi — movies vs series ayrımı.
+ *   scope=undefined  → tüm scope'lar (geriye dönük uyumluluk: discover pipeline gibi yerlerde)
+ *   scope="movies"   → sadece film-türevli affinity
+ *   scope="series"   → sadece dizi-türevli affinity
+ * Invalidation: invalidatePersonCache(userId) — rate sonrası çağrılır.
  */
 export async function getUserTopPersons(
   userId: string,
   personType: PersonType,
   limit: number = 20,
+  scope?: AffinityScope,
 ): Promise<PersonAffinity[]> {
-  const key = `${userId}:${personType}:${limit}`;
+  const key = `${userId}:${personType}:${scope ?? "all"}:${limit}`;
 
   // Cache hit kontrolü
   const hit = personCache.get(key);
@@ -307,7 +336,7 @@ export async function getUserTopPersons(
   }
 
   // Cache miss → DB sorgusu
-  const data = await _getUserTopPersonsImpl(userId, personType, limit);
+  const data = await _getUserTopPersonsImpl(userId, personType, limit, scope);
 
   // Kapasite kontrolü
   if (personCache.size >= PERSON_CACHE_MAX && !personCache.has(key)) {

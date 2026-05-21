@@ -217,11 +217,11 @@ function SeriesCard({ item, onDetail }: { item: SeriesItem; onDetail?: (item: Se
         </m.div>
       )}
 
-      {/* Dizi Detayı button — visible on hover */}
+      {/* Dizi Detayı button — daima görünür */}
       {!expanded && onDetail && (
         <button
           onClick={(e) => { e.stopPropagation(); onDetail(item); }}
-          className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+          className="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-sm flex items-center justify-center transition-transform z-20 hover:scale-110 active:scale-95"
           aria-label="Dizi detayı"
           title="Dizi detayı"
         >

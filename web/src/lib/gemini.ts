@@ -23,7 +23,15 @@ interface GeminiOptions {
   maxRetries?: number;
   /** Model seçimi (default: "flash-lite") */
   model?: GeminiModel;
-  /** Eski compat — artık kullanılmıyor */
+  /**
+   * Thinking token bütçesi. Gemini 2.5 Flash varsayılan olarak thinking ile gelir;
+   * thinkingBudget tokens, maxOutputTokens'tan tüketilir → cevap boş kalabilir.
+   *
+   * Değerler:
+   *  -  0 → thinking devre dışı (Flash için önerilen, lite için no-op)
+   *  - >0 → spesifik thinking bütçesi
+   *  - undefined → modelin varsayılanı (Flash için ~thinkingBudget bilinmez)
+   */
   thinkingBudget?: number;
   /** true → responseMimeType: "application/json" ekler */
   jsonMode?: boolean;
@@ -95,8 +103,15 @@ export async function callGemini(
     jsonMode = false,
   } = options;
 
-  // thinkingBudget artık kullanılmıyor — compat için kabul edilip ignore ediliyor
-  void options.thinkingBudget;
+  // Flash → varsayılan olarak thinking KAPALI (token erimesin).
+  // Çağıran açıkça thinkingBudget veriyorsa onu kullan.
+  // Lite zaten thinking yapmaz → API alanı eklemiyoruz.
+  const thinkingBudget: number | undefined =
+    typeof options.thinkingBudget === "number"
+      ? options.thinkingBudget
+      : model === "flash"
+        ? 0
+        : undefined;
 
   const modelId = MODEL_MAP[model];
 
@@ -116,6 +131,10 @@ export async function callGemini(
     temperature,
     maxOutputTokens,
     ...(jsonMode ? { responseMimeType: "application/json" } : {}),
+    // Flash thinking token erimesini engellemek için thinkingConfig
+    ...(typeof thinkingBudget === "number"
+      ? { thinkingConfig: { thinkingBudget } }
+      : {}),
   };
 
   const body = JSON.stringify({
@@ -147,11 +166,27 @@ export async function callGemini(
     if (res.ok) {
       const data = await res.json();
       const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const finishReason: string = data?.candidates?.[0]?.finishReason || "";
       if (text.trim()) {
         recordOutcome(modelId, true);
         return text;
       }
       recordOutcome(modelId, false);
+
+      // finishReason "MAX_TOKENS" → thinking veya cevap tokenleri tükendi.
+      // Flash modelinde thinking varsayılan açık olduğundan sık karşılaşılır.
+      // Bir kez retry hakkı varsa thinking'i kapatıp tekrar dene.
+      if (finishReason === "MAX_TOKENS") {
+        if (attempt < maxRetries && thinkingBudget !== 0) {
+          console.warn(`[Gemini/${modelId}] MAX_TOKENS — thinking kapatılarak retry`);
+          return callGemini(apiKey, prompt, {
+            ...options,
+            thinkingBudget: 0,
+            maxRetries: maxRetries - attempt - 1,
+          });
+        }
+        throw new Error(`GEMINI_MAX_TOKENS:${modelId}`);
+      }
       throw new Error("GEMINI_EMPTY_RESPONSE");
     }
 

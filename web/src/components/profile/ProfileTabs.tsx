@@ -28,8 +28,22 @@ interface ProfileData {
   failures?: string[];
   aggregateDna: unknown;
   radarAxes: Record<string, number> | null;
-  topDirectors: Array<{ extId: string; name: string; avatar?: string | null; affinityScore: number; workCount: number }>;
-  topActors: Array<{ extId: string; name: string; avatar?: string | null; affinityScore: number; workCount: number }>;
+  topDirectors: Array<{
+    extId: string;
+    name: string;
+    avatar?: string | null;
+    affinityScore: number;
+    workCount: number;
+    overlap?: "movies" | "series" | "both";
+  }>;
+  topActors: Array<{
+    extId: string;
+    name: string;
+    avatar?: string | null;
+    affinityScore: number;
+    workCount: number;
+    overlap?: "movies" | "series" | "both";
+  }>;
   letterboxdStats: { totalRatings: number; avgRating: number; topGenres: string[]; decadeDistribution: Record<string, number> } | null;
   crossDomainBridges: Array<{ sourceScope: string; targetScope: string; similarity: number; exampleItems?: unknown[] }> | null;
   dominantTags: { atmosphere: string[]; themes: string[]; cinematography: string[] } | null;
@@ -102,16 +116,37 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           )}
           <div className="grid md:grid-cols-2 gap-6">
             <TopPersonsList
-              title="Top Yönetmenler"
+              title={
+                tab === "series"
+                  ? "Top Yaratıcılar (Diziler)"
+                  : tab === "cross-domain"
+                    ? "Top Yönetmen & Yaratıcılar"
+                    : "Top Yönetmenler (Filmler)"
+              }
               persons={data.topDirectors ?? []}
               type="director"
+              scope={tab}
             />
             <TopPersonsList
-              title="Top Oyuncular"
+              title={
+                tab === "series"
+                  ? "Top Oyuncular (Diziler)"
+                  : tab === "cross-domain"
+                    ? "Top Oyuncular (Film + Dizi)"
+                    : "Top Oyuncular (Filmler)"
+              }
               persons={data.topActors ?? []}
               type="actor"
+              scope={tab}
             />
           </div>
+          {/* Cross-domain tab → örtüşme açıklayıcısı */}
+          {tab === "cross-domain" && (
+            <p className="text-[10px] text-[#6B7280] leading-relaxed bg-emerald-50/50 border border-emerald-200/60 rounded-xl px-3 py-2">
+              <span className="font-medium text-emerald-700">Yeşil rozetli</span> kişiler hem film hem dizi izlemelerinde geçiyor — onlar
+              senin cross-domain favori isimlerin. Yandaki rakam toplam eser sayısıdır.
+            </p>
+          )}
           {(tab === "movies" || tab === "series") && (
             <LovedKeywordsCard scope={tab as "movies" | "series"} />
           )}

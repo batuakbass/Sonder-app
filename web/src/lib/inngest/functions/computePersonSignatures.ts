@@ -20,7 +20,7 @@
 import { inngest } from "../client";
 import type { PersonSignaturesRecomputePayload } from "../types";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { getMovieCredits } from "@/lib/external/tmdb";
+import { getMovieCredits, getSeriesCredits } from "@/lib/external/tmdb";
 import { searchMbArtist, getInfluenceGraph } from "@/lib/external/musicbrainz";
 import {
   computePersonSignature,
@@ -63,6 +63,35 @@ interface SpotifyTopArtist {
 const MAX_DIRECTOR_FETCH = 100;     // En fazla kaç filmin credits'ini çekeriz
 const MAX_DIRECTORS_TO_PROCESS = 30; // En fazla kaç director için imza üretiriz
 const MAX_TOP_ARTISTS = 30;          // Spotify'dan kaç artist çekeceğiz
+
+/**
+ * Rating → affinity weight haritası (2026-05-21).
+ *
+ * 10 puan verdiğin filmin/dizinin yönetmen + oyuncuları affinity tablosunda
+ * lider olsun, 9-8-7-6'ya doğru gerilemesin. Eski karesel formül (r²×0.51)
+ * count-bias yapıyordu: 5 film @7 = 5×25=125; 1 film @10 = 51. Yani çok
+ * izlenen ortalama actor, en sevilen filmin kahramanını eziyordu.
+ *
+ * Yeni formül logaritmik değil — kademe halinde rating'i SERT pulluyor:
+ *   r=10 → 100
+ *   r= 9 →  55
+ *   r= 8 →  30
+ *   r= 7 →  15
+ *   r= 6 →   8
+ *
+ * Karşılaştırmalar:
+ *   - 1 film @10 (=100)  > 6 film @7 (=90)
+ *   - 1 film @10 (=100)  > 3 film @8 (=90)
+ *   - 2 film @10 (=200)  > 13 film @7 (=195)
+ */
+export function ratingAffinityWeight(rating: number): number {
+  if (rating >= 10) return 100;
+  if (rating >= 9) return 55;
+  if (rating >= 8) return 30;
+  if (rating >= 7) return 15;
+  if (rating >= 6) return 8;
+  return 0;
+}
 
 async function getSpotifyAccessTokenServerSide(userId: string): Promise<string | null> {
   const sb = getSupabaseAdmin();
@@ -126,7 +155,11 @@ export const computePersonSignaturesFn = inngest.createFunction(
     triggers: [{ event: "person.signatures.recompute" }],
   },
   async ({ event, step }) => {
-    const { jobId, userId, personType } = event.data as PersonSignaturesRecomputePayload;
+    const { jobId, userId, personType, scope } =
+      event.data as PersonSignaturesRecomputePayload;
+    // 2026-05-21: scope yoksa eski davranışı koru → "movies"
+    const targetScope: "movies" | "series" | "music" =
+      scope === "series" ? "series" : scope === "music" ? "music" : "movies";
     const sb = getSupabaseAdmin();
 
     await step.run("mark-running", async () => {
@@ -143,10 +176,12 @@ export const computePersonSignaturesFn = inngest.createFunction(
     }
 
     if (personType === "director" || personType === "actor") {
-      // 1. Kullanıcının izlediği rating ≥ 6 + dna != null filmleri çek
-      const movies = await step.run("fetch-user-movies", async () => {
+      const sourceTable = targetScope === "series" ? "series" : "movies";
+
+      // 1. Kullanıcının izlediği rating ≥ 6 + dna != null eserleri çek
+      const items = await step.run(`fetch-user-${sourceTable}`, async () => {
         const { data, error } = await sb
-          .from("movies")
+          .from(sourceTable)
           .select("tmdb_id, title, rating, dna")
           .eq("user_id", userId)
           .gte("rating", 6)
@@ -156,29 +191,34 @@ export const computePersonSignaturesFn = inngest.createFunction(
         return (data as MovieRow[]).filter((m) => m.tmdb_id && m.dna);
       });
 
-      if (movies.length === 0) {
+      if (items.length === 0) {
         await step.run("persist-empty", async () => {
           await sb
             .from("jobs")
             .update({
               status: "completed",
-              result: { processed: 0, reason: "no-eligible-movies" },
+              result: { processed: 0, scope: targetScope, reason: "no-eligible-items" },
               finished_at: new Date().toISOString(),
             })
             .eq("id", jobId);
         });
-        return { ok: true, processed: 0 };
+        return { ok: true, processed: 0, scope: targetScope };
       }
 
-      // 2. Her film için TMDB credits → person map
-      //    director: tek kişi; actor: top 5 cast — her birini ayrı person olarak işle
+      // 2. Her eser için TMDB credits → person map
+      //    movies → getMovieCredits   (director or top cast)
+      //    series → getSeriesCredits  (creator or top cast)
       const personMap = await step.run("fetch-credits", async () => {
         const map = new Map<number, DirectorAggregate>();
-        for (const movie of movies) {
-          if (!movie.dna) continue;
-          const credits = await getMovieCredits(movie.tmdb_id);
+        for (const item of items) {
+          if (!item.dna) continue;
+          const credits =
+            targetScope === "series"
+              ? await getSeriesCredits(item.tmdb_id)
+              : await getMovieCredits(item.tmdb_id);
 
-          // personType === "director" → tek kişi; "actor" → top 5 cast
+          // personType === "director" → tek kişi (movie director / series creator)
+          //                "actor"    → top 5 cast
           const people: Array<{ id: number; name: string }> = [];
           if (personType === "director") {
             if (credits.director) people.push(credits.director);
@@ -192,10 +232,10 @@ export const computePersonSignaturesFn = inngest.createFunction(
             const key = person.id;
             const existing = map.get(key);
             const work = {
-              id: String(movie.tmdb_id),
-              title: movie.title,
-              rating: movie.rating,
-              dna: movie.dna,
+              id: String(item.tmdb_id),
+              title: item.title,
+              rating: item.rating,
+              dna: item.dna,
             };
             if (existing) {
               existing.works.push(work);
@@ -208,15 +248,20 @@ export const computePersonSignaturesFn = inngest.createFunction(
             }
           }
         }
-        // Top N en çok eseri olan person
+        // Top N — sıralamayı affinity'ye göre yap (eski work-count sıralaması daha az anlamlı)
         return Array.from(map.values())
-          .sort((a, b) => b.works.length - a.works.length)
+          .sort((a, b) => {
+            const aff = (w: { rating: number }) => ratingAffinityWeight(w.rating);
+            const aScore = a.works.reduce((s, w) => s + aff(w), 0);
+            const bScore = b.works.reduce((s, w) => s + aff(w), 0);
+            return bScore - aScore;
+          })
           .slice(0, MAX_DIRECTORS_TO_PROCESS);
       });
 
       // 3. Her person için signature hesapla + kaydet + affinity update
       const persisted = await step.run("compute-and-save", async () => {
-        const results: Array<{ extId: string; name: string; works: number }> = [];
+        const results: Array<{ extId: string; name: string; works: number; affinity: number }> = [];
         for (const dir of personMap) {
           const record: PersonSignatureRecord = computePersonSignature(
             personType,
@@ -228,23 +273,35 @@ export const computePersonSignaturesFn = inngest.createFunction(
 
           await savePersonSignature(record);
 
-          // 2026-05 — Karesel affinity scoring:
-          //   weight per work = rating² × 0.51 → 10→51, 9→41, 8→33, 7→25, 6→18
-          //   affinity_score  = SUM(weight) across all works (unbounded, sum-based)
-          // Bu sayede: (a) yüksek puana çok daha fazla ağırlık, (b) 5 film @7 olan 1 film @10'dan yüksek skor alır.
-          // rating < 6 olanlar zaten "fetch-user-movies" adımında filtrelendi.
-          const affinity = dir.works.reduce((sum, w) => {
-            return sum + Math.round(w.rating * w.rating * 0.51);
-          }, 0);
+          // 2026-05-21 — Rating-DOMİNANT affinity (eski karesel formül yetersizdi):
+          //   weight(r=10) = 100
+          //   weight(r=9)  = 55
+          //   weight(r=8)  = 30
+          //   weight(r=7)  = 15
+          //   weight(r=6)  = 8
+          //   affinity_score = SUM(weight) across user's works for that person
+          //
+          // Bu sayede: 1 film @10 = ~6 film @7'ye eşit, kullanıcının "favori filmlerinin
+          // ekibi" doğal olarak en yükseğe çıkar — sadece çok izlenen değil.
+          const affinity = dir.works.reduce(
+            (sum, w) => sum + ratingAffinityWeight(w.rating),
+            0,
+          );
           await updateUserPersonAffinity(
             userId,
             personType,
             String(dir.personId),
             affinity,
             dir.works.length,
+            targetScope === "music" ? "music" : targetScope,
           );
 
-          results.push({ extId: String(dir.personId), name: dir.name, works: dir.works.length });
+          results.push({
+            extId: String(dir.personId),
+            name: dir.name,
+            works: dir.works.length,
+            affinity,
+          });
         }
         return results;
       });
@@ -256,8 +313,9 @@ export const computePersonSignaturesFn = inngest.createFunction(
             status: "completed",
             result: {
               personType,
+              scope: targetScope,
               processed: persisted.length,
-              moviesScanned: movies.length,
+              itemsScanned: items.length,
               persons: persisted.slice(0, 20),
             },
             finished_at: new Date().toISOString(),
@@ -265,7 +323,7 @@ export const computePersonSignaturesFn = inngest.createFunction(
           .eq("id", jobId);
       });
 
-      return { ok: true, processed: persisted.length };
+      return { ok: true, processed: persisted.length, scope: targetScope };
     }
 
     // ---- ARTIST PATH ----
