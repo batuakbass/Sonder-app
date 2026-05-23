@@ -10,7 +10,7 @@ import SeriesImportModal from "@/components/SeriesImportModal";
 import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
 import KeywordsTab from "./KeywordsTab";
 import AIDirectTab from "./AIDirectTab";
-import FilmDetailSheet, { DetailItem } from "@/components/FilmDetailSheet";
+import { useRouter } from "next/navigation";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -1232,23 +1232,11 @@ function DiscoverTab() {
 export default function CuratorSeriessView() {
   const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "listed" | "keywords" | "ai">("archive");
   const [showImportModal, setShowImportModal] = useState(false);
-  const [detailSheet, setDetailSheet] = useState<{
-    open: boolean;
-    item: DetailItem | null;
-  }>({ open: false, item: null });
+  const router = useRouter();
   const { seriesLibrary } = useSeriesStore();
 
   const handleOpenDetail = (item: SeriesItem) => {
-    setDetailSheet({
-      open: true,
-      item: {
-        tmdbId: item.tmdbId,
-        title: item.title,
-        posterUrl: item.posterUrl,
-        year: item.year,
-        overview: item.overview,
-      },
-    });
+    router.push(`/series/${item.tmdbId}`);
   };
 
   return (
@@ -1390,12 +1378,6 @@ export default function CuratorSeriessView() {
       )}
     </AnimatePresence>
 
-    <FilmDetailSheet
-      open={detailSheet.open}
-      onClose={() => setDetailSheet({ open: false, item: null })}
-      scope="series"
-      initial={detailSheet.item}
-    />
     </>
   );
 }

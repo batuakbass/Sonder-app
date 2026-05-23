@@ -113,59 +113,60 @@ export default async function MovieDetailPage({ params }: PageProps) {
   }).slice(0, 8);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
+    <div className="min-h-screen bg-bg text-text-primary">
       {/* Backdrop */}
       {backdropUrl && (
-        <div className="relative w-full h-48 md:h-72 overflow-hidden">
+        <div className="relative w-full h-56 md:h-80 overflow-hidden">
           <Image
             src={backdropUrl}
             alt={movie.title}
             fill
-            className="object-cover opacity-40"
+            className="object-cover opacity-50"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#0a0a0a]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-bg/40 to-bg" />
         </div>
       )}
 
-      <div className="max-w-3xl mx-auto px-4 pb-16">
+      <div className="max-w-3xl mx-auto px-4 pb-16 -mt-16 relative z-10">
         {/* Back link */}
         <div className="pt-4 pb-2">
           <Link
             href="/"
-            className="text-xs text-[#9CA3AF] hover:text-white transition-colors"
+            className="inline-flex items-center gap-1 text-xs text-text-tertiary hover:text-text-primary transition-colors"
           >
-            ← Geri
+            <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+            Geri
           </Link>
         </div>
 
         {/* ─── Section 1: Poster + Title + Meta ─────────────────────────── */}
         <div className="flex gap-4 mt-2">
           {posterUrl && (
-            <div className="flex-shrink-0 w-28 md:w-36">
+            <div className="flex-shrink-0 w-32 md:w-40 rounded-xl overflow-hidden" style={{ boxShadow: "var(--shadow-float)" }}>
               <Image
                 src={posterUrl}
                 alt={movie.title}
-                width={144}
-                height={216}
-                className="rounded-xl object-cover shadow-lg"
+                width={160}
+                height={240}
+                className="object-cover w-full h-auto"
               />
             </div>
           )}
           <div className="flex flex-col justify-end py-1 gap-1">
-            <h1 className="font-semibold text-lg leading-tight">{movie.title}</h1>
+            <h1 className="font-semibold text-xl leading-tight text-text-primary">{movie.title}</h1>
             {movie.tagline && (
-              <p className="text-xs text-[#9CA3AF] italic">{movie.tagline}</p>
+              <p className="text-xs text-text-tertiary italic">{movie.tagline}</p>
             )}
             <div className="flex flex-wrap gap-2 mt-1">
               {year && (
-                <span className="text-xs bg-[#1F2937] rounded px-2 py-0.5">{year}</span>
+                <span className="text-xs bg-surface-raised text-text-secondary rounded px-2 py-0.5">{year}</span>
               )}
               {runtime && (
-                <span className="text-xs bg-[#1F2937] rounded px-2 py-0.5">{runtime}</span>
+                <span className="text-xs bg-surface-raised text-text-secondary rounded px-2 py-0.5">{runtime}</span>
               )}
               {rating && (
-                <span className="text-xs bg-[#1F2937] rounded px-2 py-0.5">
+                <span className="text-xs bg-surface-raised text-text-secondary rounded px-2 py-0.5">
                   ★ {rating}
                 </span>
               )}
@@ -175,7 +176,7 @@ export default async function MovieDetailPage({ params }: PageProps) {
                 {genres.map((g) => (
                   <span
                     key={g}
-                    className="text-[10px] bg-[#374151] text-[#D1D5DB] rounded px-1.5 py-0.5"
+                    className="text-[10px] bg-surface-hover text-text-tertiary rounded px-1.5 py-0.5"
                   >
                     {g}
                   </span>
@@ -188,15 +189,15 @@ export default async function MovieDetailPage({ params }: PageProps) {
         {/* ─── Section 2: Hakkında (Wikipedia) ──────────────────────────── */}
         {(wikiSummary || movie.overview) && (
           <div className="mt-6">
-            <h2 className="text-xs font-semibold tracking-widest uppercase text-[#9CA3AF] mb-2">
+            <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-2">
               Hakkında
             </h2>
             {wikiSummary ? (
-              <p className="text-sm text-[#D1D5DB] leading-relaxed whitespace-pre-line">
+              <p className="text-sm text-text-secondary leading-relaxed whitespace-pre-line">
                 {wikiSummary}
               </p>
             ) : (
-              <p className="text-sm text-[#D1D5DB] leading-relaxed">{movie.overview}</p>
+              <p className="text-sm text-text-secondary leading-relaxed">{movie.overview}</p>
             )}
           </div>
         )}
@@ -204,17 +205,17 @@ export default async function MovieDetailPage({ params }: PageProps) {
         {/* ─── Section 3: Benzer Filmler ─────────────────────────────────── */}
         {relatedFilms.length > 0 && (
           <div className="mt-8">
-            <h2 className="text-xs font-semibold tracking-widest uppercase text-[#9CA3AF] mb-3">
+            <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
               Benzer Filmler
             </h2>
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide [&::-webkit-scrollbar]:hidden">
               {relatedFilms.map((film) => (
                 <Link
                   key={film.id}
                   href={`/movies/${film.id}`}
                   className="flex-shrink-0 w-24 group"
                 >
-                  <div className="relative w-24 h-36 rounded-lg overflow-hidden">
+                  <div className="relative w-24 h-36 rounded-lg overflow-hidden bg-surface-raised">
                     <Image
                       src={`${TMDB_IMG}${film.poster_path}`}
                       alt={film.title}
@@ -222,7 +223,7 @@ export default async function MovieDetailPage({ params }: PageProps) {
                       className="object-cover group-hover:scale-105 transition-transform duration-200"
                     />
                   </div>
-                  <p className="text-[10px] text-[#9CA3AF] mt-1 leading-tight line-clamp-2 group-hover:text-white transition-colors">
+                  <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">
                     {film.title}
                   </p>
                 </Link>
@@ -233,11 +234,11 @@ export default async function MovieDetailPage({ params }: PageProps) {
 
         {/* ─── Section 4: DNA Insight ────────────────────────────────────── */}
         <div className="mt-8">
-          <h2 className="text-xs font-semibold tracking-widest uppercase text-[#9CA3AF] mb-3">
+          <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
             DNA Uyumu
           </h2>
-          <div className="rounded-xl border border-[#1F2937] bg-[#111827] px-4 py-3">
-            <p className="text-xs text-[#6B7280] leading-relaxed">
+          <div className="rounded-xl border border-border bg-surface px-4 py-3">
+            <p className="text-xs text-text-secondary leading-relaxed">
               DNA&apos;n henüz bu film için analiz edilmedi. Film kütüphanene ekle ve DNA analizini
               başlat.
             </p>
