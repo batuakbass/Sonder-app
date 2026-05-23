@@ -24,7 +24,7 @@ type AudioCtor = typeof AudioContext;
 
 /* ------------------------------------------------------------- useRafLoop */
 
-function useRafLoop(cb: (now: number, dt: number) => void) {
+export function useRafLoop(cb: (now: number, dt: number) => void) {
   const cbRef = useRef(cb);
   cbRef.current = cb;
   useEffect(() => {
@@ -43,7 +43,7 @@ function useRafLoop(cb: (now: number, dt: number) => void) {
 
 /* -------------------------------------------------- useTransitionSound */
 
-function useTransitionSound() {
+export function useTransitionSound() {
   const ctxRef = useRef<AudioContext | null>(null);
   useEffect(() => {
     return () => {
@@ -450,7 +450,7 @@ function partBCircle(
   return [lerp(yFrom, yTo, e), lerp(SCALE_FROM, SCALE_TO, e)];
 }
 
-function ScalesMixer({
+export function ScalesMixer({
   isPlaying,
   getFrequencyData,
 }: {
@@ -538,13 +538,13 @@ function ScalesMixer({
 const SPIN_MAX = 0.4375;
 const BURST_DURATION = 620;
 
-interface Layer {
+export interface Layer {
   id: number;
   track: Track;
   dir: Direction;
 }
 
-function Disc({
+export function Disc({
   layers,
   isPlaying,
   isZoomed,
@@ -555,7 +555,7 @@ function Disc({
   layers: Layer[];
   isPlaying: boolean;
   isZoomed: boolean;
-  trackKey: number;
+  trackKey: number | string;
   direction: Direction;
   onZoomToggle: () => void;
 }) {
@@ -641,7 +641,7 @@ function Disc({
 
 /* ------------------------------------------------------------ TrackInfo */
 
-function TrackInfo({ layers }: { layers: Layer[] }) {
+export function TrackInfo({ layers }: { layers: Layer[] }) {
   return (
     <div className="track-info">
       {layers.map((l, i) => {
@@ -679,7 +679,7 @@ function fmt(s: number): string {
     '0'
   )}`;
 }
-function ProgressBar({
+export function ProgressBar({
   currentTime,
   duration,
   onSeek,

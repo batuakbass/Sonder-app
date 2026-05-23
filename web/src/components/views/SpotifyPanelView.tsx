@@ -1,12 +1,21 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import { useSpotifyNowPlaying, type PlaybackError } from "@/hooks/useSpotifyNowPlaying";
 import MusicTrackCard from "@/components/MusicTrackCard";
 import MasonryGallery from "@/components/MasonryGallery";
+import {
+  ScalesMixer,
+  Disc,
+  TrackInfo,
+  ProgressBar,
+  useTransitionSound,
+  type Track,
+  type Layer,
+} from "@/components/ui/music-player-widget";
 
 type VibeWindow = "day" | "week" | "month" | "all";
 
@@ -51,6 +60,92 @@ export default function SpotifyPanelView() {
 
   const { spotifyConnected, connect } = useSpotifySession();
   const np = useSpotifyNowPlaying(spotifyConnected);
+
+  // --- Premium Player States & Config ---
+  const [isZoomed, setIsZoomed] = useState(false);
+  const [direction, setDirection] = useState<"next" | "prev" | null>(null);
+  const playTransitionSound = useTransitionSound();
+  const lastTrackId = useRef<string | null>(null);
+  const layerIdRef = useRef(1);
+
+  const defaultTrack = useMemo<Track>(() => ({
+    title: "Şarkı Seçilmedi",
+    artist: "Spotify'da bir şarkı oynatın",
+    cover: "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&q=80&w=600",
+    src: "",
+  }), []);
+
+  const activeTrack = useMemo<Track>(() => {
+    if (np.nowPlaying) {
+      return {
+        title: np.nowPlaying.title,
+        artist: np.nowPlaying.artist,
+        cover: np.nowPlaying.albumArtUrl || "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&q=80&w=600",
+        src: "",
+      };
+    }
+    return defaultTrack;
+  }, [np.nowPlaying, defaultTrack]);
+
+  const [layers, setLayers] = useState<Layer[]>(() => [
+    { id: 0, track: activeTrack, dir: null },
+  ]);
+
+  useEffect(() => {
+    const trackId = np.nowPlaying?.id || "default";
+    if (trackId === lastTrackId.current) return;
+
+    if (lastTrackId.current !== null) {
+      // Play oscillator bass transition sweep sound
+      playTransitionSound(0.5);
+    }
+    lastTrackId.current = trackId;
+    const id = layerIdRef.current++;
+
+    setLayers((prev) => [
+      ...prev,
+      { id, track: activeTrack, dir: direction },
+    ]);
+
+    const t = setTimeout(() => {
+      setLayers((prev) => prev.filter((l) => l.id === id));
+      setDirection(null);
+    }, 760);
+
+    return () => clearTimeout(t);
+  }, [activeTrack, direction, playTransitionSound, np.nowPlaying?.id]);
+
+  // Smooth local progress bar ticking
+  const [localProgress, setLocalProgress] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  useEffect(() => {
+    if (np.nowPlaying) {
+      setLocalProgress((np.nowPlaying.progressMs || 0) / 1000);
+      setDuration((np.nowPlaying.durationMs || 0) / 1000);
+    } else {
+      setLocalProgress(0);
+      setDuration(0);
+    }
+  }, [np.nowPlaying?.id, np.nowPlaying?.progressMs, np.nowPlaying?.durationMs]);
+
+  useEffect(() => {
+    if (!np.isPlaying) return;
+    const interval = setInterval(() => {
+      setLocalProgress((p) => Math.min(duration, p + 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [np.isPlaying, duration]);
+
+  const handleNext = async () => {
+    setDirection("next");
+    await np.controls.next();
+  };
+
+  const handlePrev = async () => {
+    setDirection("prev");
+    await np.controls.previous();
+  };
 
   const [activeWindow, setActiveWindow] = useState<VibeWindow>("month");
   const [windowData, setWindowData] = useState<VibeWindowResponse | null>(null);
@@ -162,97 +257,83 @@ export default function SpotifyPanelView() {
     );
   }
 
-  const progressPct =
-    np.nowPlaying?.progressMs && np.nowPlaying?.durationMs
-      ? Math.min(100, (np.nowPlaying.progressMs / np.nowPlaying.durationMs) * 100)
-      : 0;
-
   const playbackErr = playbackErrorLabel(np.error);
 
   return (
     <div className="flex flex-col px-5 pt-5 pb-32 gap-5 h-full">
-      {/* ─── Now Playing Kartı ─── */}
-      <m.div
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-white border border-[#111827]/10 rounded-2xl overflow-hidden shadow-[0_2px_14px_rgba(17,24,39,0.04)]"
+      {/* ─── Premium Spotify Player Kartı ─── */}
+      <div 
+        className="flex justify-center w-full"
+        onClick={(e) => {
+          if (!(e.target as HTMLElement).closest('.mask'))
+            setIsZoomed(false);
+        }}
       >
-        <div className="px-4 py-3 flex items-center gap-3">
-          {np.nowPlaying?.albumArtUrl ? (
-            <img
-              src={np.nowPlaying.albumArtUrl}
-              alt=""
-              className="w-12 h-12 rounded-xl object-cover flex-shrink-0"
+        <m.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={`card ${np.isPlaying ? 'is-playing' : ''} ${isZoomed ? 'is-zoomed' : ''}`}
+        >
+          <Disc
+            layers={layers}
+            isPlaying={np.isPlaying}
+            isZoomed={isZoomed}
+            trackKey={np.nowPlaying?.id || "default"}
+            direction={direction}
+            onZoomToggle={() => setIsZoomed((z) => !z)}
+          />
+          <div className="info">
+            <ScalesMixer isPlaying={np.isPlaying} />
+            <TrackInfo layers={layers} />
+            <ProgressBar
+              currentTime={localProgress}
+              duration={duration}
+              onSeek={() => {}}
             />
-          ) : (
-            <div className="w-12 h-12 rounded-xl bg-[#F1F5F9] flex items-center justify-center flex-shrink-0">
-              <span className="material-symbols-outlined text-[#6B7280] text-[20px]">music_note</span>
+            {/* Spotify-connected Controls */}
+            <div className="controls">
+              <button 
+                className="ctrl" 
+                onClick={handlePrev} 
+                aria-label="Previous"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                  <path d="M19 5L8 12l11 7zM5 5h2v14H5z" />
+                </svg>
+              </button>
+              <button
+                className="ctrl ctrl-play"
+                onClick={np.isPlaying ? np.controls.pause : np.controls.play}
+                aria-label={np.isPlaying ? 'Pause' : 'Play'}
+              >
+                {np.isPlaying ? (
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                    <path d="M6 5h3v14H6zM15 5h3v14h-3z" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                    <path d="M7 5v14l11-7z" />
+                  </svg>
+                )}
+              </button>
+              <button 
+                className="ctrl" 
+                onClick={handleNext} 
+                aria-label="Next"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                  <path d="M5 5l11 7L5 19zM17 5h2v14h-2z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          {playbackErr && (
+            <div className="w-full mt-2 text-center text-[10px] text-amber-600 bg-amber-50 dark:bg-amber-950/20 dark:text-amber-400 py-1.5 rounded-lg border border-amber-200/30">
+              {playbackErr}
             </div>
           )}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span
-                className={`material-symbols-outlined text-[12px] icon-filled ${
-                  np.isPlaying ? "text-[#1DB954]" : "text-[#6B7280]"
-                }`}
-              >
-                {np.isPlaying ? "graphic_eq" : "pause"}
-              </span>
-              <p className="font-sans text-[9px] tracking-[0.18em] uppercase text-[#6B7280]">
-                {np.nowPlaying ? (np.isPlaying ? "Şu an çalıyor" : "Duraklatıldı") : "Şu an çalmıyor"}
-              </p>
-            </div>
-            <p className="font-sans text-[13px] text-[#111827] truncate mt-0.5">
-              {np.nowPlaying ? np.nowPlaying.title : "—"}
-            </p>
-            <p className="font-sans text-[11px] text-[#6B7280] truncate">
-              {np.nowPlaying ? np.nowPlaying.artist : "Telefonunda Spotify'ı aç"}
-            </p>
-          </div>
-          {/* Kontroller */}
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <button
-              onClick={np.controls.previous}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-[#111827] hover:bg-[#F1F5F9] transition-colors"
-              aria-label="Önceki"
-            >
-              <span className="material-symbols-outlined text-[20px] icon-filled">skip_previous</span>
-            </button>
-            <button
-              onClick={np.isPlaying ? np.controls.pause : np.controls.play}
-              className="w-10 h-10 rounded-full bg-[#111827] text-white flex items-center justify-center hover:bg-black transition-colors"
-              aria-label={np.isPlaying ? "Duraklat" : "Oynat"}
-            >
-              <span className="material-symbols-outlined text-[20px] icon-filled">
-                {np.isPlaying ? "pause" : "play_arrow"}
-              </span>
-            </button>
-            <button
-              onClick={np.controls.next}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-[#111827] hover:bg-[#F1F5F9] transition-colors"
-              aria-label="Sonraki"
-            >
-              <span className="material-symbols-outlined text-[20px] icon-filled">skip_next</span>
-            </button>
-          </div>
-        </div>
-        {/* Progress bar */}
-        {np.nowPlaying && (
-          <div className="h-[3px] bg-[#F1F5F9] overflow-hidden">
-            <m.div
-              className="h-full bg-[#1DB954]"
-              style={{ width: `${progressPct}%` }}
-              transition={{ duration: 0.3 }}
-            />
-          </div>
-        )}
-        {/* Playback error */}
-        {playbackErr && (
-          <div className="px-4 py-2 bg-amber-50 border-t border-amber-100">
-            <p className="font-sans text-[10px] text-amber-800">{playbackErr}</p>
-          </div>
-        )}
-      </m.div>
+        </m.div>
+      </div>
 
       {/* ─── Vibe Window Sekmeleri ─── */}
       <div>
