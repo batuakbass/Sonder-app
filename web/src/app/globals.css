@@ -1,32 +1,64 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* ── Zemin & Yüzeyler ─────────────────────────────────── */
-  --color-bg:             oklch(97.5% 0.006 248);  /* #F8F9FA — uygulama zemini */
-  --color-surface:        oklch(99.5% 0.003 248);  /* ~#FFFFFF — kart yüzeyi   */
-  --color-surface-raised: oklch(96.5% 0.008 248);  /* #F1F5F9 — hover / yüksek */
+  --color-bg:             var(--bg);
+  --color-surface:        var(--surface);
+  --color-surface-raised: var(--surface-raised);
 
   /* ── Tipografi ───────────────────────────────────────── */
-  --color-text-primary:   oklch(18%  0.012 256);   /* #111827 — ana metin      */
-  --color-text-secondary: oklch(44%  0.010 256);   /* #6B7280 — ikincil metin  */
-  --color-text-tertiary:  oklch(62%  0.007 256);   /* #9CA3AF — meta / label   */
-  --color-text-inverse:   oklch(98%  0.004 248);   /* #F9FAFB — pill üstü yazı */
+  --color-text-primary:   var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary:  var(--text-tertiary);
+  --color-text-inverse:   var(--text-inverse);
 
   /* ── Aktif / Vurgu ───────────────────────────────────── */
-  --color-pill-active:    oklch(18%  0.012 256);   /* #111827 — aktif nav pill */
+  --color-pill-active:    var(--pill-active);
 
   /* ── Kenarlık ────────────────────────────────────────── */
-  --color-border:         oklch(91%  0.006 248);   /* #E5E7EB — bölücüler      */
-  --color-border-subtle:  oklch(95%  0.004 248);   /* #F3F4F6 — neredeyse yok  */
+  --color-border:         var(--border);
+  --color-border-subtle:  var(--border-subtle);
 
   /* ── Font Ailesi ─────────────────────────────────────── */
   --font-sans:  var(--font-inter);
   --font-serif: var(--font-noto-serif);            /* koru — ileride kullanım  */
+
+  /* ── Theme Switcher Colors ───────────────────────────── */
+  --color-gray-700:       var(--ds-gray-700);
+  --color-gray-1000:      var(--ds-gray-1000);
+  --color-shadow:         var(--ds-shadow);
 }
 
 :root {
+  --bg:             oklch(97.5% 0.006 248);  /* #F8F9FA — uygulama zemini */
+  --surface:        oklch(99.5% 0.003 248);  /* ~#FFFFFF — kart yüzeyi   */
+  --surface-raised: oklch(96.5% 0.008 248);  /* #F1F5F9 — hover / yüksek */
+
+  --text-primary:   oklch(18%  0.012 256);   /* #111827 — ana metin      */
+  --text-secondary: oklch(44%  0.010 256);   /* #6B7280 — ikincil metin  */
+  --text-tertiary:  oklch(62%  0.007 256);   /* #9CA3AF — meta / label   */
+  --text-inverse:   oklch(98%  0.004 248);   /* #F9FAFB — pill üstü yazı */
+
+  --pill-active:    oklch(18%  0.012 256);   /* #111827 — aktif nav pill */
+  --pill-active-shadow: oklch(18% 0.012 256 / 0.25);
+
+  --border:         oklch(91%  0.006 248);   /* #E5E7EB — bölücüler      */
+  --border-subtle:  oklch(95%  0.004 248);   /* #F3F4F6 — neredeyse yok  */
+
+  --sidebar-bg:     rgba(255, 255, 255, 0.7);
+  --sidebar-border: rgba(255, 255, 255, 0.4);
+  --header-bg:      rgba(255, 255, 255, 0.65);
+  --header-border:  rgba(255, 255, 255, 0.4);
+
   --background: oklch(97.5% 0.006 248);
   --foreground: oklch(18%  0.012 256);
+
+  /* ── Switcher default variables ── */
+  --ds-gray-700: hsla(0, 0%, 56%, 1);
+  --ds-gray-1000: hsla(0, 0%, 9%, 1);
+  --ds-shadow: rgba(0, 0, 0, 0.08);
 
   /* ── Gölge Sistemi ───────────────────────────────────── */
   --shadow-card:    0 1px 3px oklch(0% 0 0 / 0.04), 0 8px 32px -4px oklch(0% 0 0 / 0.05);
@@ -34,6 +66,43 @@
   --shadow-float:   0 8px 32px oklch(0% 0 0 / 0.06), 0 24px 64px -8px oklch(0% 0 0 / 0.08);
   --shadow-sidebar: 0 24px 80px oklch(0% 0 0 / 0.09);
   --shadow-modal:   0 32px 96px oklch(0% 0 0 / 0.14), 0 8px 24px oklch(0% 0 0 / 0.06);
+}
+
+.dark {
+  --bg:             #14181c;  /* Letterboxd dark background */
+  --surface:        #1c252d;  /* Card/Panel surface */
+  --surface-raised: #24303c;  /* Hovered card/panel surface */
+
+  --text-primary:   #ffffff;  /* White primary text */
+  --text-secondary: #9cb3c9;  /* Sleek blue/gray secondary text */
+  --text-tertiary:  #687a8c;  /* Muted tertiary meta text */
+  --text-inverse:   #14181c;  /* Dark text on white pills */
+
+  --pill-active:    #ffffff;  /* White active pill background */
+  --pill-active-shadow: rgba(255, 255, 255, 0.15);
+
+  --border:         rgba(255, 255, 255, 0.08); /* Semi-transparent border */
+  --border-subtle:  rgba(255, 255, 255, 0.04); /* Faint border */
+
+  --sidebar-bg:     rgba(20, 24, 28, 0.7);    /* Sidebar backing */
+  --sidebar-border: rgba(255, 255, 255, 0.06); 
+  --header-bg:      rgba(20, 24, 28, 0.65);
+  --header-border:  rgba(255, 255, 255, 0.06);
+
+  --background:     #14181c;
+  --foreground:     #ffffff;
+
+  /* ── Switcher dark variables ── */
+  --ds-gray-700: hsla(0, 0%, 56%, 1);
+  --ds-gray-1000: hsla(0, 0%, 93%, 1);
+  --ds-shadow: rgba(255, 255, 255, 0.145);
+
+  /* ── Gölge Sistemi ───────────────────────────────────── */
+  --shadow-card:    0 1px 3px rgba(0,0,0,0.4), 0 8px 32px -4px rgba(0,0,0,0.5);
+  --shadow-hover:   0 4px 16px rgba(0,0,0,0.5), 0 1px 3px rgba(0,0,0,0.4);
+  --shadow-float:   0 8px 32px rgba(0,0,0,0.5), 0 24px 64px -8px rgba(0,0,0,0.6);
+  --shadow-sidebar: 0 24px 80px rgba(0,0,0,0.6);
+  --shadow-modal:   0 32px 96px rgba(0,0,0,0.7), 0 8px 24px rgba(0,0,0,0.5);
 }
 
 body {
@@ -52,7 +121,7 @@ body {
   width: 100vw;
   height: 100vh;
   z-index: -1;
-  background-color: #F8F9FA;
+  background-color: var(--bg);
   overflow: hidden;
   pointer-events: none;
 }
@@ -559,4 +628,161 @@ body {
 .ctrl-loop.mode-one .loop-one {
   opacity: 1;
   transform: scale(1);
+}
+
+/* ── Dark Mode Overrides for Specific Custom Elements ── */
+.dark .glass-edge {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dark .custom-divider {
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.dark .card-surface {
+  background-color: var(--surface);
+}
+
+.dark .card {
+  background: rgba(28, 37, 45, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.3), 0 20px 50px -10px rgba(0, 0, 0, 0.4);
+}
+
+.dark .card:hover {
+  box-shadow: 0 24px 64px -8px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.3);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.dark .card.is-playing {
+  background: rgba(28, 37, 45, 0.78);
+  box-shadow: 0 32px 80px -10px rgba(0, 0, 0, 0.6), 0 8px 24px -6px rgba(0, 0, 0, 0.3);
+}
+
+.dark .hole {
+  background: var(--bg);
+}
+
+.dark .hole-inner {
+  background: var(--text-primary);
+}
+
+.dark .scales {
+  fill: var(--text-primary);
+}
+
+.dark .bar {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dark .bar:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.dark .bar-fill {
+  background: var(--text-primary);
+}
+
+.dark .ctrl:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dark .ctrl-play {
+  background: var(--text-primary);
+  color: var(--text-inverse);
+  box-shadow: 0 8px 20px -6px rgba(255, 255, 255, 0.1);
+}
+
+.dark .ctrl-play:hover {
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 12px 24px -4px rgba(255, 255, 255, 0.15);
+}
+
+.dark .ctrl-toggle.is-active {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.dark .mesh-bg::before {
+  background: radial-gradient(circle, rgba(28, 37, 45, 0.65) 0%, rgba(20, 24, 28, 0) 70%);
+}
+
+.dark .mesh-bg::after {
+  background: radial-gradient(circle, rgba(36, 48, 60, 0.45) 0%, rgba(20, 24, 28, 0) 70%);
+}
+
+.dark .mesh-blob-3 {
+  background: radial-gradient(circle, rgba(44, 52, 64, 0.35) 0%, rgba(20, 24, 28, 0) 70%);
+}
+
+/* ── Dark Mode Tailwind Hex Code Class Overrides ── */
+.dark .text-\[\#111827\] {
+  color: var(--text-primary) !important;
+}
+.dark .bg-\[\#111827\] {
+  background-color: var(--pill-active) !important;
+}
+.dark .border-\[\#111827\] {
+  border-color: var(--pill-active) !important;
+}
+.dark .shadow-\[\#111827\]\/20 {
+  --tw-shadow-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.dark .text-\[\#6B7280\] {
+  color: var(--text-secondary) !important;
+}
+.dark .bg-\[\#6B7280\] {
+  background-color: var(--text-secondary) !important;
+}
+.dark .border-\[\#6B7280\] {
+  border-color: var(--text-secondary) !important;
+}
+
+.dark .text-\[\#9CA3AF\] {
+  color: var(--text-tertiary) !important;
+}
+
+.dark .text-\[\#F9FAFB\] {
+  color: var(--text-inverse) !important;
+}
+.dark .bg-\[\#F9FAFB\] {
+  background-color: var(--text-inverse) !important;
+}
+
+.dark .border-\[\#E5E7EB\] {
+  border-color: var(--border) !important;
+}
+.dark .bg-\[\#E5E7EB\] {
+  background-color: var(--border) !important;
+}
+
+.dark .border-\[\#F3F4F6\] {
+  border-color: var(--border-subtle) !important;
+}
+.dark .bg-\[\#F3F4F6\] {
+  background-color: var(--border-subtle) !important;
+}
+.dark .hover\:bg-\[\#F3F4F6\]:hover {
+  background-color: var(--border-subtle) !important;
+}
+
+.dark .bg-\[\#F1F5F9\] {
+  background-color: var(--surface-raised) !important;
+}
+.dark .hover\:bg-\[\#F1F5F9\]:hover {
+  background-color: var(--surface-raised) !important;
+}
+
+.dark .bg-white {
+  background-color: var(--surface) !important;
+}
+.dark .hover\:bg-white:hover {
+  background-color: var(--surface) !important;
+}
+
+.dark .border-white {
+  border-color: var(--border-subtle) !important;
 }

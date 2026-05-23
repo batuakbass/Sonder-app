@@ -47,10 +47,26 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300,0..1&display=swap"
           rel="stylesheet"
         />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  const theme = localStorage.getItem('theme') || 'system';
+                  if (theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                  } else {
+                    document.documentElement.classList.remove('dark');
+                  }
+                } catch (e) {}
+              })()
+            `,
+          }}
+        />
       </head>
 
       <body
-        className="bg-transparent text-[#111827] font-sans antialiased min-h-dvh overflow-x-hidden"
+        className="bg-transparent text-text-primary font-sans antialiased min-h-dvh overflow-x-hidden"
         id="app-body"
       >
         {/* ── Background Mesh ────────────────────────────── */}

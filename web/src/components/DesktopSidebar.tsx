@@ -6,6 +6,7 @@ import { m } from "framer-motion";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import { useAuthStore } from "@/store/useAuthStore";
 import { usePathname, useRouter } from "next/navigation";
+import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 
 type Module = "ledger" | "focus" | "vault" | "curator";
 
@@ -47,11 +48,11 @@ function SidebarItem({
       onClick={onClick}
       style={{ transformOrigin: "left center" }}
       className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-left transition-colors duration-200 ${
-        isActive ? "bg-[#111827] text-white shadow-md shadow-[#111827]/20" : "text-[#6B7280] hover:bg-[#F1F5F9] hover:text-[#111827]"
+        isActive ? "bg-pill-active text-text-inverse shadow-md shadow-pill-active/20" : "text-text-secondary hover:bg-surface-raised hover:text-text-primary"
       }`}
     >
       <span
-        className={`material-symbols-outlined text-[18px] transition-colors duration-200 ${isActive ? "icon-filled text-[#F8F9FA]" : ""}`}
+        className={`material-symbols-outlined text-[18px] transition-colors duration-200 ${isActive ? "icon-filled text-text-inverse" : ""}`}
       >
         {mod.icon}
       </span>
@@ -110,12 +111,12 @@ export default function DesktopSidebar() {
       style={{
         width: "220px",
         height: "calc(100vh - 32px)",
-        backgroundColor: "rgba(255, 255, 255, 0.7)",
+        backgroundColor: "var(--sidebar-bg)",
         backdropFilter: "blur(24px)",
         WebkitBackdropFilter: "blur(24px)",
-        border: "1px solid rgba(255, 255, 255, 0.4)",
+        border: "1px solid var(--sidebar-border)",
         borderRadius: "28px",
-        boxShadow: "0 24px 80px rgba(17, 24, 39, 0.08)",
+        boxShadow: "var(--shadow-sidebar)",
       }}
     >
       {/* ── Marka ─────────────────────────────────────────── */}
@@ -124,22 +125,22 @@ export default function DesktopSidebar() {
           {/* Logo kutusu — koyu pill içinde beyaz ikon */}
           <div
             className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-            style={{ backgroundColor: "oklch(18% 0.012 256)" }}
+            style={{ backgroundColor: "var(--pill-active)" }}
           >
-            <span className="material-symbols-outlined icon-filled text-[15px] text-white">
+            <span className="material-symbols-outlined icon-filled text-[15px] text-text-inverse">
               all_inclusive
             </span>
           </div>
           <div>
             <p
               className="font-sans text-[15px] font-bold leading-none tracking-[0.15em]"
-              style={{ color: "oklch(18% 0.012 256)" }}
+              style={{ color: "var(--text-primary)" }}
             >
               SONDERA
             </p>
             <p
               className="font-sans text-[9px] tracking-[0.28em] uppercase mt-0.5"
-              style={{ color: "oklch(62% 0.007 256)" }}
+              style={{ color: "var(--text-tertiary)" }}
             >
               LifeOS
             </p>
@@ -153,7 +154,7 @@ export default function DesktopSidebar() {
       >
         <p
           className="font-sans text-[9px] tracking-[0.20em] uppercase px-3 mb-2"
-          style={{ color: "oklch(62% 0.007 256)" }}
+          style={{ color: "var(--text-tertiary)" }}
         >
           Modüller
         </p>
@@ -180,16 +181,7 @@ export default function DesktopSidebar() {
         <div className="px-3 pb-3">
           <button
             onClick={handleFAB}
-            className="w-full flex items-center gap-2.5 justify-center py-3 rounded-xl transition-all duration-200 font-sans text-[11px] tracking-[0.10em] uppercase font-medium text-white"
-            style={{ backgroundColor: "oklch(18% 0.012 256)" }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                "oklch(25% 0.012 256)";
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                "oklch(18% 0.012 256)";
-            }}
+            className="w-full flex items-center gap-2.5 justify-center py-3 rounded-xl transition-all duration-200 font-sans text-[11px] tracking-[0.10em] uppercase font-medium text-text-inverse bg-pill-active hover:opacity-90 shadow-sm"
           >
             <span className="material-symbols-outlined text-[15px] icon-filled">
               {fab.icon}
@@ -202,7 +194,7 @@ export default function DesktopSidebar() {
       {/* ── Alt: Dil + Kullanıcı ─────────────────────────── */}
       <div
         className="px-3 pb-5 pt-4 flex flex-col gap-4"
-        style={{ borderTop: "1px solid oklch(95% 0.004 248)" }}
+        style={{ borderTop: "1px solid var(--border-subtle)" }}
       >
         {/* Hesap & Bağlantılar */}
         {!user && (
@@ -241,6 +233,11 @@ export default function DesktopSidebar() {
           </button>
         )}
 
+        {/* Tema Değiştirici */}
+        <div className="flex justify-center py-1">
+          <ThemeSwitcher />
+        </div>
+
         {/* Dil seçici */}
         <div className="flex items-center gap-1">
           {langOptions.map((opt) => {
@@ -253,11 +250,11 @@ export default function DesktopSidebar() {
                 style={
                   isLang
                     ? {
-                        backgroundColor: "oklch(96.5% 0.008 248)",
-                        color: "oklch(18% 0.012 256)",
+                        backgroundColor: "var(--surface-raised)",
+                        color: "var(--text-primary)",
                         fontWeight: 600,
                       }
-                    : { color: "oklch(62% 0.007 256)" }
+                    : { color: "var(--text-tertiary)" }
                 }
               >
                 {opt.name}
@@ -270,7 +267,7 @@ export default function DesktopSidebar() {
         <div className="flex items-center gap-2.5 px-1">
           <div
             className="w-8 h-8 rounded-full overflow-hidden shrink-0"
-            style={{ border: "1.5px solid oklch(91% 0.006 248)" }}
+            style={{ border: "1.5px solid var(--border)" }}
           >
             <img
               src={avatarUrl}
@@ -281,13 +278,13 @@ export default function DesktopSidebar() {
           <div className="min-w-0">
             <p
               className="font-sans text-[12px] font-medium leading-none truncate"
-              style={{ color: "oklch(18% 0.012 256)" }}
+              style={{ color: "var(--text-primary)" }}
             >
               {displayName}
             </p>
             <p
               className="font-sans text-[9px] tracking-wide mt-0.5 truncate"
-              style={{ color: "oklch(62% 0.007 256)" }}
+              style={{ color: "var(--text-tertiary)" }}
             >
               {user ? "Google ile bağlı" : "Misafir — yerel mod"}
             </p>

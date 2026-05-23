@@ -56,8 +56,8 @@ export default function BottomNav() {
     <m.nav
       className="md:hidden absolute bottom-0 left-0 w-full z-50 backdrop-blur-xl"
       style={{
-        backgroundColor: "oklch(99.5% 0.003 248 / 0.92)",
-        borderTop: "1px solid oklch(95% 0.004 248)",
+        backgroundColor: "var(--header-bg)",
+        borderTop: "1px solid var(--border-subtle)",
       }}
     >
       <div className="flex items-end justify-around px-2 pb-7 pt-3">
@@ -73,19 +73,19 @@ export default function BottomNav() {
               key={mod.key}
               onClick={() => goToModule(mod.key)}
               className="flex flex-col items-center justify-center w-16 pt-1.5 relative"
-              style={{ color: isActive ? "#111827" : "#6B7280" }}
+              style={{ color: isActive ? "var(--text-primary)" : "var(--text-secondary)" }}
             >
               {/* Üst aktif çizgi */}
               {isActive && (
                 <m.div
                   layoutId="bottom-nav-active"
                   className="absolute -top-3 w-5 h-[2px] rounded-full"
-                  style={{ backgroundColor: "#111827" }}
+                  style={{ backgroundColor: "var(--text-primary)" }}
                 />
               )}
               <span
                 className={`material-symbols-outlined text-xl mb-1 transition-colors duration-200 ${
-                  isActive ? "icon-filled text-[#111827]" : ""
+                  isActive ? "icon-filled" : ""
                 }`}
               >
                 {mod.icon}
@@ -110,11 +110,11 @@ export default function BottomNav() {
           <div
             className="w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-300"
             style={{
-              backgroundColor: "oklch(18% 0.012 256)",
-              boxShadow: "0 8px 24px oklch(18% 0.012 256 / 0.25)",
+              backgroundColor: "var(--pill-active)",
+              boxShadow: "0 8px 24px var(--pill-active-shadow)",
             }}
           >
-            <span className="material-symbols-outlined text-2xl icon-filled text-white">
+            <span className="material-symbols-outlined text-2xl icon-filled text-text-inverse">
               {fab.icon}
             </span>
           </div>
@@ -131,19 +131,19 @@ export default function BottomNav() {
               key={mod.key}
               onClick={() => goToModule(mod.key)}
               className="flex flex-col items-center justify-center w-16 pt-1.5 relative"
-              style={{ color: isActive ? "#111827" : "#6B7280" }}
+              style={{ color: isActive ? "var(--text-primary)" : "var(--text-secondary)" }}
             >
               {/* Üst aktif çizgi */}
               {isActive && (
                 <m.div
                   layoutId="bottom-nav-active"
                   className="absolute -top-3 w-5 h-[2px] rounded-full"
-                  style={{ backgroundColor: "#111827" }}
+                  style={{ backgroundColor: "var(--text-primary)" }}
                 />
               )}
               <span
                 className={`material-symbols-outlined text-xl mb-1 transition-colors duration-200 ${
-                  isActive ? "icon-filled text-[#111827]" : ""
+                  isActive ? "icon-filled" : ""
                 }`}
               >
                 {mod.icon}
@@ -164,18 +164,18 @@ export default function BottomNav() {
           transition={{ type: "spring", stiffness: 400, damping: 25 }}
           onClick={goToProfile}
           className="flex flex-col items-center justify-center w-14 pt-1.5 relative"
-          style={{ color: isOnProfile ? "#111827" : "#6B7280" }}
+          style={{ color: isOnProfile ? "var(--text-primary)" : "var(--text-secondary)" }}
         >
           {isOnProfile && (
             <m.div
               layoutId="bottom-nav-active"
               className="absolute -top-3 w-5 h-[2px] rounded-full"
-              style={{ backgroundColor: "#111827" }}
+              style={{ backgroundColor: "var(--text-primary)" }}
             />
           )}
           <span
             className={`material-symbols-outlined text-xl mb-1 transition-colors duration-200 ${
-              isOnProfile ? "icon-filled text-[#111827]" : ""
+              isOnProfile ? "icon-filled" : ""
             }`}
           >
             person
