@@ -786,3 +786,55 @@ body {
 .dark .border-white {
   border-color: var(--border-subtle) !important;
 }
+
+/* ── Ek Dark Mode Tailwind Hex Code & Custom Class Overrides ── */
+.dark .bg-\[\#F8F9FA\] {
+  background-color: var(--bg) !important;
+}
+.dark .bg-\[\#F8F9FA\]\/95 {
+  background-color: rgba(20, 24, 28, 0.95) !important;
+}
+.dark .bg-\[\#F8F9FA\]\/93 {
+  background-color: rgba(20, 24, 28, 0.93) !important;
+}
+.dark .bg-\[\#F8F9FA\]\/80 {
+  background-color: rgba(20, 24, 28, 0.8) !important;
+}
+.dark .bg-\[\#F8F9FA\]\/50 {
+  background-color: rgba(20, 24, 28, 0.5) !important;
+}
+.dark .bg-\[\#F8F9FA\]\/30 {
+  background-color: rgba(20, 24, 28, 0.3) !important;
+}
+
+.dark .hover\:bg-\[\#F8F9FA\]:hover {
+  background-color: var(--surface-raised) !important;
+}
+
+.dark .text-\[\#374151\] {
+  color: var(--text-secondary) !important;
+}
+.dark .bg-\[\#374151\] {
+  background-color: var(--text-secondary) !important;
+}
+
+.dark .text-\[\#D1D5DB\] {
+  color: var(--text-tertiary) !important;
+}
+
+.dark .bg-\[\#111827\]\/5 {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+.dark .bg-\[\#F1F5F9\]\/50 {
+  background-color: rgba(28, 37, 45, 0.5) !important;
+}
+.dark .bg-\[\#F1F5F9\]\/30 {
+  background-color: rgba(28, 37, 45, 0.3) !important;
+}
+
+.dark .focus-glow:focus {
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08) !important;
+}
+

@@ -14,8 +14,7 @@ export default function HubTabs({ tabs, activeTab, onTabChange }: HubTabsProps) 
   return (
     /* iOS-style segmented control — off-white kap, beyaz aktif pill */
     <div
-      className="flex gap-1 mx-4 mt-5 mb-1 p-1 rounded-xl overflow-x-auto no-scrollbar"
-      style={{ backgroundColor: "rgba(255, 255, 255, 0.4)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.5)" }}
+      className="flex gap-1 mx-4 mt-5 mb-1 p-1 rounded-xl overflow-x-auto no-scrollbar bg-white/30 dark:bg-black/35 backdrop-blur-xl border border-white/40 dark:border-white/5"
     >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.key;
