@@ -146,10 +146,10 @@ export default function MusicTrackCard({
 
         {/* Bilgi */}
         <div className="flex flex-col flex-1 min-w-0 justify-center">
-          <span className="font-sans text-[15px] text-[#1d1d1f] truncate leading-tight font-semibold tracking-tight">
+          <span className="font-sans text-[15px] text-text-primary truncate leading-tight font-semibold tracking-tight">
             {track.title}
           </span>
-          <span className="font-sans text-[13px] text-[#86868b] truncate mt-0.5 tracking-tight font-medium">
+          <span className="font-sans text-[13px] text-text-tertiary truncate mt-0.5 tracking-tight font-medium">
             {track.artist}
           </span>
         </div>
@@ -157,7 +157,7 @@ export default function MusicTrackCard({
         {/* Aksiyon: Koleksiyondan çıkar */}
         <button
           onClick={(e) => { e.stopPropagation(); handleLove(); }}
-          className="w-10 h-10 flex items-center justify-center rounded-full text-[#86868b] hover:bg-black/[0.05] hover:text-[#1d1d1f] transition-colors mr-1"
+          className="w-10 h-10 flex items-center justify-center rounded-full text-text-tertiary hover:bg-black/[0.05] hover:text-text-primary transition-colors mr-1"
         >
           <span className={`material-symbols-outlined text-[20px] ${inCollection ? "icon-filled text-[#1d1d1f]" : ""}`}>favorite</span>
         </button>
@@ -173,7 +173,7 @@ export default function MusicTrackCard({
       onClick={() => !showActions && setShowActions(true)}
     >
       {/* Background Image */}
-      <div className="absolute inset-0 bg-[#f5f5f7]">
+      <div className="absolute inset-0 bg-surface-raised">
         {track.albumArtUrl ? (
           <img
             src={track.albumArtUrl}
@@ -181,7 +181,7 @@ export default function MusicTrackCard({
             className="w-full h-full object-cover transition-transform duration-[1.2s] cubic-bezier(0.16, 1, 0.3, 1) group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-[#f5f5f7]">
+          <div className="w-full h-full flex items-center justify-center bg-surface-raised">
             <span className="material-symbols-outlined text-black/10 text-[80px]">album</span>
           </div>
         )}
@@ -196,7 +196,7 @@ export default function MusicTrackCard({
             exit={{ scale: 0, opacity: 0 }}
             className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/70 backdrop-blur-2xl saturate-150 flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.08)] border border-white/40 z-10 pointer-events-none"
           >
-            <span className="material-symbols-outlined icon-filled text-[#1d1d1f] text-[18px]">favorite</span>
+            <span className="material-symbols-outlined icon-filled text-text-primary text-[18px]">favorite</span>
           </m.div>
         )}
       </AnimatePresence>
@@ -213,15 +213,15 @@ export default function MusicTrackCard({
             <div className="bg-white/70 backdrop-blur-[32px] saturate-200 border border-white/50 shadow-[0_8px_30px_rgb(0,0,0,0.08)] rounded-[20px] p-4 flex flex-col pointer-events-auto relative overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-b from-white/40 to-transparent pointer-events-none" />
               <div className="relative z-10">
-                <p className="font-sans text-[16px] font-semibold text-[#1d1d1f] tracking-tight leading-tight line-clamp-1">
+                <p className="font-sans text-[16px] font-semibold text-text-primary tracking-tight leading-tight line-clamp-1">
                   {track.title}
                 </p>
-                <p className="font-sans text-[13px] text-[#86868b] mt-1 font-medium truncate tracking-tight">
+                <p className="font-sans text-[13px] text-text-tertiary mt-1 font-medium truncate tracking-tight">
                   {track.artist}
                   {track.album && <span className="opacity-70"> · {track.album}</span>}
                 </p>
                 {showReason && (
-                  <p className="font-sans text-[12px] text-[#86868b] mt-2.5 leading-relaxed line-clamp-2">
+                  <p className="font-sans text-[12px] text-text-tertiary mt-2.5 leading-relaxed line-clamp-2">
                     {showReason}
                   </p>
                 )}
@@ -246,18 +246,18 @@ export default function MusicTrackCard({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
-            <button 
+            <button
                onClick={(e) => { e.stopPropagation(); setShowActions(false); }}
-               className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-[#1d1d1f] transition-colors"
+               className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-text-primary transition-colors"
             >
                 <span className="material-symbols-outlined text-[14px]">close</span>
             </button>
 
             <div className="pt-2 pr-10">
-              <p className="font-sans text-[20px] font-bold text-[#1d1d1f] tracking-tight leading-tight line-clamp-2">
+              <p className="font-sans text-[20px] font-bold text-text-primary tracking-tight leading-tight line-clamp-2">
                 {track.title}
               </p>
-              <p className="font-sans text-[15px] text-[#86868b] mt-1.5 font-medium truncate tracking-tight">
+              <p className="font-sans text-[15px] text-text-tertiary mt-1.5 font-medium truncate tracking-tight">
                 {track.artist}
               </p>
               <div className="mt-6 pointer-events-auto">
@@ -277,7 +277,7 @@ export default function MusicTrackCard({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => addListenEvent({ trackId: track.id, reaction: "saved", context })}
-                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#1DB954]/10 hover:bg-[#1DB954]/20 text-[#1d1d1f] rounded-2xl transition-colors font-semibold text-[14px] tracking-tight"
+                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#1DB954]/10 hover:bg-[#1DB954]/20 text-text-primary rounded-2xl transition-colors font-semibold text-[14px] tracking-tight"
                 >
                   <SpotifyIcon className="w-5 h-5 text-[#1DB954]" />
                   Spotify'da Aç
@@ -287,7 +287,7 @@ export default function MusicTrackCard({
               <div className="flex gap-2.5">
                 <button
                   onClick={handleDislike}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-[#86868b] hover:text-[#1d1d1f] shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-text-tertiary hover:text-text-primary shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
                 >
                   <span className={`material-symbols-outlined text-[18px] ${reaction === "disliked" ? "icon-filled text-rose-500" : ""}`}>thumb_down</span>
                   Geç
@@ -297,8 +297,8 @@ export default function MusicTrackCard({
                   onClick={handleLove}
                   className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl transition-all text-[13px] tracking-tight font-bold shadow-[0_2px_8px_rgba(0,0,0,0.08)] ${
                     inCollection
-                      ? "bg-[#1d1d1f] text-white"
-                      : "bg-[#1d1d1f] hover:bg-black text-white"
+                      ? "bg-text-primary text-white"
+                      : "bg-text-primary hover:bg-black text-white"
                   }`}
                 >
                   <span className={`material-symbols-outlined text-[18px] ${inCollection ? "icon-filled text-white" : ""}`}>favorite</span>
@@ -309,7 +309,7 @@ export default function MusicTrackCard({
               {showPlaylistAction && (
                 <button
                   onClick={(e) => { e.stopPropagation(); setShowPlaylistSheet(true); }}
-                  className="w-full flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-[#1d1d1f] shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
+                  className="w-full flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-text-primary shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
                 >
                   <span className="material-symbols-outlined text-[18px] text-[#1DB954]">playlist_add</span>
                   {spotifyConnected ? "Playlist / Koleksiyona Ekle" : "Koleksiyona Ekle"}
@@ -321,7 +321,7 @@ export default function MusicTrackCard({
                   onClick={handleSaveToSpotifyLikes}
                   disabled={savedToSpotify}
                   className={`w-full py-2.5 flex justify-center items-center gap-1.5 mt-2 text-[12px] font-medium tracking-wide transition-colors ${
-                    savedToSpotify ? "text-[#1DB954]" : "text-[#86868b] hover:text-[#1d1d1f]"
+                    savedToSpotify ? "text-[#1DB954]" : "text-text-tertiary hover:text-text-primary"
                   }`}
                 >
                   {savedToSpotify ? "Spotify Beğenilerine Eklendi" : "+ Spotify Kitaplığına Kaydet"}

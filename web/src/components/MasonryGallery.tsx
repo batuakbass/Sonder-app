@@ -192,7 +192,7 @@ export const MasonryGallery: React.FC<MasonryGalleryProps> = ({
             }
             whileHover={scaleOnHover ? { scale: hoverScale } : undefined}
             className={cn(
-              'absolute overflow-hidden cursor-pointer rounded-2xl transition-shadow shadow-md hover:shadow-2xl hover:shadow-[#111827]/10 group',
+              'absolute overflow-hidden cursor-pointer rounded-2xl transition-shadow shadow-md hover:shadow-2xl hover:shadow-text-primary/10 group',
               itemClassName
             )}
             style={{

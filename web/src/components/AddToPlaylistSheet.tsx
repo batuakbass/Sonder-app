@@ -149,7 +149,7 @@ export default function AddToPlaylistSheet({
             </div>
 
             {/* Header */}
-            <div className="px-5 pt-3 pb-4 flex items-start justify-between gap-3 border-b border-[#F1F5F9]">
+            <div className="px-5 pt-3 pb-4 flex items-start justify-between gap-3 border-b border-border-subtle">
               <div className="min-w-0 flex-1">
                 <p className="font-sans text-[10px] tracking-[0.18em] uppercase text-text-secondary mb-1">
                   Playlist'e Ekle
@@ -225,7 +225,7 @@ export default function AddToPlaylistSheet({
                 <div className="flex flex-col gap-2">
                   {/* --- SPOTIFY BÖLÜMÜ --- */}
                   {spotifyConnected && (
-                    <div className="flex flex-col gap-2 border-b border-[#F1F5F9] pb-4 mb-2">
+                    <div className="flex flex-col gap-2 border-b border-border-subtle pb-4 mb-2">
                       <p className="font-sans text-[9px] tracking-[0.18em] uppercase text-text-secondary mb-1 px-1">
                         Spotify Playlist'lerin
                       </p>

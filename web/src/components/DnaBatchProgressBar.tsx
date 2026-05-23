@@ -33,7 +33,7 @@ function statusLabel(status: DnaBatchStatus, processed: number, total: number, f
 function barColor(status: DnaBatchStatus): string {
   if (status === "failed") return "bg-rose-500";
   if (status === "completed") return "bg-emerald-500";
-  return "bg-gradient-to-r from-emerald-500 to-[#111827]";
+  return "bg-gradient-to-r from-emerald-500 to-text-primary";
 }
 
 export default function DnaBatchProgressBar({

@@ -29,11 +29,11 @@ function buildDefaultPrompt(
 
   // Fallback if DNA is missing
   const dnaBlock = dna
-    ? `KULLANICININ DNA PROFİLİ:
+    ? `KULLANICININ DNA PROFİLİ (0-10 ölçek, yüksek = daha baskın):
 - Tempo: ${dna.pacing}/10
-- Ruh Hali: ${dna.mood}/10
+- Atmosfer: ${dna.mood}/10
 - Karmaşıklık: ${dna.complexity}/10
-- Görsellik: ${dna.visuality}/10${dna.dialogueDensity != null ? "\n- Diyalog Yoğunluğu: " + dna.dialogueDensity + "/10" : ""}${dna.narrativeLinearity != null ? "\n- Anlatı Doğrusallığı: " + dna.narrativeLinearity + "/10" : ""}${dna.emotionalIntensity != null ? "\n- Duygusal Yoğunluk: " + dna.emotionalIntensity + "/10" : ""}${dna.realismLevel != null ? "\n- Gerçekçilik: " + dna.realismLevel + "/10" : ""}`
+- Görsel Dil: ${dna.visuality}/10${dna.dialogueDensity != null ? "\n- Diyalog Yoğunluğu: " + dna.dialogueDensity + "/10" : ""}${dna.narrativeLinearity != null ? "\n- Anlatı Düzeni: " + dna.narrativeLinearity + "/10 (yüksek = doğrusal, düşük = kırık/zıplamalı)" : ""}${dna.emotionalIntensity != null ? "\n- Duygusal Yoğunluk: " + dna.emotionalIntensity + "/10" : ""}${dna.realismLevel != null ? "\n- Gerçekçilik: " + dna.realismLevel + "/10" : ""}`
     : "KULLANICININ DNA PROFİLİ:\n(Henüz yeterli veri yok — genel atmosfer tercihlerine göre öner)";
 
   const topTags = topCanonicalTags(profile, 15);
@@ -42,19 +42,20 @@ function buildDefaultPrompt(
       ? topTags.map((t) => `- ${t.tag} (×${Math.round(t.freq)})`).join("\n")
       : "(Henüz yeterli tema verisi yok)";
 
+  // 2026-05: top 5 → top 8 (kullanıcı talebi — daha güçlü person sinyali AI'a)
   const directorsBlock =
     profile.topDirectors.length > 0
       ? profile.topDirectors
-          .slice(0, 5)
-          .map((d) => `- ${d.name} (affinity ${d.affinityScore.toFixed(0)})`)
+          .slice(0, 8)
+          .map((d, i) => `${i + 1}. ${d.name} (affinity ${d.affinityScore.toFixed(0)}, ${d.interactionCount} eser)`)
           .join("\n")
       : "(Veri yok)";
 
   const actorsBlock =
     profile.topActors.length > 0
       ? profile.topActors
-          .slice(0, 5)
-          .map((a) => `- ${a.name} (affinity ${a.affinityScore.toFixed(0)})`)
+          .slice(0, 8)
+          .map((a, i) => `${i + 1}. ${a.name} (affinity ${a.affinityScore.toFixed(0)}, ${a.interactionCount} eser)`)
           .join("\n")
       : "(Veri yok)";
 
@@ -113,8 +114,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   const topTags = topCanonicalTags(profile, 8);
   const topPersons = [
-    ...profile.topDirectors.slice(0, 3).map((d) => d.name),
-    ...profile.topActors.slice(0, 3).map((a) => a.name),
+    ...profile.topDirectors.slice(0, 8).map((d) => d.name),
+    ...profile.topActors.slice(0, 8).map((a) => a.name),
   ];
 
   return NextResponse.json({

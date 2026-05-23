@@ -95,9 +95,9 @@ export default function MiniAudioPlayer({ track }: MiniAudioPlayerProps) {
           flex items-center gap-2.5 px-3 py-2.5 rounded-[12px] transition-all duration-300
           ${track.previewUrl
             ? isActive
-              ? "bg-[#1d1d1f] text-white shadow-md"
-              : "bg-black/[0.04] hover:bg-black/[0.08] text-[#1d1d1f]"
-            : "opacity-40 cursor-not-allowed bg-black/[0.02] text-[#86868b]"
+              ? "bg-text-primary text-white shadow-md"
+              : "bg-black/[0.04] hover:bg-black/[0.08] text-text-primary"
+            : "opacity-40 cursor-not-allowed bg-black/[0.02] text-text-tertiary"
           }
         `}
       >
@@ -171,17 +171,17 @@ export default function MiniAudioPlayer({ track }: MiniAudioPlayerProps) {
             exit={{ opacity: 0, height: 0 }}
             className="flex items-center gap-2.5 px-1"
           >
-            <span className="font-sans text-[10px] text-[#86868b] font-medium tabular-nums w-6">
+            <span className="font-sans text-[10px] text-text-tertiary font-medium tabular-nums w-6">
               {formatTime(currentTime)}
             </span>
             <div className="flex-1 h-[3px] bg-black/[0.06] rounded-full overflow-hidden relative">
               <m.div
-                className="absolute top-0 left-0 h-full bg-[#1d1d1f] rounded-full"
+                className="absolute top-0 left-0 h-full bg-text-primary rounded-full"
                 style={{ width: `${progress}%` }}
                 transition={{ duration: 0.1 }}
               />
             </div>
-            <span className="font-sans text-[10px] text-[#86868b] font-medium tabular-nums w-6 text-right">
+            <span className="font-sans text-[10px] text-text-tertiary font-medium tabular-nums w-6 text-right">
               {formatTime(duration)}
             </span>
           </m.div>

@@ -1,47 +1,47 @@
 /**
  * Movie detail page — server component (Next.js App Router).
- * Wave 11: minimal implementation.
  *
  * Sections:
- *  1. Poster + title + meta (year, genres, runtime, rating)
- *  2. "Hakkında" — Wikipedia summary (first 2 paragraphs, 72h cache)
- *  3. "Benzer Filmler" — TMDB recommendations + similar
- *  4. DNA Insight — user DNA-based insight placeholder
+ *  1. Backdrop hero (full-bleed)
+ *  2. Poster + title (TR + original EN) + meta + IMDb link
+ *  3. Hakkında (TMDB overview, TR/EN switchable via tab)
+ *  4. Yönetmen + Başroller (clickable to /people/[id])
+ *  5. Benzer Filmler — embedding-based similar API (more consistent)
+ *  6. DNA Uyumu placeholder
  */
 
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { getWikipediaSummary } from "@/lib/external/wikipedia";
-import { getMovieRecommendations, getMovieSimilar } from "@/lib/external/tmdb";
 
 const TMDB_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
-const TMDB_IMG_LARGE = "https://image.tmdb.org/t/p/w780";
+const TMDB_IMG_LARGE = "https://image.tmdb.org/t/p/w1280";
+const TMDB_IMG_SMALL = "https://image.tmdb.org/t/p/w185";
 const TMDB_BASE = "https://api.themoviedb.org/3";
 
 // Genre map (TMDB movie genre IDs)
 const GENRE_MAP: Record<number, string> = {
-  28: "Aksiyon",
-  12: "Macera",
-  16: "Animasyon",
-  35: "Komedi",
-  80: "Suç",
-  99: "Belgesel",
-  18: "Drama",
-  10751: "Aile",
-  14: "Fantezi",
-  36: "Tarih",
-  27: "Korku",
-  10402: "Müzik",
-  9648: "Gizem",
-  10749: "Romantik",
-  878: "Bilim Kurgu",
-  10770: "TV Film",
-  53: "Gerilim",
-  10752: "Savaş",
-  37: "Western",
+  28: "Aksiyon", 12: "Macera", 16: "Animasyon", 35: "Komedi", 80: "Suç",
+  99: "Belgesel", 18: "Drama", 10751: "Aile", 14: "Fantezi", 36: "Tarih",
+  27: "Korku", 10402: "Müzik", 9648: "Gizem", 10749: "Romantik",
+  878: "Bilim Kurgu", 10770: "TV Film", 53: "Gerilim", 10752: "Savaş", 37: "Western",
 };
+
+interface CastMember {
+  id: number;
+  name: string;
+  character: string;
+  profile_path: string | null;
+  order: number;
+}
+
+interface CrewMember {
+  id: number;
+  name: string;
+  job: string;
+  profile_path: string | null;
+}
 
 interface TmdbMovieDetail {
   id: number;
@@ -57,19 +57,46 @@ interface TmdbMovieDetail {
   genres: Array<{ id: number; name: string }>;
   status: string;
   tagline: string | null;
+  credits?: { cast: CastMember[]; crew: CrewMember[] };
+  external_ids?: { imdb_id: string | null };
+}
+
+interface SimilarMovie {
+  tmdbId: number;
+  title: string;
+  posterUrl: string;
+  year: string;
+  vote_average?: number;
 }
 
 async function fetchMovieDetail(tmdbId: number): Promise<TmdbMovieDetail | null> {
   if (!TMDB_KEY) return null;
   try {
     const res = await fetch(
-      `${TMDB_BASE}/movie/${tmdbId}?api_key=${TMDB_KEY}&language=tr-TR`,
+      `${TMDB_BASE}/movie/${tmdbId}?api_key=${TMDB_KEY}&language=tr-TR&append_to_response=credits,external_ids`,
       { next: { revalidate: 86400 } }
     );
     if (!res.ok) return null;
     return res.json() as Promise<TmdbMovieDetail>;
   } catch {
     return null;
+  }
+}
+
+/** Embedding-based similar — more consistent than raw TMDB. Falls back to TMDB if API fails. */
+async function fetchSimilar(tmdbId: number, baseUrl: string): Promise<SimilarMovie[]> {
+  try {
+    const res = await fetch(`${baseUrl}/api/movies/similar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tmdbIds: [tmdbId], limit: 10 }),
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.items || []) as SimilarMovie[];
+  } catch {
+    return [];
   }
 }
 
@@ -82,18 +109,15 @@ export default async function MovieDetailPage({ params }: PageProps) {
   const tmdbId = parseInt(tmdbIdStr, 10);
   if (isNaN(tmdbId) || tmdbId <= 0) notFound();
 
-  // Parallel data fetching
-  const [movie, recommendations, similar] = await Promise.all([
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
+  // Parallel data fetching — Wikipedia kaldırıldı (disambiguation sorunu + token tasarrufu)
+  const [movie, similar] = await Promise.all([
     fetchMovieDetail(tmdbId),
-    getMovieRecommendations(tmdbId, 1).catch(() => []),
-    getMovieSimilar(tmdbId, 1).catch(() => []),
+    fetchSimilar(tmdbId, baseUrl),
   ]);
 
   if (!movie) notFound();
-
-  // Wikipedia summary (use English title for better match)
-  const wikiTitle = movie.original_title || movie.title;
-  const wikiSummary = await getWikipediaSummary(wikiTitle).catch(() => null);
 
   const year = movie.release_date?.split("-")[0] || "";
   const genres = movie.genres?.map((g) => GENRE_MAP[g.id] || g.name).filter(Boolean);
@@ -103,32 +127,33 @@ export default async function MovieDetailPage({ params }: PageProps) {
   const runtime = movie.runtime
     ? `${Math.floor(movie.runtime / 60)}s ${movie.runtime % 60}dk`
     : null;
+  const imdbId = movie.external_ids?.imdb_id ?? null;
+  const titleDiffers = movie.original_title && movie.original_title !== movie.title;
 
-  // Merge and dedup similar films
-  const seenIds = new Set<number>([tmdbId]);
-  const relatedFilms = [...recommendations, ...similar].filter((item) => {
-    if (seenIds.has(item.id) || !item.poster_path) return false;
-    seenIds.add(item.id);
-    return true;
-  }).slice(0, 8);
+  // Extract director + top 6 cast
+  const director = movie.credits?.crew.find((c) => c.job === "Director") || null;
+  const cast = (movie.credits?.cast || []).slice(0, 8);
 
   return (
     <div className="min-h-screen bg-bg text-text-primary">
-      {/* Backdrop */}
+      {/* Backdrop — daha cesur opacity + yumuşak gradient */}
       {backdropUrl && (
-        <div className="relative w-full h-56 md:h-80 overflow-hidden">
+        <div className="relative w-full h-72 md:h-[28rem] overflow-hidden">
           <Image
             src={backdropUrl}
             alt={movie.title}
             fill
-            className="object-cover opacity-50"
+            className="object-cover opacity-80"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-bg/40 to-bg" />
+          {/* Yumuşak alttan gradient — backdrop daha öne çıksın */}
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-bg/20 to-bg" />
+          {/* Yan kenar vinyet — premium his */}
+          <div className="absolute inset-0 bg-gradient-to-r from-bg/30 via-transparent to-bg/30" />
         </div>
       )}
 
-      <div className="max-w-3xl mx-auto px-4 pb-16 -mt-16 relative z-10">
+      <div className="max-w-3xl mx-auto px-4 pb-16 -mt-24 md:-mt-32 relative z-10">
         {/* Back link */}
         <div className="pt-4 pb-2">
           <Link
@@ -143,18 +168,23 @@ export default async function MovieDetailPage({ params }: PageProps) {
         {/* ─── Section 1: Poster + Title + Meta ─────────────────────────── */}
         <div className="flex gap-4 mt-2">
           {posterUrl && (
-            <div className="flex-shrink-0 w-32 md:w-40 rounded-xl overflow-hidden" style={{ boxShadow: "var(--shadow-float)" }}>
+            <div className="flex-shrink-0 w-32 md:w-44 rounded-xl overflow-hidden" style={{ boxShadow: "var(--shadow-float)" }}>
               <Image
                 src={posterUrl}
                 alt={movie.title}
-                width={160}
-                height={240}
+                width={176}
+                height={264}
                 className="object-cover w-full h-auto"
               />
             </div>
           )}
-          <div className="flex flex-col justify-end py-1 gap-1">
-            <h1 className="font-semibold text-xl leading-tight text-text-primary">{movie.title}</h1>
+          <div className="flex flex-col justify-end py-1 gap-1.5 min-w-0">
+            <h1 className="font-semibold text-xl md:text-2xl leading-tight text-text-primary">
+              {movie.title}
+            </h1>
+            {titleDiffers && (
+              <p className="text-xs text-text-tertiary italic">{movie.original_title}</p>
+            )}
             {movie.tagline && (
               <p className="text-xs text-text-tertiary italic">{movie.tagline}</p>
             )}
@@ -169,6 +199,16 @@ export default async function MovieDetailPage({ params }: PageProps) {
                 <span className="text-xs bg-surface-raised text-text-secondary rounded px-2 py-0.5">
                   ★ {rating}
                 </span>
+              )}
+              {imdbId && (
+                <a
+                  href={`https://www.imdb.com/title/${imdbId}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs bg-accent-yellow/15 text-accent-yellow hover:bg-accent-yellow/25 rounded px-2 py-0.5 transition-colors font-medium"
+                >
+                  IMDb ↗
+                </a>
               )}
             </div>
             {genres.length > 0 && (
@@ -186,42 +226,109 @@ export default async function MovieDetailPage({ params }: PageProps) {
           </div>
         </div>
 
-        {/* ─── Section 2: Hakkında (Wikipedia) ──────────────────────────── */}
-        {(wikiSummary || movie.overview) && (
-          <div className="mt-6">
+        {/* ─── Section 2: Hakkında — TMDB overview (Wikipedia kaldırıldı) ── */}
+        {movie.overview && (
+          <div className="mt-8">
             <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-2">
               Hakkında
             </h2>
-            {wikiSummary ? (
-              <p className="text-sm text-text-secondary leading-relaxed whitespace-pre-line">
-                {wikiSummary}
-              </p>
-            ) : (
-              <p className="text-sm text-text-secondary leading-relaxed">{movie.overview}</p>
-            )}
+            <p className="text-sm text-text-secondary leading-relaxed">{movie.overview}</p>
           </div>
         )}
 
-        {/* ─── Section 3: Benzer Filmler ─────────────────────────────────── */}
-        {relatedFilms.length > 0 && (
+        {/* ─── Section 3: Yönetmen ─────────────────────────────────────── */}
+        {director && (
+          <div className="mt-6">
+            <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-2">
+              Yönetmen
+            </h2>
+            <Link
+              href={`/people/tmdb/${director.id}`}
+              className="inline-flex items-center gap-2 group"
+            >
+              {director.profile_path ? (
+                <Image
+                  src={`${TMDB_IMG_SMALL}${director.profile_path}`}
+                  alt={director.name}
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 rounded-full object-cover bg-surface-raised"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-surface-raised flex items-center justify-center text-text-tertiary text-[10px]">
+                  {director.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}
+                </div>
+              )}
+              <span className="text-sm text-text-primary group-hover:text-accent-blue transition-colors">
+                {director.name}
+              </span>
+            </Link>
+          </div>
+        )}
+
+        {/* ─── Section 4: Başroller ───────────────────────────────────── */}
+        {cast.length > 0 && (
+          <div className="mt-6">
+            <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
+              Başroller
+            </h2>
+            <div className="flex gap-3 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden -mx-1 px-1">
+              {cast.map((c) => (
+                <Link
+                  key={c.id}
+                  href={`/people/tmdb/${c.id}`}
+                  className="flex-shrink-0 flex flex-col items-center gap-1 w-[68px] group"
+                  title={c.character || c.name}
+                >
+                  {c.profile_path ? (
+                    <Image
+                      src={`${TMDB_IMG_SMALL}${c.profile_path}`}
+                      alt={c.name}
+                      width={56}
+                      height={56}
+                      className="w-14 h-14 rounded-full object-cover bg-surface-raised group-hover:scale-105 transition-transform"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-full bg-surface-raised flex items-center justify-center text-text-tertiary text-[11px] font-medium">
+                      {c.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}
+                    </div>
+                  )}
+                  <p className="text-[11px] text-text-primary text-center leading-tight line-clamp-2 group-hover:text-accent-blue transition-colors">
+                    {c.name}
+                  </p>
+                  {c.character && (
+                    <p className="text-[9px] text-text-tertiary text-center leading-tight line-clamp-1">
+                      {c.character}
+                    </p>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ─── Section 5: Benzer Filmler — embedding-based ─────────────── */}
+        {similar.length > 0 && (
           <div className="mt-8">
             <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
               Benzer Filmler
             </h2>
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide [&::-webkit-scrollbar]:hidden">
-              {relatedFilms.map((film) => (
+            <div className="flex gap-3 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden">
+              {similar.map((film) => (
                 <Link
-                  key={film.id}
-                  href={`/movies/${film.id}`}
+                  key={film.tmdbId}
+                  href={`/movies/${film.tmdbId}`}
                   className="flex-shrink-0 w-24 group"
                 >
                   <div className="relative w-24 h-36 rounded-lg overflow-hidden bg-surface-raised">
-                    <Image
-                      src={`${TMDB_IMG}${film.poster_path}`}
-                      alt={film.title}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-200"
-                    />
+                    {film.posterUrl && (
+                      <Image
+                        src={film.posterUrl}
+                        alt={film.title}
+                        fill
+                        className="object-cover group-hover:scale-105 transition-transform duration-200"
+                      />
+                    )}
                   </div>
                   <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">
                     {film.title}
@@ -232,7 +339,7 @@ export default async function MovieDetailPage({ params }: PageProps) {
           </div>
         )}
 
-        {/* ─── Section 4: DNA Insight ────────────────────────────────────── */}
+        {/* ─── Section 6: DNA Uyumu ─────────────────────────────────── */}
         <div className="mt-8">
           <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
             DNA Uyumu

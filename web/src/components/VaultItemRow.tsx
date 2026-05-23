@@ -30,7 +30,7 @@ export default function VaultItemRow({ item, onClick }: Props) {
     <div className="relative w-full border-b border-outline/10 bg-transparent overflow-hidden group">
       {/* Background Swipe Actions */}
       <div className="absolute inset-y-0 left-0 flex items-center justify-start px-6">
-        <span className="material-symbols-outlined text-[#111827] opacity-60">push_pin</span>
+        <span className="material-symbols-outlined text-text-primary opacity-60">push_pin</span>
       </div>
       <div className="absolute inset-y-0 right-0 flex items-center justify-end px-6">
         <span className="material-symbols-outlined text-red-500 opacity-60">delete</span>
@@ -55,11 +55,11 @@ export default function VaultItemRow({ item, onClick }: Props) {
               toggleTaskCompletion(item.id);
             }}
             className={`flex-shrink-0 w-5 h-5 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
-              item.isCompleted ? "bg-[#111827]/20 border-[#111827]" : "border-outline/40 hover:border-[#111827]/60"
+              item.isCompleted ? "bg-text-primary/20 border-text-primary" : "border-outline/40 hover:border-text-primary/60"
             }`}
           >
             {item.isCompleted && (
-              <span className="material-symbols-outlined text-[#111827] text-[14px] font-bold icon-filled pointer-events-none">check</span>
+              <span className="material-symbols-outlined text-text-primary text-[14px] font-bold icon-filled pointer-events-none">check</span>
             )}
           </button>
         ) : (
@@ -71,13 +71,13 @@ export default function VaultItemRow({ item, onClick }: Props) {
         {/* Content */}
         <button onClick={onClick} className="flex-1 text-left min-w-0 flex flex-col justify-center">
           <span className={`font-sans text-[15px] truncate transition-all duration-300 ${
-            isTask && item.isCompleted ? "text-outline/40 line-through" : "text-[#111827]"
+            isTask && item.isCompleted ? "text-outline/40 line-through" : "text-text-primary"
           }`}>
             {item.title}
           </span>
           {item.content && (
             <span className={`font-sans text-[11px] truncate mt-0.5 transition-all duration-300 ${
-              isTask && item.isCompleted ? "text-outline/30 line-through" : "text-[#6B7280]"
+              isTask && item.isCompleted ? "text-outline/30 line-through" : "text-text-secondary"
             }`}>
               {item.content.length > 50 ? item.content.slice(0, 50) + "..." : item.content}
             </span>
@@ -86,7 +86,7 @@ export default function VaultItemRow({ item, onClick }: Props) {
 
         {/* Pin Icon */}
         {item.isPinned && (
-          <span className="material-symbols-outlined text-[#111827] text-[14px] icon-filled ml-2 flex-shrink-0">push_pin</span>
+          <span className="material-symbols-outlined text-text-primary text-[14px] icon-filled ml-2 flex-shrink-0">push_pin</span>
         )}
       </m.div>
     </div>

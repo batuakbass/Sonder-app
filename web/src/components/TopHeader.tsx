@@ -65,7 +65,7 @@ export default function TopHeader() {
             />
             {!user && (
               <span
-                className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full flex items-center justify-center bg-[#111827] text-white"
+                className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full flex items-center justify-center bg-text-primary text-white"
                 style={{ border: "1.5px solid #ffffff" }}
               >
                 <span className="material-symbols-outlined text-[10px] icon-filled">login</span>
@@ -106,7 +106,7 @@ export default function TopHeader() {
         {/* Marka adı */}
         <Link
           href="/"
-          className="font-sans text-[16px] font-bold tracking-[0.15em] uppercase transition-opacity duration-300 hover:opacity-70 text-[#111827]"
+          className="font-sans text-[16px] font-bold tracking-[0.15em] uppercase transition-opacity duration-300 hover:opacity-70 text-text-primary"
         >
           {t.header_title}
         </Link>

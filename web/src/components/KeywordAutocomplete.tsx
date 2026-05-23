@@ -70,7 +70,7 @@ export default function KeywordAutocomplete({
 
   return (
     <div ref={containerRef} className="relative w-full">
-      <div className="flex items-center gap-2 border border-border rounded-xl bg-white px-3 py-2.5 focus-within:border-[#6B7280] transition-colors">
+      <div className="flex items-center gap-2 border border-border rounded-xl bg-white px-3 py-2.5 focus-within:border-text-secondary transition-colors">
         <span className="material-symbols-outlined text-[16px] text-text-tertiary shrink-0">label</span>
         <input
           type="text"

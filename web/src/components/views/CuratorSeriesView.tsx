@@ -565,9 +565,13 @@ function ArchiveTab({ onGoToWatched, onGoToListed, onImport, onDetail }: { onGoT
           </div>
           <div className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 [&::-webkit-scrollbar]:hidden">
             {completed.slice(0, 10).map((item) => (
-              <div key={item.id} className="flex-shrink-0 w-[84px] flex flex-col gap-1">
+              <button
+                key={item.id}
+                onClick={() => onDetail && onDetail(item)}
+                className="flex-shrink-0 w-[84px] flex flex-col gap-1 text-left cursor-pointer group"
+              >
                 <div
-                  className="relative w-[84px] h-[124px] rounded-xl overflow-hidden bg-surface-raised"
+                  className="relative w-[84px] h-[124px] rounded-xl overflow-hidden bg-surface-raised transition-transform duration-300 group-hover:scale-[1.03]"
                   style={{ boxShadow: "0 4px 14px -4px oklch(0% 0 0 / 0.15)" }}
                 >
                   {item.posterUrl ? (
@@ -590,7 +594,7 @@ function ArchiveTab({ onGoToWatched, onGoToListed, onImport, onDetail }: { onGoT
                 </div>
                 <p className="font-sans text-[10px] text-text-primary font-medium line-clamp-1 leading-tight">{item.title}</p>
                 <p className="font-sans text-[9px] text-text-tertiary">{item.year}</p>
-              </div>
+              </button>
             ))}
           </div>
         </section>

@@ -55,7 +55,7 @@ export default function AddInvestmentModal() {
             {types.map((tp) => (
               <button key={tp.key} onClick={() => setType(tp.key)}
                 className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border font-sans text-xs tracking-wide transition-all duration-300 ${
-                  type === tp.key ? "bg-[#111827] text-surface border-[#111827] font-semibold shadow-[0_0_16px_rgba(247,231,206,0.15)]" : "border-outline/40 text-outline hover:text-primary"
+                  type === tp.key ? "bg-text-primary text-surface border-text-primary font-semibold shadow-[0_0_16px_rgba(247,231,206,0.15)]" : "border-outline/40 text-outline hover:text-primary"
                 }`}>
                 <span className="material-symbols-outlined text-sm">{tp.icon}</span>{tp.label}
               </button>
@@ -96,7 +96,7 @@ export default function AddInvestmentModal() {
         <div className="flex-grow" />
 
         <button onClick={handleSave} disabled={!symbol.trim() || !amount || !avgBuyPrice || !currentPrice}
-          className="w-full bg-[#111827] hover:bg-[#111827]/90 disabled:bg-outline/20 disabled:text-outline text-surface font-sans text-xs font-semibold tracking-widest uppercase py-5 rounded-xl transition-all duration-300 shadow-lg hover:shadow-[0_0_24px_rgba(247,231,206,0.2)] active:scale-[0.98] mt-2">
+          className="w-full bg-text-primary hover:bg-text-primary/90 disabled:bg-outline/20 disabled:text-outline text-surface font-sans text-xs font-semibold tracking-widest uppercase py-5 rounded-xl transition-all duration-300 shadow-lg hover:shadow-[0_0_24px_rgba(247,231,206,0.2)] active:scale-[0.98] mt-2">
           {t.inv_save}
         </button>
       </div>

@@ -54,7 +54,7 @@ export default function DnaRadarChart({
   if (!dna) {
     return (
       <div className={`relative flex items-center justify-center ${className}`} style={{ width: size, height: size }}>
-        <p className="font-sans text-[10px] text-[#9CA3AF] tracking-wide">DNA verisi bekleniyor…</p>
+        <p className="font-sans text-[10px] text-text-tertiary tracking-wide">DNA verisi bekleniyor…</p>
       </div>
     );
   }
@@ -100,9 +100,10 @@ export default function DnaRadarChart({
             key={i}
             d={d}
             fill="none"
-            stroke="#E5E7EB"
+            stroke="currentColor"
             strokeWidth={i === gridRings.length - 1 ? 1 : 0.75}
             opacity={0.8}
+            className="text-border"
           />
         ))}
 
@@ -112,32 +113,37 @@ export default function DnaRadarChart({
             key={i}
             x1={line.x1} y1={line.y1}
             x2={line.x2} y2={line.y2}
-            stroke="#E5E7EB"
+            stroke="currentColor"
             strokeWidth={0.75}
             opacity={0.6}
+            className="text-border-subtle"
           />
         ))}
 
-        {/* DNA veri alanı */}
+        {/* DNA veri alanი */}
         {animated ? (
           <m.path
             d={dataPath}
-            fill="rgba(17,24,39,0.08)"
-            stroke="#111827"
+            fill="var(--accent-green)"
+            fillOpacity={0.18}
+            stroke="currentColor"
             strokeWidth={1.5}
             strokeLinejoin="round"
             initial={{ opacity: 0, scale: 0.3 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.7, type: "spring", stiffness: 120, damping: 18 }}
             style={{ transformOrigin: `${cx}px ${cy}px` }}
+            className="text-accent-green"
           />
         ) : (
           <path
             d={dataPath}
-            fill="rgba(17,24,39,0.08)"
-            stroke="#111827"
+            fill="var(--accent-green)"
+            fillOpacity={0.18}
+            stroke="currentColor"
             strokeWidth={1.5}
             strokeLinejoin="round"
+            className="text-accent-green"
           />
         )}
 
@@ -147,18 +153,19 @@ export default function DnaRadarChart({
             <m.circle
               key={i}
               cx={pt.x} cy={pt.y} r={3}
-              fill="#111827"
+              fill="currentColor"
               initial={{ opacity: 0, scale: 0 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.4 + i * 0.05, type: "spring", stiffness: 200 }}
+              className="text-text-primary"
             />
           ) : (
-            <circle key={i} cx={pt.x} cy={pt.y} r={3} fill="#111827" />
+            <circle key={i} cx={pt.x} cy={pt.y} r={3} fill="currentColor" className="text-text-primary" />
           )
         ))}
 
         {/* Merkez nokta */}
-        <circle cx={cx} cy={cy} r={2} fill="#9CA3AF" opacity={0.6} />
+        <circle cx={cx} cy={cy} r={2} fill="currentColor" opacity={0.6} className="text-text-tertiary" />
 
         {/* Etiketler */}
         {showLabels && labelPositions.map((pos, i) => {
@@ -172,9 +179,10 @@ export default function DnaRadarChart({
                 textAnchor="middle"
                 dominantBaseline="auto"
                 fontSize={8}
-                fill="#6B7280"
+                fill="currentColor"
                 fontFamily="var(--font-inter, sans-serif)"
                 letterSpacing="0.05em"
+                className="text-text-secondary"
               >
                 {pos.label.toUpperCase()}
               </text>
@@ -184,8 +192,9 @@ export default function DnaRadarChart({
                 textAnchor="middle"
                 dominantBaseline="auto"
                 fontSize={7}
-                fill={value >= 0.7 ? "#111827" : "#9CA3AF"}
+                fill={value >= 0.7 ? "currentColor" : "currentColor"}
                 fontFamily="var(--font-inter, monospace)"
+                className={value >= 0.7 ? "text-text-primary" : "text-text-tertiary"}
               >
                 {pct}%
               </text>

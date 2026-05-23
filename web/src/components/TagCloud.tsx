@@ -19,13 +19,13 @@ export default function TagCloud({ type, tags, onTagClick }: TagCloudProps) {
 
   return (
     <div className="flex flex-col gap-1">
-      <p className="font-sans text-[8px] tracking-[0.12em] uppercase text-[#9CA3AF]">{label}</p>
+      <p className="font-sans text-[8px] tracking-[0.12em] uppercase text-text-tertiary">{label}</p>
       <div className="inline-flex flex-wrap gap-1.5">
         {tags.map((tag) => (
           <span
             key={tag}
             onClick={onTagClick ? () => onTagClick(tag) : undefined}
-            className={`px-2 py-0.5 rounded-full bg-white/5 text-xs hover:bg-white/10 text-[#6B7280] border border-[#E5E7EB]/40 text-[9px] transition-colors ${
+            className={`px-2 py-0.5 rounded-full bg-white/5 text-xs hover:bg-white/10 text-text-secondary border border-border/40 text-[9px] transition-colors ${
               onTagClick ? "cursor-pointer" : ""
             }`}
           >

@@ -200,7 +200,7 @@ export default function DesktopSidebar() {
         {!user && (
           <button
             onClick={signInWithGoogle}
-            className="flex items-center justify-center gap-2 py-2 rounded-lg font-sans text-[10px] tracking-widest uppercase transition-all duration-200 bg-white text-[#111827] border border-[#E5E7EB] hover:bg-[#F1F5F9]"
+            className="flex items-center justify-center gap-2 py-2 rounded-lg font-sans text-[10px] tracking-widest uppercase transition-all duration-200 bg-white text-text-primary border border-border hover:bg-surface-raised"
           >
             <span className="material-symbols-outlined text-[14px]">login</span>
             Google ile Giriş
@@ -213,7 +213,7 @@ export default function DesktopSidebar() {
             className={`flex items-center justify-center gap-2 py-2 rounded-lg font-sans text-[10px] tracking-widest uppercase transition-all duration-200 ${
               spotifyConnected
                 ? "bg-[#1DB954]/10 text-[#1DB954] hover:bg-[#1DB954]/20"
-                : "bg-[#F1F5F9] text-[#6B7280] hover:text-[#111827] hover:bg-[#E5E7EB]"
+                : "bg-surface-raised text-text-secondary hover:text-text-primary hover:bg-border"
             }`}
           >
             <span className="material-symbols-outlined text-[14px]">
@@ -226,7 +226,7 @@ export default function DesktopSidebar() {
         {user && (
           <button
             onClick={signOut}
-            className="flex items-center justify-center gap-2 py-2 rounded-lg font-sans text-[10px] tracking-widest uppercase transition-all duration-200 bg-[#F1F5F9] text-[#6B7280] hover:text-[#111827] hover:bg-[#E5E7EB]"
+            className="flex items-center justify-center gap-2 py-2 rounded-lg font-sans text-[10px] tracking-widest uppercase transition-all duration-200 bg-surface-raised text-text-secondary hover:text-text-primary hover:bg-border"
           >
             <span className="material-symbols-outlined text-[14px]">logout</span>
             Çıkış

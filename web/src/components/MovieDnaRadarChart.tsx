@@ -12,15 +12,17 @@ interface MovieDnaRadarChartProps {
   animated?: boolean;
 }
 
+// Yeniden adlandırma (2026-05): "Ruh Hali" → "Atmosfer" (mutluluk değil duygusal doku),
+// "Görsellik" → "Görsel Dil", "Anlatı" → "Anlatı Düzeni", "Duygu" → "Duygusal Yoğunluk"
 const AXES_FULL = [
-  { key: "pacing",             label: "Tempo",        short: "Tmp",  getValue: (d: MovieDNA) => (Number(d.pacing)             || 0) / 10, getRaw: (d: MovieDNA) => Number(d.pacing)             || 0 },
-  { key: "mood",               label: "Ruh Hali",     short: "Mood", getValue: (d: MovieDNA) => (Number(d.mood)               || 0) / 10, getRaw: (d: MovieDNA) => Number(d.mood)               || 0 },
-  { key: "complexity",         label: "Karmaşıklık",  short: "Krm",  getValue: (d: MovieDNA) => (Number(d.complexity)         || 0) / 10, getRaw: (d: MovieDNA) => Number(d.complexity)         || 0 },
-  { key: "visuality",          label: "Görsellik",    short: "Görs", getValue: (d: MovieDNA) => (Number(d.visuality)          || 0) / 10, getRaw: (d: MovieDNA) => Number(d.visuality)          || 0 },
-  { key: "dialogueDensity",    label: "Diyalog",      short: "Dlg",  getValue: (d: MovieDNA) => (Number(d.dialogueDensity   ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.dialogueDensity   ?? 5) },
-  { key: "narrativeLinearity", label: "Anlatı",       short: "Anl",  getValue: (d: MovieDNA) => (Number(d.narrativeLinearity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.narrativeLinearity ?? 5) },
-  { key: "emotionalIntensity", label: "Duygu",        short: "Dyg",  getValue: (d: MovieDNA) => (Number(d.emotionalIntensity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.emotionalIntensity ?? 5) },
-  { key: "realismLevel",       label: "Gerçekçilik",  short: "Grç",  getValue: (d: MovieDNA) => (Number(d.realismLevel      ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.realismLevel      ?? 5) },
+  { key: "pacing",             label: "Tempo",              short: "Tempo",   getValue: (d: MovieDNA) => (Number(d.pacing)             || 0) / 10, getRaw: (d: MovieDNA) => Number(d.pacing)             || 0 },
+  { key: "mood",               label: "Atmosfer",           short: "Atm",     getValue: (d: MovieDNA) => (Number(d.mood)               || 0) / 10, getRaw: (d: MovieDNA) => Number(d.mood)               || 0 },
+  { key: "complexity",         label: "Karmaşıklık",        short: "Krmş",    getValue: (d: MovieDNA) => (Number(d.complexity)         || 0) / 10, getRaw: (d: MovieDNA) => Number(d.complexity)         || 0 },
+  { key: "visuality",          label: "Görsel Dil",         short: "Görsel",  getValue: (d: MovieDNA) => (Number(d.visuality)          || 0) / 10, getRaw: (d: MovieDNA) => Number(d.visuality)          || 0 },
+  { key: "dialogueDensity",    label: "Diyalog Yoğunluğu",  short: "Diyalog", getValue: (d: MovieDNA) => (Number(d.dialogueDensity   ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.dialogueDensity   ?? 5) },
+  { key: "narrativeLinearity", label: "Anlatı Düzeni",      short: "Anlatı",  getValue: (d: MovieDNA) => (Number(d.narrativeLinearity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.narrativeLinearity ?? 5) },
+  { key: "emotionalIntensity", label: "Duygusal Yoğunluk",  short: "Duygu",   getValue: (d: MovieDNA) => (Number(d.emotionalIntensity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.emotionalIntensity ?? 5) },
+  { key: "realismLevel",       label: "Gerçekçilik",        short: "Gerçek",  getValue: (d: MovieDNA) => (Number(d.realismLevel      ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.realismLevel      ?? 5) },
 ] as const;
 
 function polarToCartesian(cx: number, cy: number, r: number, angleRad: number) {
@@ -56,7 +58,7 @@ export default function MovieDnaRadarChart({
   if (!dna) {
     return (
       <div className={`relative flex items-center justify-center ${className}`} style={{ width: size, height: size }}>
-        <p className="font-sans text-[10px] text-[#9CA3AF] tracking-wide">DNA verisi bekleniyor…</p>
+        <p className="font-sans text-[10px] text-text-tertiary tracking-wide">DNA verisi bekleniyor…</p>
       </div>
     );
   }
@@ -68,13 +70,15 @@ export default function MovieDnaRadarChart({
   const cx = size / 2;
   const cy = size / 2;
   // 8 axis için label daha yakın olsun, margin artırılır
-  const labelMargin = showLabels ? Math.max(24, size * 0.14) : 10;
+  // 2026-05 fix: margin %14 → %18 ki uzun label'lar ("Duygusal Yoğunluk") kesilmesin
+  const labelMargin = showLabels ? Math.max(28, size * 0.18) : 10;
   const maxR = size / 2 - labelMargin;
   const gridLevels = [0.25, 0.5, 0.75, 1.0];
   const angleStep = (2 * Math.PI) / AXES.length;
 
   // 8 axis'te label çakışmasını önlemek için küçük boyutlarda kısaltma kullan
-  const useShortLabels = size <= 160;
+  // 2026-05 fix: threshold 160 → 200 ki daha geniş chart'larda short kalsın
+  const useShortLabels = size <= 200;
 
   const gridRings = gridLevels.map((level) => {
     const pts = AXES.map((_, i) => polarToCartesian(cx, cy, maxR * level, i * angleStep));
@@ -124,7 +128,8 @@ export default function MovieDnaRadarChart({
             key={i}
             d={d}
             fill="none"
-            stroke="#E5E7EB"
+            stroke="currentColor"
+            className="text-border"
             strokeWidth={i === gridRings.length - 1 ? 1 : 0.75}
             opacity={0.8}
           />
@@ -136,7 +141,8 @@ export default function MovieDnaRadarChart({
             key={i}
             x1={line.x1} y1={line.y1}
             x2={line.x2} y2={line.y2}
-            stroke="#E5E7EB"
+            stroke="currentColor"
+            className="text-border"
             strokeWidth={0.75}
             opacity={0.6}
           />
@@ -146,8 +152,10 @@ export default function MovieDnaRadarChart({
         {animated ? (
           <m.path
             d={dataPath}
-            fill="rgba(17,24,39,0.08)"
-            stroke="#111827"
+            fill="var(--accent-green)"
+            fillOpacity={0.18}
+            stroke="currentColor"
+            className="text-accent-green"
             strokeWidth={1.5}
             strokeLinejoin="round"
             initial={{ opacity: 0, scale: 0.3 }}
@@ -158,8 +166,10 @@ export default function MovieDnaRadarChart({
         ) : (
           <path
             d={dataPath}
-            fill="rgba(17,24,39,0.08)"
-            stroke="#111827"
+            fill="var(--accent-green)"
+            fillOpacity={0.18}
+            stroke="currentColor"
+            className="text-accent-green"
             strokeWidth={1.5}
             strokeLinejoin="round"
           />
@@ -171,18 +181,19 @@ export default function MovieDnaRadarChart({
             <m.circle
               key={i}
               cx={pt.x} cy={pt.y} r={3}
-              fill="#111827"
+              fill="currentColor"
+              className="text-text-primary"
               initial={{ opacity: 0, scale: 0 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.4 + i * 0.05, type: "spring", stiffness: 200 }}
             />
           ) : (
-            <circle key={i} cx={pt.x} cy={pt.y} r={3} fill="#111827" />
+            <circle key={i} cx={pt.x} cy={pt.y} r={3} fill="currentColor" className="text-text-primary" />
           )
         )}
 
         {/* Center dot */}
-        <circle cx={cx} cy={cy} r={2} fill="#9CA3AF" opacity={0.6} />
+        <circle cx={cx} cy={cy} r={2} fill="currentColor" opacity={0.6} className="text-text-tertiary" />
 
         {/* Labels */}
         {showLabels &&
@@ -196,9 +207,10 @@ export default function MovieDnaRadarChart({
                   textAnchor="middle"
                   dominantBaseline="auto"
                   fontSize={useShortLabels ? 7 : 7.5}
-                  fill="#6B7280"
+                  fill="currentColor"
                   fontFamily="var(--font-inter, sans-serif)"
                   letterSpacing="0.04em"
+                  className="text-text-secondary"
                   aria-label={`${pos.fullLabel}: ${rawVal}/10`}
                 >
                   {pos.label.toUpperCase()}
@@ -209,7 +221,7 @@ export default function MovieDnaRadarChart({
                   textAnchor="middle"
                   dominantBaseline="auto"
                   fontSize={7}
-                  fill={pos.value >= 0.7 ? "#111827" : "#9CA3AF"}
+                  fill={pos.value >= 0.7 ? "var(--text-primary)" : "var(--text-tertiary)"}
                   fontFamily="var(--font-inter, monospace)"
                 >
                   {rawVal}/10

@@ -72,7 +72,7 @@ export default function AddNoteModal() {
                 onClick={() => setCategory(cat)}
                 className={`px-4 py-2.5 rounded-xl border font-sans text-xs tracking-wide transition-all duration-300 ${
                   category === cat
-                    ? "bg-[#111827] text-surface border-[#111827] font-semibold shadow-[0_0_16px_rgba(247,231,206,0.15)]"
+                    ? "bg-text-primary text-surface border-text-primary font-semibold shadow-[0_0_16px_rgba(247,231,206,0.15)]"
                     : "border-outline/40 text-outline hover:text-primary"
                 }`}
               >
@@ -86,7 +86,7 @@ export default function AddNoteModal() {
         <button
           onClick={handleSave}
           disabled={!title.trim()}
-          className="w-full bg-[#111827] hover:bg-[#111827]/90 disabled:bg-outline/20 disabled:text-outline text-surface font-sans text-xs font-semibold tracking-widest uppercase py-5 rounded-xl transition-all duration-300 shadow-lg hover:shadow-[0_0_24px_rgba(247,231,206,0.2)] active:scale-[0.98]"
+          className="w-full bg-text-primary hover:bg-text-primary/90 disabled:bg-outline/20 disabled:text-outline text-surface font-sans text-xs font-semibold tracking-widest uppercase py-5 rounded-xl transition-all duration-300 shadow-lg hover:shadow-[0_0_24px_rgba(247,231,206,0.2)] active:scale-[0.98]"
         >
           {t.vault_save}
         </button>

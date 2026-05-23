@@ -26,7 +26,7 @@ export default function HubTabs({ tabs, activeTab, onTabChange }: HubTabsProps) 
             key={tab.key}
             onClick={() => onTabChange(tab.key)}
             className={`flex-1 flex-shrink-0 px-4 py-2 rounded-lg font-sans text-[12px] font-medium transition-colors whitespace-nowrap relative ${
-              isActive ? "text-[#111827] shadow-sm bg-white" : "text-[#6B7280] hover:text-[#111827]"
+              isActive ? "text-text-primary shadow-sm bg-white" : "text-text-secondary hover:text-text-primary"
             }`}
           >
             {tab.label}

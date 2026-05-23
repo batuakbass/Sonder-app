@@ -122,7 +122,8 @@ export default function SeriesDnaRadarChart({
             key={i}
             d={d}
             fill="none"
-            stroke="#E5E7EB"
+            stroke="currentColor"
+            className="text-border"
             strokeWidth={i === gridRings.length - 1 ? 1 : 0.75}
             opacity={0.8}
           />
@@ -134,7 +135,8 @@ export default function SeriesDnaRadarChart({
             key={i}
             x1={line.x1} y1={line.y1}
             x2={line.x2} y2={line.y2}
-            stroke="#E5E7EB"
+            stroke="currentColor"
+            className="text-border"
             strokeWidth={0.75}
             opacity={0.6}
           />
@@ -144,8 +146,10 @@ export default function SeriesDnaRadarChart({
         {animated ? (
           <m.path
             d={dataPath}
-            fill="rgba(17,24,39,0.08)"
-            stroke="#111827"
+            fill="var(--accent-green)"
+            fillOpacity={0.18}
+            stroke="currentColor"
+            className="text-accent-green"
             strokeWidth={1.5}
             strokeLinejoin="round"
             initial={{ opacity: 0, scale: 0.3 }}
@@ -156,8 +160,10 @@ export default function SeriesDnaRadarChart({
         ) : (
           <path
             d={dataPath}
-            fill="rgba(17,24,39,0.08)"
-            stroke="#111827"
+            fill="var(--accent-green)"
+            fillOpacity={0.18}
+            stroke="currentColor"
+            className="text-accent-green"
             strokeWidth={1.5}
             strokeLinejoin="round"
           />
@@ -169,7 +175,8 @@ export default function SeriesDnaRadarChart({
             <m.circle
               key={i}
               cx={pt.x} cy={pt.y} r={3}
-              fill="#111827"
+              fill="currentColor"
+              className="text-text-primary"
               initial={{ opacity: 0, scale: 0 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.4 + i * 0.05, type: "spring", stiffness: 200 }}
@@ -194,7 +201,8 @@ export default function SeriesDnaRadarChart({
                   textAnchor="middle"
                   dominantBaseline="auto"
                   fontSize={useShortLabels ? 7 : 7.5}
-                  fill="#6B7280"
+                  fill="currentColor"
+                  className="text-text-secondary"
                   fontFamily="var(--font-inter, sans-serif)"
                   letterSpacing="0.04em"
                   aria-label={`${pos.fullLabel}: ${rawVal}/10`}

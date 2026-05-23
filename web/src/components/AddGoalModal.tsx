@@ -50,7 +50,7 @@ export default function AddGoalModal() {
 
         <button onClick={handleSave}
           disabled={!title.trim() || !targetAmount || parseFloat(targetAmount) <= 0}
-          className="w-full bg-[#111827] hover:bg-[#111827]/90 disabled:bg-outline/20 disabled:text-outline text-surface font-sans text-xs font-semibold tracking-widest uppercase py-5 rounded-xl transition-all duration-300 shadow-lg hover:shadow-[0_0_24px_rgba(247,231,206,0.2)] active:scale-[0.98] mt-4">
+          className="w-full bg-text-primary hover:bg-text-primary/90 disabled:bg-outline/20 disabled:text-outline text-surface font-sans text-xs font-semibold tracking-widest uppercase py-5 rounded-xl transition-all duration-300 shadow-lg hover:shadow-[0_0_24px_rgba(247,231,206,0.2)] active:scale-[0.98] mt-4">
           {t.goals_add_save}
         </button>
       </div>
