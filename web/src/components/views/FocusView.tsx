@@ -14,13 +14,13 @@ const TreeSVG = ({ progress }: { progress: number }) => {
     <div className="relative w-48 h-48 flex items-end justify-center mb-6">
       <AnimatePresence mode="wait">
         {stage === 1 && (
-          <m.svg key="stage1" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} className="w-10 h-10 text-[#6B7280] mb-4" viewBox="0 0 24 24" fill="currentColor">
+          <m.svg key="stage1" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} className="w-10 h-10 text-text-secondary mb-4" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 22 L12 18 C12 18, 10 16, 12 14 C14 16, 12 18, 12 18 Z" />
             <circle cx="12" cy="12" r="2" />
           </m.svg>
         )}
         {stage === 2 && (
-          <m.svg key="stage2" initial={{ opacity: 0, scale: 0.8, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} className="w-20 h-20 text-[#9CA3AF] mb-4" viewBox="0 0 24 24" fill="none">
+          <m.svg key="stage2" initial={{ opacity: 0, scale: 0.8, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} className="w-20 h-20 text-text-tertiary mb-4" viewBox="0 0 24 24" fill="none">
             <path d="M12 22 L12 12 M12 12 C10 12, 7 10, 7 8 M12 12 C14 12, 17 10, 17 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
             <circle cx="7" cy="7" r="2" fill="currentColor" />
             <circle cx="17" cy="7" r="2" fill="currentColor" />
@@ -36,7 +36,7 @@ const TreeSVG = ({ progress }: { progress: number }) => {
           </m.svg>
         )}
         {stage === 4 && (
-          <m.svg key="stage4" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="w-48 h-48 text-[#111827]" viewBox="0 0 24 24" fill="none">
+          <m.svg key="stage4" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="w-48 h-48 text-text-primary" viewBox="0 0 24 24" fill="none">
             <path d="M12 22 L12 8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
             <path d="M12 18 C7 18 3 13 6 8 C8 5 16 5 18 8 C21 13 17 18 12 18 Z" fill="currentColor" opacity="0.9"/>
             <path d="M12 12 C9 12 6 9 8 5 C10 2 14 2 16 5 C18 9 15 12 12 12 Z" fill="currentColor" opacity="0.6"/>
@@ -159,31 +159,31 @@ export default function FocusView() {
     });
 
     const catColors: Record<string, string> = {
-      "Ders": "bg-[#4B88DF]", "Proje": "bg-[#111827]", "Kitap": "bg-[#40C08B]", "Kodlama": "bg-[#9A60E6]", "Diğer": "bg-[#6A7185]"
+      "Ders": "bg-[#4B88DF]", "Proje": "bg-text-primary", "Kitap": "bg-[#40C08B]", "Kodlama": "bg-[#9A60E6]", "Diğer": "bg-[#6A7185]"
     };
 
     return (
-      <m.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col h-full bg-[#F8F9FA] page-enter pb-32">
-        <div className="flex justify-between items-center px-5 pt-8 pb-3 border-b border-[#E5E7EB] sticky top-0 bg-[#F8F9FA]/95 backdrop-blur-xl z-20">
-          <button onClick={() => setShowStats(false)} className="text-[#6B7280] flex items-center gap-1 hover:text-[#111827] transition-colors">
+      <m.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col h-full bg-bg page-enter pb-32">
+        <div className="flex justify-between items-center px-5 pt-8 pb-3 border-b border-border sticky top-0 bg-bg/95 backdrop-blur-xl z-20">
+          <button onClick={() => setShowStats(false)} className="text-text-secondary flex items-center gap-1 hover:text-text-primary transition-colors">
             <span className="material-symbols-outlined text-[20px]">arrow_back</span>
           </button>
-          <h2 className="font-sans text-[22px] text-[#111827] absolute left-1/2 -translate-x-1/2">Odak Geçmişi</h2>
+          <h2 className="font-sans text-[22px] text-text-primary absolute left-1/2 -translate-x-1/2">Odak Geçmişi</h2>
           <div className="w-10"></div>
         </div>
 
         <div className="flex flex-col px-5 py-6 gap-8">
-          <section className="flex flex-col items-center justify-center py-8 bg-[#F1F5F9]/50 border border-[#E5E7EB] rounded-3xl">
-            <span className="font-sans text-[11px] uppercase tracking-[0.2em] text-[#6B7280] mb-3">Toplam Odak</span>
-            <span className="font-sans text-[56px] leading-none text-[#111827] mb-2">{totalHrs} <span className="text-[20px] text-[#6B7280]">saat</span></span>
-            <span className="font-sans text-[13px] text-[#6B7280] bg-[#F1F5F9] px-4 py-1.5 rounded-full">{focusSessions.length} Oturum</span>
+          <section className="flex flex-col items-center justify-center py-8 bg-surface-raised/50 border border-border rounded-3xl">
+            <span className="font-sans text-[11px] uppercase tracking-[0.2em] text-text-secondary mb-3">Toplam Odak</span>
+            <span className="font-sans text-[56px] leading-none text-text-primary mb-2">{totalHrs} <span className="text-[20px] text-text-secondary">saat</span></span>
+            <span className="font-sans text-[13px] text-text-secondary bg-surface-raised px-4 py-1.5 rounded-full">{focusSessions.length} Oturum</span>
           </section>
 
           <section>
-            <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] border-b border-[#E5E7EB] pb-2 mb-5">Kategori Dağılımı</h3>
+            <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary border-b border-border pb-2 mb-5">Kategori Dağılımı</h3>
             {totalMins > 0 ? (
               <>
-                <div className="w-full h-2.5 rounded-full bg-[#F1F5F9] flex overflow-hidden mb-5">
+                <div className="w-full h-2.5 rounded-full bg-surface-raised flex overflow-hidden mb-5">
                   {Object.entries(catData).map(([cat, mins]) => (
                       <div key={cat} style={{ width: `${(mins / totalMins) * 100}%` }} className={`h-full ${catColors[cat] || "bg-gray-500"} transition-all duration-1000`} />
                   ))}
@@ -192,34 +192,34 @@ export default function FocusView() {
                   {Object.entries(catData).map(([cat, mins]) => (
                     <div key={cat} className="flex items-center gap-2">
                       <div className={`w-2.5 h-2.5 rounded-full ${catColors[cat] || "bg-gray-500"}`} />
-                      <span className="font-sans text-[13px] text-[#111827]">{cat}</span>
-                      <span className="font-sans text-[11px] text-[#6B7280]">({Math.round((mins / totalMins)*100)}%)</span>
+                      <span className="font-sans text-[13px] text-text-primary">{cat}</span>
+                      <span className="font-sans text-[11px] text-text-secondary">({Math.round((mins / totalMins)*100)}%)</span>
                     </div>
                   ))}
                 </div>
               </>
             ) : (
-              <div className="text-sm text-[#6B7280] text-center py-4">Kayıtlı veri bulunamadı.</div>
+              <div className="text-sm text-text-secondary text-center py-4">Kayıtlı veri bulunamadı.</div>
             )}
           </section>
 
           <section>
-            <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] border-b border-[#E5E7EB] pb-2 mb-2">Oturumlar</h3>
+            <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary border-b border-border pb-2 mb-2">Oturumlar</h3>
             <div className="flex flex-col">
               {focusSessions.length === 0 ? (
-                <div className="py-8 text-center text-[#6B7280] text-sm font-sans">Henüz odak oturumu yok.</div>
+                <div className="py-8 text-center text-text-secondary text-sm font-sans">Henüz odak oturumu yok.</div>
               ) : (
                 focusSessions.map((session) => (
-                  <div key={session.id} className="flex items-center justify-between py-4 border-b border-[#E5E7EB]">
+                  <div key={session.id} className="flex items-center justify-between py-4 border-b border-border">
                     <div className="flex flex-col gap-0.5">
-                      <span className="font-sans text-[16px] text-[#111827]">{session.taskTitle || "Serbest Odaklanma"}</span>
+                      <span className="font-sans text-[16px] text-text-primary">{session.taskTitle || "Serbest Odaklanma"}</span>
                       <div className="flex items-center gap-2">
-                        <span className="font-sans text-[10px] uppercase tracking-widest text-[#6B7280] flex items-center gap-1">
+                        <span className="font-sans text-[10px] uppercase tracking-widest text-text-secondary flex items-center gap-1">
                           <span className={`w-1.5 h-1.5 rounded-full ${catColors[session.category || "Diğer"]}`} />
                           {session.category || "Diğer"}
                         </span>
-                        <span className="font-sans text-[10px] text-[#6B7280]">·</span>
-                        <span className="font-sans text-[10px] text-[#6B7280]">{new Date(session.date).toLocaleDateString("tr-TR", { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span>
+                        <span className="font-sans text-[10px] text-text-secondary">·</span>
+                        <span className="font-sans text-[10px] text-text-secondary">{new Date(session.date).toLocaleDateString("tr-TR", { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span>
                       </div>
                     </div>
                     <span className="font-sans text-[20px] text-[#E8C896]">{session.durationMinutes} dk</span>
@@ -235,21 +235,21 @@ export default function FocusView() {
 
   // Main View Renderer
   return (
-    <div className="flex flex-col h-full bg-[#F8F9FA] page-enter pb-32">
-      <div className="flex flex-col px-5 pt-8 pb-3 border-b border-[#E5E7EB] sticky top-0 bg-[#F8F9FA]/95 backdrop-blur-xl z-20 gap-4">
+    <div className="flex flex-col h-full bg-bg page-enter pb-32">
+      <div className="flex flex-col px-5 pt-8 pb-3 border-b border-border sticky top-0 bg-bg/95 backdrop-blur-xl z-20 gap-4">
         <div className="flex justify-between items-end">
           <div>
-            <h2 className="font-sans text-[34px] text-[#111827] tracking-tight leading-none mb-1">Odak</h2>
-            <p className="font-sans text-[10px] tracking-[0.2em] uppercase text-[#6B7280]">Büyüyen Orman</p>
+            <h2 className="font-sans text-[34px] text-text-primary tracking-tight leading-none mb-1">Odak</h2>
+            <p className="font-sans text-[10px] tracking-[0.2em] uppercase text-text-secondary">Büyüyen Orman</p>
           </div>
           
           <div className="flex items-center gap-3">
-            <button onClick={() => !isRunning && setShowStats(true)} disabled={isRunning} className="w-10 h-10 flex items-center justify-center rounded-xl text-[#6B7280] hover:text-[#111827] bg-[#F1F5F9] border border-[#E5E7EB] disabled:opacity-50">
+            <button onClick={() => !isRunning && setShowStats(true)} disabled={isRunning} className="w-10 h-10 flex items-center justify-center rounded-xl text-text-secondary hover:text-text-primary bg-surface-raised border border-border disabled:opacity-50">
                <span className="material-symbols-outlined text-[20px]">bar_chart</span>
             </button>
-            <div className="flex bg-[#F1F5F9] p-1 rounded-xl border border-[#E5E7EB]">
-              <button disabled={isRunning} onClick={() => setActiveTimerMode("timer")} className={`px-3 py-1.5 rounded-lg font-sans text-[11px] tracking-widest uppercase transition-colors ${activeTimerMode === "timer" ? "bg-[#F8F9FA] text-[#111827] shadow-md" : "text-[#6B7280]"} ${isRunning && 'opacity-50'}`}>Timer</button>
-              <button disabled={isRunning} onClick={() => setActiveTimerMode("stopwatch")} className={`px-3 py-1.5 rounded-lg font-sans text-[11px] tracking-widest uppercase transition-colors ${activeTimerMode === "stopwatch" ? "bg-[#F8F9FA] text-[#111827] shadow-md" : "text-[#6B7280]"} ${isRunning && 'opacity-50'}`}>Sayaç</button>
+            <div className="flex bg-surface-raised p-1 rounded-xl border border-border">
+              <button disabled={isRunning} onClick={() => setActiveTimerMode("timer")} className={`px-3 py-1.5 rounded-lg font-sans text-[11px] tracking-widest uppercase transition-colors ${activeTimerMode === "timer" ? "bg-bg text-text-primary shadow-md" : "text-text-secondary"} ${isRunning && 'opacity-50'}`}>Timer</button>
+              <button disabled={isRunning} onClick={() => setActiveTimerMode("stopwatch")} className={`px-3 py-1.5 rounded-lg font-sans text-[11px] tracking-widest uppercase transition-colors ${activeTimerMode === "stopwatch" ? "bg-bg text-text-primary shadow-md" : "text-text-secondary"} ${isRunning && 'opacity-50'}`}>Sayaç</button>
             </div>
           </div>
         </div>
@@ -258,39 +258,39 @@ export default function FocusView() {
       <div className="flex flex-col items-center px-5 py-6 gap-8">
         <div className="w-full max-w-sm relative z-10">
           {!showTaskSelector ? (
-            <button onClick={() => !isRunning && setShowTaskSelector(true)} disabled={isRunning} className={`w-full py-4 px-5 rounded-2xl border border-[#E5E7EB] flex items-center justify-between transition-colors ${isRunning ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#F1F5F9] bg-[#F8F9FA]'}`}>
+            <button onClick={() => !isRunning && setShowTaskSelector(true)} disabled={isRunning} className={`w-full py-4 px-5 rounded-2xl border border-border flex items-center justify-between transition-colors ${isRunning ? 'opacity-50 cursor-not-allowed' : 'hover:bg-surface-raised bg-bg'}`}>
               <div className="flex items-center gap-3 truncate">
-                <span className="material-symbols-outlined text-[#6B7280] text-[20px]">psychology</span>
-                <span className="font-sans text-[15px] text-[#111827] truncate">{selectedTask ? selectedTask.title : "Serbest Odaklanma"}</span>
+                <span className="material-symbols-outlined text-text-secondary text-[20px]">psychology</span>
+                <span className="font-sans text-[15px] text-text-primary truncate">{selectedTask ? selectedTask.title : "Serbest Odaklanma"}</span>
               </div>
-              {!isRunning && <span className="material-symbols-outlined text-[#6B7280] text-[20px]">expand_more</span>}
+              {!isRunning && <span className="material-symbols-outlined text-text-secondary text-[20px]">expand_more</span>}
             </button>
           ) : (
-            <div className="w-full bg-[#F1F5F9] border border-[#E5E7EB] rounded-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-              <div className="flex justify-between items-center p-4 border-b border-[#E5E7EB]">
-                <span className="font-sans text-[11px] tracking-[0.15em] uppercase text-[#6B7280]">Odak Görevi Seç</span>
-                <button onClick={() => setShowTaskSelector(false)} className="text-[#6B7280] hover:text-[#111827]"><span className="material-symbols-outlined text-[20px]">close</span></button>
+            <div className="w-full bg-surface-raised border border-border rounded-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="flex justify-between items-center p-4 border-b border-border">
+                <span className="font-sans text-[11px] tracking-[0.15em] uppercase text-text-secondary">Odak Görevi Seç</span>
+                <button onClick={() => setShowTaskSelector(false)} className="text-text-secondary hover:text-text-primary"><span className="material-symbols-outlined text-[20px]">close</span></button>
               </div>
               <div className="max-h-48 overflow-y-auto">
-                <button onClick={() => { setSelectedTaskId(""); setShowTaskSelector(false); }} className={`w-full text-left px-5 py-4 border-b border-[#E5E7EB]/50 font-sans text-[15px] hover:bg-[#F8F9FA] transition-colors ${selectedTaskId === "" ? "text-[#111827]" : "text-[#111827]"}`}>Serbest Odaklanma (Görev Yok)</button>
+                <button onClick={() => { setSelectedTaskId(""); setShowTaskSelector(false); }} className={`w-full text-left px-5 py-4 border-b border-border/50 font-sans text-[15px] hover:bg-bg transition-colors ${selectedTaskId === "" ? "text-text-primary" : "text-text-primary"}`}>Serbest Odaklanma (Görev Yok)</button>
                 {activeTasks.map(task => (
-                  <button key={task.id} onClick={() => { setSelectedTaskId(task.id); setShowTaskSelector(false); }} className={`w-full flex justify-between items-center px-5 py-4 border-b border-[#E5E7EB]/50 hover:bg-[#F8F9FA] transition-colors ${selectedTaskId === task.id ? "text-[#111827]" : "text-[#111827]"}`}>
+                  <button key={task.id} onClick={() => { setSelectedTaskId(task.id); setShowTaskSelector(false); }} className={`w-full flex justify-between items-center px-5 py-4 border-b border-border/50 hover:bg-bg transition-colors ${selectedTaskId === task.id ? "text-text-primary" : "text-text-primary"}`}>
                     <span className="font-sans text-[15px] truncate">{task.title}</span>
-                    <span className="font-sans text-[10px] uppercase tracking-widest text-[#6B7280]">{task.category}</span>
+                    <span className="font-sans text-[10px] uppercase tracking-widest text-text-secondary">{task.category}</span>
                   </button>
                 ))}
               </div>
-              <form onSubmit={handleAddTask} className="flex flex-col p-3 bg-[#F8F9FA]/50 gap-2">
+              <form onSubmit={handleAddTask} className="flex flex-col p-3 bg-bg/50 gap-2">
                 <div className="flex gap-2">
-                  <input type="text" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Yeni Görev..." className="flex-1 bg-[#F1F5F9] border border-[#E5E7EB] rounded-lg px-3 py-2 text-[13px] font-sans text-[#111827] focus:outline-none focus:border-[#111827]/50" />
-                  <select value={newTaskCategory} onChange={(e) => setNewTaskCategory(e.target.value as any)} className="bg-[#F1F5F9] border border-[#E5E7EB] rounded-lg px-2 py-2 text-[12px] font-sans text-[#6B7280] focus:outline-none">
+                  <input type="text" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Yeni Görev..." className="flex-1 bg-surface-raised border border-border rounded-lg px-3 py-2 text-[13px] font-sans text-text-primary focus:outline-none focus:border-text-primary/50" />
+                  <select value={newTaskCategory} onChange={(e) => setNewTaskCategory(e.target.value as any)} className="bg-surface-raised border border-border rounded-lg px-2 py-2 text-[12px] font-sans text-text-secondary focus:outline-none">
                     <option value="Ders">Ders</option>
                     <option value="Proje">Proje</option>
                     <option value="Kitap">Kitap</option>
                     <option value="Kodlama">Kod</option>
                   </select>
                 </div>
-                <button type="submit" disabled={!newTaskTitle.trim()} className="bg-[#F1F5F9] text-[#111827] py-2 rounded-lg font-sans text-[11px] tracking-widest uppercase hover:bg-[#111827] hover:text-[#111827] transition-colors disabled:opacity-50">Ekle</button>
+                <button type="submit" disabled={!newTaskTitle.trim()} className="bg-surface-raised text-text-primary py-2 rounded-lg font-sans text-[11px] tracking-widest uppercase hover:bg-text-primary hover:text-text-primary transition-colors disabled:opacity-50">Ekle</button>
               </form>
             </div>
           )}
@@ -299,21 +299,21 @@ export default function FocusView() {
         <TreeSVG progress={progress} />
 
         <div className="flex flex-col items-center">
-          <span className="font-sans text-[72px] tracking-tight text-[#111827] tabular-nums leading-none mb-3 drop-shadow-lg">
+          <span className="font-sans text-[72px] tracking-tight text-text-primary tabular-nums leading-none mb-3 drop-shadow-lg">
             {formatTime(activeTimerMode === "timer" ? timeLeft : elapsedTime)}
           </span>
-          <span className="font-sans text-[11px] tracking-[0.3em] uppercase text-[#6B7280]">
+          <span className="font-sans text-[11px] tracking-[0.3em] uppercase text-text-secondary">
             {isRunning ? (activeTimerMode === "timer" ? "Odaklanılıyor" : "Süre Akıyor") : "Hazır"}
           </span>
         </div>
 
         <div className="flex items-center gap-8 mt-2">
           {activeTimerMode === "timer" ? (
-            <button onClick={resetTimer} className="w-14 h-14 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F5F9] transition-all"><span className="material-symbols-outlined text-[24px]">replay</span></button>
+            <button onClick={resetTimer} className="w-14 h-14 rounded-full border border-border flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-raised transition-all"><span className="material-symbols-outlined text-[24px]">replay</span></button>
           ) : (
-            <button onClick={handleStopwatchFinish} disabled={!isRunning && elapsedTime === 0} className="w-14 h-14 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F5F9] transition-all disabled:opacity-50"><span className="material-symbols-outlined text-[24px]">stop</span></button>
+            <button onClick={handleStopwatchFinish} disabled={!isRunning && elapsedTime === 0} className="w-14 h-14 rounded-full border border-border flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-raised transition-all disabled:opacity-50"><span className="material-symbols-outlined text-[24px]">stop</span></button>
           )}
-          <button onClick={toggleTimer} className={`w-20 h-20 rounded-full flex items-center justify-center transition-all ${isRunning ? "bg-[#F1F5F9] border border-[#E5E7EB] text-[#111827]" : "bg-[#111827] text-white shadow-lg shadow-[#111827]/15 hover:bg-[#374151] hover:scale-105"}`}>
+          <button onClick={toggleTimer} className={`w-20 h-20 rounded-full flex items-center justify-center transition-all ${isRunning ? "bg-surface-raised border border-border text-text-primary" : "bg-text-primary text-white shadow-lg shadow-[#111827]/15 hover:bg-[#374151] hover:scale-105"}`}>
             <span className="material-symbols-outlined text-[36px] icon-filled">{isRunning ? "pause" : "play_arrow"}</span>
           </button>
         </div>
@@ -322,16 +322,16 @@ export default function FocusView() {
           <div className="flex flex-col items-center gap-4 mt-4">
             <div className="flex flex-wrap justify-center gap-3">
               {[15, 25, 50, 90].map(mins => (
-                <button key={mins} onClick={() => setDuration(mins)} disabled={isRunning} className={`px-5 py-2.5 rounded-full font-sans text-[13px] transition-colors border ${totalTime === mins * 60 && !showCustomTime ? "bg-[#F1F5F9] text-[#111827] border-[#E5E7EB]/40" : "bg-transparent text-[#6B7280] border-[#E5E7EB] hover:text-[#111827] hover:border-[#E5E7EB]/30"} ${isRunning && "opacity-50 cursor-not-allowed"}`}>{mins} dk</button>
+                <button key={mins} onClick={() => setDuration(mins)} disabled={isRunning} className={`px-5 py-2.5 rounded-full font-sans text-[13px] transition-colors border ${totalTime === mins * 60 && !showCustomTime ? "bg-surface-raised text-text-primary border-border/40" : "bg-transparent text-text-secondary border-border hover:text-text-primary hover:border-border/30"} ${isRunning && "opacity-50 cursor-not-allowed"}`}>{mins} dk</button>
               ))}
-              <button onClick={() => !isRunning && setShowCustomTime(!showCustomTime)} disabled={isRunning} className={`px-5 py-2.5 rounded-full font-sans text-[13px] transition-colors border ${showCustomTime ? "bg-[#F1F5F9] text-[#111827] border-[#E5E7EB]/40" : "bg-transparent text-[#6B7280] border-[#E5E7EB]"} ${isRunning && "opacity-50 cursor-not-allowed"}`}>Özel</button>
+              <button onClick={() => !isRunning && setShowCustomTime(!showCustomTime)} disabled={isRunning} className={`px-5 py-2.5 rounded-full font-sans text-[13px] transition-colors border ${showCustomTime ? "bg-surface-raised text-text-primary border-border/40" : "bg-transparent text-text-secondary border-border"} ${isRunning && "opacity-50 cursor-not-allowed"}`}>Özel</button>
             </div>
             <AnimatePresence>
               {showCustomTime && (
                 <m.form initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} onSubmit={setCustomDuration} className="flex items-center gap-2 mt-2">
-                  <input type="number" value={customMins} onChange={(e) => setCustomMins(e.target.value)} min="1" max="300" className="w-20 bg-[#F1F5F9] border border-[#E5E7EB] rounded-lg px-3 py-2 text-center text-[15px] font-sans text-[#111827] focus:outline-none" />
-                  <span className="font-sans text-[12px] text-[#6B7280]">dk</span>
-                  <button type="submit" className="ml-2 bg-[#111827] text-white px-4 py-2 rounded-lg font-sans text-[11px] uppercase tracking-widest font-semibold">Uygula</button>
+                  <input type="number" value={customMins} onChange={(e) => setCustomMins(e.target.value)} min="1" max="300" className="w-20 bg-surface-raised border border-border rounded-lg px-3 py-2 text-center text-[15px] font-sans text-text-primary focus:outline-none" />
+                  <span className="font-sans text-[12px] text-text-secondary">dk</span>
+                  <button type="submit" className="ml-2 bg-text-primary text-white px-4 py-2 rounded-lg font-sans text-[11px] uppercase tracking-widest font-semibold">Uygula</button>
                 </m.form>
               )}
             </AnimatePresence>

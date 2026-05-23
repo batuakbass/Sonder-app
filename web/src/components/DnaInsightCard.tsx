@@ -165,20 +165,20 @@ export default function DnaInsightCard({
       className={`flex flex-col gap-3 rounded-xl border p-3 ${
         theme === "dark"
           ? "bg-white/5 border-white/10 text-white/90"
-          : "border-[#E5E7EB] bg-[#F8F9FA]"
+          : "border-border bg-bg"
       }`}
     >
       {/* Header */}
       <div className="flex items-center gap-1.5">
         <span
           className={`font-sans text-[9px] tracking-[0.14em] uppercase flex-1 ${
-            theme === "dark" ? "text-white/60" : "text-[#9CA3AF]"
+            theme === "dark" ? "text-white/60" : "text-text-tertiary"
           }`}
         >
           {title || "DNA Analizi"}
         </span>
         <span
-          className={`material-symbols-outlined ${theme === "dark" ? "text-white/60" : "text-[#9CA3AF]"}`}
+          className={`material-symbols-outlined ${theme === "dark" ? "text-white/60" : "text-text-tertiary"}`}
           style={{ fontSize: 14 }}
         >
           info
@@ -211,7 +211,7 @@ export default function DnaInsightCard({
             className={`cursor-pointer list-none flex items-center gap-1.5 transition-colors select-none ${
               theme === "dark"
                 ? "text-white/60 hover:text-white/90"
-                : "text-[#6B7280] hover:text-[#374151]"
+                : "text-text-secondary hover:text-text-primary"
             }`}
           >
             <span className="material-symbols-outlined text-[14px] transition-transform group-open:rotate-90">
@@ -228,7 +228,7 @@ export default function DnaInsightCard({
               <p
                 key={axis}
                 className={`font-sans text-[8px] leading-relaxed ${
-                  theme === "dark" ? "text-white/75" : "text-[#374151]"
+                  theme === "dark" ? "text-white/75" : "text-text-primary"
                 }`}
               >
                 {buildComparisonLine(dna, axis)}
@@ -242,7 +242,7 @@ export default function DnaInsightCard({
       {(atmosphere.length > 0 || themes.length > 0 || cinematography.length > 0) && (
         <div
           className={`flex flex-col gap-2 border-t pt-2 ${
-            theme === "dark" ? "border-white/15" : "border-[#E5E7EB]"
+            theme === "dark" ? "border-white/15" : "border-border"
           }`}
         >
           <TagCloud type="atmosphere" tags={atmosphere} />

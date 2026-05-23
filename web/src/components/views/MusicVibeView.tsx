@@ -115,10 +115,10 @@ export default function MusicVibeView() {
             library_music
           </span>
         </div>
-        <h3 className="font-sans text-[20px] text-[#111827] mb-2 font-medium">
+        <h3 className="font-sans text-[20px] text-text-primary mb-2 font-medium">
           Spotify Bağlantısı Gerekli
         </h3>
-        <p className="font-sans text-[13px] text-[#6B7280] max-w-[280px] mb-6">
+        <p className="font-sans text-[13px] text-text-secondary max-w-[280px] mb-6">
           Sana özel vibe analizi ve öneriler için Spotify hesabını bağlamalısın.
         </p>
         <button
@@ -140,46 +140,46 @@ export default function MusicVibeView() {
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            className="bg-[#F1F5F9] border border-[#E5E7EB] rounded-2xl px-5 py-4 flex items-center gap-3"
+            className="bg-surface-raised border border-border rounded-2xl px-5 py-4 flex items-center gap-3"
           >
             <m.div
-              className="w-8 h-8 rounded-lg bg-[#111827]/10 flex items-center justify-center"
+              className="w-8 h-8 rounded-lg bg-text-primary/10 flex items-center justify-center"
               animate={{ opacity: [0.5, 1, 0.5] }}
               transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut" }}
             >
-              <span className="material-symbols-outlined text-[#111827] text-[16px] icon-filled">graphic_eq</span>
+              <span className="material-symbols-outlined text-text-primary text-[16px] icon-filled">graphic_eq</span>
             </m.div>
-            <p className="font-sans text-[11px] text-[#6B7280]">Spotify verisi analiz ediliyor…</p>
+            <p className="font-sans text-[11px] text-text-secondary">Spotify verisi analiz ediliyor…</p>
           </m.div>
         ) : currentVibe ? (
           <m.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-[#F1F5F9] border border-[#111827]/20 rounded-2xl px-4 py-4 flex flex-col gap-3 relative overflow-hidden"
+            className="bg-surface-raised border border-text-primary/20 rounded-2xl px-4 py-4 flex flex-col gap-3 relative overflow-hidden"
           >
-            <div className="absolute top-0 right-0 w-24 h-24 bg-[#111827]/[0.04] rounded-full -translate-y-8 translate-x-8 pointer-events-none" />
+            <div className="absolute top-0 right-0 w-24 h-24 bg-text-primary/[0.04] rounded-full -translate-y-8 translate-x-8 pointer-events-none" />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#111827] text-[14px] icon-filled">graphic_eq</span>
-                <span className="font-sans text-[9px] tracking-[0.18em] uppercase text-[#111827]/70">
+                <span className="material-symbols-outlined text-text-primary text-[14px] icon-filled">graphic_eq</span>
+                <span className="font-sans text-[9px] tracking-[0.18em] uppercase text-text-primary/70">
                   Güncel Vibin
                 </span>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#111827]/10 border border-[#111827]/20 font-sans text-[10px] text-[#111827]/80 tracking-wide">
+              <span className="px-2.5 py-1 rounded-full bg-text-primary/10 border border-text-primary/20 font-sans text-[10px] text-text-primary/80 tracking-wide">
                 {currentVibe.mood}
               </span>
             </div>
-            <p className="font-sans text-[12px] text-[#111827] leading-relaxed">
+            <p className="font-sans text-[12px] text-text-primary leading-relaxed">
               {currentVibe.summary}
             </p>
             {/* Şu an çalıyor */}
             {nowPlaying && (
-              <div className="flex items-center gap-2 py-2 border-t border-[#111827]/10">
+              <div className="flex items-center gap-2 py-2 border-t border-text-primary/10">
                 {nowPlaying.albumArtUrl && (
                   <img src={nowPlaying.albumArtUrl} alt="" className="w-7 h-7 rounded-md object-cover flex-shrink-0" />
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="font-sans text-[10px] text-[#6B7280] truncate">
+                  <p className="font-sans text-[10px] text-text-secondary truncate">
                     <span className="text-[#1DB954]">▶</span> {nowPlaying.title} — {nowPlaying.artist}
                   </p>
                 </div>
@@ -188,13 +188,13 @@ export default function MusicVibeView() {
 
             {/* Son dinlenenler */}
             {recentTracks.length > 0 && (
-              <div className="flex items-center gap-1.5 pt-1 border-t border-[#111827]/10">
-                <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#6B7280]/60 flex-shrink-0">Son</span>
+              <div className="flex items-center gap-1.5 pt-1 border-t border-text-primary/10">
+                <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-text-secondary/60 flex-shrink-0">Son</span>
                 {recentTracks.map((t, i) => (
                   <a key={`recent-${t.id}-${i}`} href={t.spotifyUrl} target="_blank" rel="noopener noreferrer" title={`${t.title} — ${t.artist}`}>
                     {t.albumArtUrl
                       ? <img src={t.albumArtUrl} alt={t.title} className="w-7 h-7 rounded-md object-cover hover:opacity-80 transition-opacity" />
-                      : <div className="w-7 h-7 rounded-md bg-[#F1F5F9] flex items-center justify-center"><span className="material-symbols-outlined text-[12px] text-[#6B7280]">music_note</span></div>
+                      : <div className="w-7 h-7 rounded-md bg-surface-raised flex items-center justify-center"><span className="material-symbols-outlined text-[12px] text-text-secondary">music_note</span></div>
                     }
                   </a>
                 ))}
@@ -204,7 +204,7 @@ export default function MusicVibeView() {
             <button
               onClick={fetchRecommendations}
               disabled={isLoadingRecommendations}
-              className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-[#111827]/20 transition-colors disabled:opacity-50"
+              className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-text-primary/10 border border-text-primary/20 text-text-primary font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-text-primary/20 transition-colors disabled:opacity-50"
             >
               {isLoadingRecommendations ? (
                 <m.span
@@ -227,14 +227,14 @@ export default function MusicVibeView() {
       {isLoadingRecommendations && (
         <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-5">
           {/* AI Status Kartı */}
-          <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-5 flex flex-col items-center gap-4">
+          <div className="bg-surface-raised border border-text-primary/15 rounded-2xl px-5 py-5 flex flex-col items-center gap-4">
             <m.div
-              className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
+              className="w-14 h-14 rounded-full bg-text-primary/10 border border-text-primary/20 flex items-center justify-center"
               animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
               transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
             >
               <m.span
-                className="material-symbols-outlined text-[#111827] text-[24px] icon-filled"
+                className="material-symbols-outlined text-text-primary text-[24px] icon-filled"
                 animate={{ rotate: 360 }}
                 transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
               >
@@ -242,9 +242,9 @@ export default function MusicVibeView() {
               </m.span>
             </m.div>
             <div className="text-center">
-              <p className="font-sans text-[16px] text-[#111827] mb-1">Vibe analiz ediliyor…</p>
+              <p className="font-sans text-[16px] text-text-primary mb-1">Vibe analiz ediliyor…</p>
               <m.p
-                className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
+                className="font-sans text-[11px] text-text-secondary leading-relaxed"
                 animate={{ opacity: [0.5, 1, 0.5] }}
                 transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
               >
@@ -261,14 +261,14 @@ export default function MusicVibeView() {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.1 }}
-                className="rounded-2xl overflow-hidden bg-[#F1F5F9] border border-[#E5E7EB]"
+                className="rounded-2xl overflow-hidden bg-surface-raised border border-border"
               >
-                <div className="aspect-square bg-[#F1F5F9] animate-pulse" />
+                <div className="aspect-square bg-surface-raised animate-pulse" />
                 <div className="p-3 flex flex-col gap-2">
-                  <div className="h-3 bg-[#F1F5F9] rounded animate-pulse w-4/5" />
-                  <div className="h-2.5 bg-[#F1F5F9] rounded animate-pulse w-3/5" />
+                  <div className="h-3 bg-surface-raised rounded animate-pulse w-4/5" />
+                  <div className="h-2.5 bg-surface-raised rounded animate-pulse w-3/5" />
                 </div>
-                <div className="h-10 border-t border-[#E5E7EB] bg-[#F1F5F9]/50 animate-pulse" />
+                <div className="h-10 border-t border-border bg-surface-raised/50 animate-pulse" />
               </m.div>
             ))}
           </div>
@@ -277,16 +277,16 @@ export default function MusicVibeView() {
 
       {/* Hata */}
       {recommendationError && !isLoadingRecommendations && (
-        <div className="py-6 px-4 bg-[#F1F5F9] border border-rose-500/20 rounded-2xl flex flex-col gap-3 items-center text-center">
+        <div className="py-6 px-4 bg-surface-raised border border-rose-500/20 rounded-2xl flex flex-col gap-3 items-center text-center">
           <span className="material-symbols-outlined text-rose-500/50 text-[32px]">
             error_outline
           </span>
-          <p className="font-sans text-[13px] text-[#6B7280] leading-relaxed">
+          <p className="font-sans text-[13px] text-text-secondary leading-relaxed">
             {recommendationError}
           </p>
           <button
             onClick={fetchRecommendations}
-            className="px-4 py-2 rounded-xl bg-[#F1F5F9] text-[#111827] font-sans text-[11px] tracking-widest uppercase hover:bg-[#E5E7EB] transition-colors"
+            className="px-4 py-2 rounded-xl bg-surface-raised text-text-primary font-sans text-[11px] tracking-widest uppercase hover:bg-border transition-colors"
           >
             Tekrar Dene
           </button>
@@ -301,8 +301,8 @@ export default function MusicVibeView() {
           className="flex flex-col gap-4"
         >
           {/* Gemini'nin açıklaması */}
-          <div className="px-4 py-3.5 bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl flex gap-3">
-            <span className="material-symbols-outlined text-[#111827] text-[15px] icon-filled mt-0.5 flex-shrink-0">auto_awesome</span>
+          <div className="px-4 py-3.5 bg-surface-raised border border-text-primary/15 rounded-2xl flex gap-3">
+            <span className="material-symbols-outlined text-text-primary text-[15px] icon-filled mt-0.5 flex-shrink-0">auto_awesome</span>
             <p className="font-sans text-[11px] text-[#C4B08A] leading-relaxed">
               {currentRecommendations.reason}
             </p>

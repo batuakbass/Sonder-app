@@ -72,7 +72,7 @@ export default function EntryModal() {
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <label className="font-sans text-[10px] tracking-widest uppercase text-outline">{t.entry_main_category}</label>
-            <button onClick={() => setEditingCats(!editingCats)} className="text-outline hover:text-[#111827] transition-colors">
+            <button onClick={() => setEditingCats(!editingCats)} className="text-outline hover:text-text-primary transition-colors">
               <span className="material-symbols-outlined text-xs">{editingCats ? "check" : "edit"}</span>
             </button>
           </div>
@@ -81,7 +81,7 @@ export default function EntryModal() {
               <div key={cat} className="relative">
                 <button onClick={() => !editingCats && setMainCategory(cat)}
                   className={`px-4 py-2.5 rounded-xl border font-sans text-xs tracking-wide transition-all duration-300 ${
-                    mainCategory === cat ? "bg-[#111827] text-surface border-[#111827] font-semibold shadow-[0_0_16px_rgba(247,231,206,0.15)]" : "border-outline/40 text-outline hover:text-primary"
+                    mainCategory === cat ? "bg-text-primary text-surface border-text-primary font-semibold shadow-[0_0_16px_rgba(247,231,206,0.15)]" : "border-outline/40 text-outline hover:text-primary"
                   }`}>
                   {cat}
                 </button>
@@ -92,13 +92,13 @@ export default function EntryModal() {
               </div>
             ))}
             {!showNewCat ? (
-              <button onClick={() => setShowNewCat(true)} className="px-3 py-2.5 rounded-xl border border-dashed border-outline/30 text-outline hover:text-[#111827] hover:border-[#111827] transition-all text-xs">+</button>
+              <button onClick={() => setShowNewCat(true)} className="px-3 py-2.5 rounded-xl border border-dashed border-outline/30 text-outline hover:text-text-primary hover:border-text-primary transition-all text-xs">+</button>
             ) : (
               <div className="flex items-center gap-1">
                 <input type="text" value={newCatInput} onChange={(e) => setNewCatInput(e.target.value)} placeholder="Yeni..."
                   className="w-20 bg-surface border border-outline/30 rounded-lg px-2 py-1.5 text-xs text-primary focus-glow" autoFocus
                   onKeyDown={(e) => e.key === "Enter" && handleAddCat()} />
-                <button onClick={handleAddCat} className="text-[#111827]"><span className="material-symbols-outlined text-sm">check</span></button>
+                <button onClick={handleAddCat} className="text-text-primary"><span className="material-symbols-outlined text-sm">check</span></button>
               </div>
             )}
           </div>
@@ -108,7 +108,7 @@ export default function EntryModal() {
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <label className="font-sans text-[10px] tracking-widest uppercase text-outline">{t.entry_sub_category}</label>
-            <button onClick={() => setEditingSubs(!editingSubs)} className="text-outline hover:text-[#111827] transition-colors">
+            <button onClick={() => setEditingSubs(!editingSubs)} className="text-outline hover:text-text-primary transition-colors">
               <span className="material-symbols-outlined text-xs">{editingSubs ? "check" : "edit"}</span>
             </button>
           </div>
@@ -128,13 +128,13 @@ export default function EntryModal() {
               </div>
             ))}
             {!showNewSub ? (
-              <button onClick={() => setShowNewSub(true)} className="px-3 py-2 rounded-lg border border-dashed border-outline/30 text-outline hover:text-[#111827] hover:border-[#111827] transition-all text-[11px]">+</button>
+              <button onClick={() => setShowNewSub(true)} className="px-3 py-2 rounded-lg border border-dashed border-outline/30 text-outline hover:text-text-primary hover:border-text-primary transition-all text-[11px]">+</button>
             ) : (
               <div className="flex items-center gap-1">
                 <input type="text" value={newSubInput} onChange={(e) => setNewSubInput(e.target.value)} placeholder="Yeni..."
                   className="w-20 bg-surface border border-outline/30 rounded-lg px-2 py-1.5 text-[11px] text-primary focus-glow" autoFocus
                   onKeyDown={(e) => e.key === "Enter" && handleAddSub()} />
-                <button onClick={handleAddSub} className="text-[#111827]"><span className="material-symbols-outlined text-sm">check</span></button>
+                <button onClick={handleAddSub} className="text-text-primary"><span className="material-symbols-outlined text-sm">check</span></button>
               </div>
             )}
           </div>
@@ -151,7 +151,7 @@ export default function EntryModal() {
 
         <button onClick={handleSave}
           disabled={!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0 || !mainCategory}
-          className="w-full bg-[#111827] hover:bg-[#111827]/90 disabled:bg-outline/20 disabled:text-outline text-surface font-sans text-xs font-semibold tracking-widest uppercase py-5 rounded-xl transition-all duration-300 shadow-lg hover:shadow-[0_0_24px_rgba(247,231,206,0.2)] active:scale-[0.98] mt-2">
+          className="w-full bg-text-primary hover:bg-text-primary/90 disabled:bg-outline/20 disabled:text-outline text-surface font-sans text-xs font-semibold tracking-widest uppercase py-5 rounded-xl transition-all duration-300 shadow-lg hover:shadow-[0_0_24px_rgba(247,231,206,0.2)] active:scale-[0.98] mt-2">
           {t.entry_save}
         </button>
       </div>

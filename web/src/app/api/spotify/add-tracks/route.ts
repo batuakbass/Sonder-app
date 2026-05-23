@@ -48,7 +48,12 @@ export async function POST(req: NextRequest) {
   });
 
   if (addRes.status === 401) return NextResponse.json({ error: "token_expired" }, { status: 401 });
-  if (!addRes.ok) return NextResponse.json({ error: "add_failed" }, { status: 502 });
+  if (!addRes.ok) {
+    const errorText = await addRes.text();
+    console.error("Spotify API error during add-tracks:", addRes.status, errorText);
+    const errorMsg = addRes.status === 403 ? "playlist_modify_forbidden" : "add_failed";
+    return NextResponse.json({ error: errorMsg, details: errorText }, { status: 502 });
+  }
 
   return NextResponse.json({ tracksAdded: uris.length });
 }

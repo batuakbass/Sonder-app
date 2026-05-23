@@ -70,8 +70,8 @@ export default function KeywordAutocomplete({
 
   return (
     <div ref={containerRef} className="relative w-full">
-      <div className="flex items-center gap-2 border border-[#E5E7EB] rounded-xl bg-white px-3 py-2.5 focus-within:border-[#6B7280] transition-colors">
-        <span className="material-symbols-outlined text-[16px] text-[#9CA3AF] shrink-0">label</span>
+      <div className="flex items-center gap-2 border border-border rounded-xl bg-white px-3 py-2.5 focus-within:border-[#6B7280] transition-colors">
+        <span className="material-symbols-outlined text-[16px] text-text-tertiary shrink-0">label</span>
         <input
           type="text"
           value={query}
@@ -80,7 +80,7 @@ export default function KeywordAutocomplete({
             if (results.length > 0) setOpen(true);
           }}
           placeholder={placeholder}
-          className="flex-1 bg-transparent text-[12px] font-sans text-[#111827] focus:outline-none placeholder:text-[#9CA3AF]"
+          className="flex-1 bg-transparent text-[12px] font-sans text-text-primary focus:outline-none placeholder:text-text-tertiary"
         />
         {query && (
           <button
@@ -90,7 +90,7 @@ export default function KeywordAutocomplete({
               setResults([]);
               setOpen(false);
             }}
-            className="shrink-0 text-[#9CA3AF] hover:text-[#6B7280] transition-colors"
+            className="shrink-0 text-text-tertiary hover:text-text-secondary transition-colors"
           >
             <span className="material-symbols-outlined text-[16px]">close</span>
           </button>
@@ -99,7 +99,7 @@ export default function KeywordAutocomplete({
 
       {open && results.length > 0 && (
         <div
-          className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-[#E5E7EB] rounded-xl overflow-hidden"
+          className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-border rounded-xl overflow-hidden"
           style={{ boxShadow: "0 4px 16px -4px oklch(0% 0 0 / 0.12)" }}
         >
           {results.map((match) => (
@@ -107,13 +107,13 @@ export default function KeywordAutocomplete({
               key={match.canonical}
               type="button"
               onClick={() => handleSelect(match.canonical)}
-              className="w-full flex flex-col gap-0.5 px-3 py-2.5 text-left hover:bg-[#F8F9FA] transition-colors border-b border-[#E5E7EB] last:border-0"
+              className="w-full flex flex-col gap-0.5 px-3 py-2.5 text-left hover:bg-bg transition-colors border-b border-border last:border-0"
             >
-              <span className="text-[12px] font-sans font-medium text-[#111827]">
+              <span className="text-[12px] font-sans font-medium text-text-primary">
                 {match.canonical}
               </span>
               {match.sampleAliases.length > 0 && (
-                <span className="text-[10px] font-sans text-[#9CA3AF] line-clamp-1">
+                <span className="text-[10px] font-sans text-text-tertiary line-clamp-1">
                   {match.sampleAliases.join(", ")}
                 </span>
               )}

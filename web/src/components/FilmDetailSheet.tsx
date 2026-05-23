@@ -134,7 +134,7 @@ export default function FilmDetailSheet({
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: "100%", opacity: 0 }}
                 transition={{ type: "spring", stiffness: 320, damping: 32 }}
-                className="pointer-events-auto w-full max-w-[30rem] bg-white rounded-t-3xl md:rounded-3xl border border-[#E5E7EB] flex flex-col overflow-hidden"
+                className="pointer-events-auto w-full max-w-[30rem] bg-white rounded-t-3xl md:rounded-3xl border border-border flex flex-col overflow-hidden"
                 style={{
                   boxShadow: "var(--shadow-float)",
                   maxHeight: "92vh",
@@ -143,25 +143,25 @@ export default function FilmDetailSheet({
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Top bar */}
-                <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-[#E5E7EB] flex-shrink-0">
+                <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-border flex-shrink-0">
                   <button
                     onClick={handleBack}
-                    className="w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#374151] hover:bg-[#E5E7EB] transition-colors"
+                    className="w-9 h-9 rounded-full bg-surface-raised flex items-center justify-center text-text-primary hover:bg-border transition-colors"
                     aria-label={canGoBack ? "Geri" : "Kapat"}
                   >
                     <span className="material-symbols-outlined text-[20px]">
                       {canGoBack ? "arrow_back" : "close"}
                     </span>
                   </button>
-                  <p className="font-sans text-[10px] uppercase tracking-[0.15em] text-[#9CA3AF]">
+                  <p className="font-sans text-[10px] uppercase tracking-[0.15em] text-text-tertiary">
                     {scope === "movies" ? "Film Detayı" : "Dizi Detayı"}
                     {stack.length > 1 && (
-                      <span className="ml-1.5 text-[#D1D5DB]">· {stack.length}</span>
+                      <span className="ml-1.5 text-text-tertiary">· {stack.length}</span>
                     )}
                   </p>
                   <button
                     onClick={onClose}
-                    className="w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#374151] hover:bg-[#E5E7EB] transition-colors"
+                    className="w-9 h-9 rounded-full bg-surface-raised flex items-center justify-center text-text-primary hover:bg-border transition-colors"
                     aria-label="Kapat"
                   >
                     <span className="material-symbols-outlined text-[20px]">close</span>
@@ -193,7 +193,7 @@ export default function FilmDetailSheet({
 
 // ─── Inner content (re-mounts per stack item via key) ─────────────────────────
 
-function FilmDetailContent({
+export function FilmDetailContent({
   scope,
   item,
   discoverActions,
@@ -203,7 +203,7 @@ function FilmDetailContent({
   scope: "movies" | "series";
   item: DetailItem;
   discoverActions?: DiscoverActions;
-  onPushSimilar: (s: SimilarFilm) => void;
+  onPushSimilar?: (s: SimilarFilm) => void;
   onClose: () => void;
 }) {
   const [details, setDetails] = useState<TmdbDetails | null>(null);
@@ -325,13 +325,13 @@ function FilmDetailContent({
         {/* Hero: poster + IMDb */}
         <div className="flex flex-col items-center gap-3">
           <div
-            className="relative w-[150px] aspect-[2/3] rounded-2xl overflow-hidden bg-[#F1F5F9]"
+            className="relative w-[150px] aspect-[2/3] rounded-2xl overflow-hidden bg-surface-raised"
             style={{ boxShadow: "var(--shadow-float)" }}
           >
             {displayPoster ? (
               <img src={displayPoster} alt={item.title} className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-[#9CA3AF] text-[11px] p-3 text-center">
+              <div className="w-full h-full flex items-center justify-center text-text-tertiary text-[11px] p-3 text-center">
                 {item.title}
               </div>
             )}
@@ -358,10 +358,10 @@ function FilmDetailContent({
           </div>
 
           <div className="text-center px-2">
-            <h2 className="font-sans text-[20px] font-bold text-[#111827] leading-tight">
+            <h2 className="font-sans text-[20px] font-bold text-text-primary leading-tight">
               {item.title}
             </h2>
-            <div className="flex items-center justify-center gap-2 mt-1 text-[11px] font-sans text-[#6B7280] flex-wrap">
+            <div className="flex items-center justify-center gap-2 mt-1 text-[11px] font-sans text-text-secondary flex-wrap">
               {displayYear && <span>{displayYear}</span>}
               {details?.runtime ? (
                 <>
@@ -397,7 +397,7 @@ function FilmDetailContent({
         {/* DNA card (if library item has DNA) */}
         {libraryItem?.dna && (
           <div>
-            <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-2">
+            <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-text-tertiary mb-2">
               Film DNA
             </p>
             <DnaInsightCard
@@ -414,17 +414,17 @@ function FilmDetailContent({
           <div className="flex flex-col gap-3">
             {details?.director && (
               <div>
-                <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-1">
+                <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-text-tertiary mb-1">
                   {scope === "movies" ? "Yönetmen" : "Yaratıcı"}
                 </p>
-                <p className="font-sans text-[13px] text-[#111827] font-medium">
+                <p className="font-sans text-[13px] text-text-primary font-medium">
                   {details.director}
                 </p>
               </div>
             )}
             {details && details.cast.length > 0 && (
               <div>
-                <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-2">
+                <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-text-tertiary mb-2">
                   Başroller
                 </p>
                 <div className="flex gap-3 overflow-x-auto [&::-webkit-scrollbar]:hidden -mx-1 px-1 pb-1">
@@ -438,10 +438,10 @@ function FilmDetailContent({
                         <img
                           src={c.profilePath}
                           alt={c.name}
-                          className="w-14 h-14 rounded-full object-cover bg-[#F1F5F9]"
+                          className="w-14 h-14 rounded-full object-cover bg-surface-raised"
                         />
                       ) : (
-                        <div className="w-14 h-14 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#9CA3AF] text-[11px] font-medium">
+                        <div className="w-14 h-14 rounded-full bg-surface-raised flex items-center justify-center text-text-tertiary text-[11px] font-medium">
                           {c.name
                             ? c.name
                                 .split(" ")
@@ -452,7 +452,7 @@ function FilmDetailContent({
                             : "Cast"}
                         </div>
                       )}
-                      <p className="font-sans text-[10px] text-[#374151] font-medium text-center leading-tight line-clamp-2">
+                      <p className="font-sans text-[10px] text-text-primary font-medium text-center leading-tight line-clamp-2">
                         {c.name}
                       </p>
                     </div>
@@ -469,7 +469,7 @@ function FilmDetailContent({
             {details.genres.map((g) => (
               <span
                 key={g}
-                className="px-2.5 py-1 rounded-full bg-[#F1F5F9] border border-[#E5E7EB] text-[10px] text-[#374151] font-sans"
+                className="px-2.5 py-1 rounded-full bg-surface-raised border border-border text-[10px] text-text-primary font-sans"
               >
                 {g}
               </span>
@@ -480,10 +480,10 @@ function FilmDetailContent({
         {/* Overview */}
         {displayOverview && (
           <div>
-            <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-2">
+            <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-text-tertiary mb-2">
               Özet
             </p>
-            <p className="font-sans text-[12px] text-[#374151] leading-relaxed whitespace-pre-line">
+            <p className="font-sans text-[12px] text-text-primary leading-relaxed whitespace-pre-line">
               {displayOverview}
             </p>
           </div>
@@ -495,11 +495,11 @@ function FilmDetailContent({
             href={`https://www.imdb.com/title/${details.imdbId}/`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F8F9FA] transition-colors"
+            className="inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg border border-border bg-white hover:bg-bg transition-colors"
           >
             <span className="font-sans text-[10px] font-bold text-[#F5C518]">IMDb</span>
-            <span className="font-sans text-[10px] text-[#6B7280]">sayfasında aç</span>
-            <span className="material-symbols-outlined text-[12px] text-[#9CA3AF]">
+            <span className="font-sans text-[10px] text-text-secondary">sayfasında aç</span>
+            <span className="material-symbols-outlined text-[12px] text-text-tertiary">
               open_in_new
             </span>
           </a>
@@ -508,15 +508,15 @@ function FilmDetailContent({
         {/* Loading placeholder for details */}
         {detailsLoading && !details && (
           <div className="flex justify-center py-4">
-            <span className="material-symbols-outlined text-[#9CA3AF] animate-spin text-[20px]">
+            <span className="material-symbols-outlined text-text-tertiary animate-spin text-[20px]">
               progress_activity
             </span>
           </div>
         )}
 
         {/* Similar films */}
-        <div className="pt-4 border-t border-[#E5E7EB]">
-          <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-3">
+        <div className="pt-4 border-t border-border">
+          <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-text-tertiary mb-3">
             Benzer {scope === "movies" ? "Filmler" : "Diziler"}
           </p>
           {similarLoading ? (
@@ -524,12 +524,12 @@ function FilmDetailContent({
               {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
                 <div
                   key={i}
-                  className="aspect-[2/3] rounded-lg bg-[#F1F5F9] animate-pulse"
+                  className="aspect-[2/3] rounded-lg bg-surface-raised animate-pulse"
                 />
               ))}
             </div>
           ) : similar.length === 0 ? (
-            <p className="font-sans text-[11px] text-[#9CA3AF] py-2 text-center">
+            <p className="font-sans text-[11px] text-text-tertiary py-2 text-center">
               Benzer içerik bulunamadı.
             </p>
           ) : (
@@ -537,8 +537,8 @@ function FilmDetailContent({
               {similar.map((s) => (
                 <button
                   key={s.tmdbId}
-                  onClick={() => onPushSimilar(s)}
-                  className="group relative rounded-lg overflow-hidden bg-[#F1F5F9] aspect-[2/3]"
+                  onClick={() => onPushSimilar?.(s)}
+                  className="group relative rounded-lg overflow-hidden bg-surface-raised aspect-[2/3]"
                   aria-label={`${s.title} detaylarını aç`}
                 >
                   {s.posterUrl ? (
@@ -549,7 +549,7 @@ function FilmDetailContent({
                       className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-[#9CA3AF] text-[9px] p-1 text-center">
+                    <div className="absolute inset-0 flex items-center justify-center text-text-tertiary text-[9px] p-1 text-center">
                       {s.title}
                     </div>
                   )}
@@ -582,8 +582,8 @@ function FilmDetailContent({
     return (
       <div className="p-5 text-center flex flex-col gap-2">
         <span className="material-symbols-outlined text-rose-500 text-[32px] mx-auto">error</span>
-        <p className="font-sans text-[13px] font-bold text-[#111827]">Bir hata oluştu</p>
-        <p className="font-sans text-[11px] text-[#6B7280] max-w-[280px] mx-auto leading-relaxed">
+        <p className="font-sans text-[13px] font-bold text-text-primary">Bir hata oluştu</p>
+        <p className="font-sans text-[11px] text-text-secondary max-w-[280px] mx-auto leading-relaxed">
           Detaylar yüklenirken bir render hatası oluştu. Lütfen konsol loglarını kontrol edin.
         </p>
         <p className="text-[10px] text-rose-600 bg-rose-50 border border-rose-100 rounded-lg p-2 font-mono whitespace-pre-wrap text-left mt-2">
@@ -642,14 +642,14 @@ function ActionRow({
       <div className="flex gap-2">
         <button
           onClick={discoverActions.onAdd}
-          className="flex-1 py-2.5 bg-[#111827] hover:bg-black text-white rounded-xl text-[11px] font-sans font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5"
+          className="flex-1 py-2.5 bg-text-primary hover:bg-black text-white rounded-xl text-[11px] font-sans font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5"
         >
           <span className="material-symbols-outlined text-[15px]">add</span>
           Listeme Ekle
         </button>
         <button
           onClick={discoverActions.onDismiss}
-          className="px-4 py-2.5 border border-[#E5E7EB] text-[#6B7280] hover:text-[#374151] hover:border-[#9CA3AF]/40 rounded-xl text-[11px] font-sans uppercase tracking-wider transition-colors"
+          className="px-4 py-2.5 border border-border text-text-secondary hover:text-text-primary hover:border-[#9CA3AF]/40 rounded-xl text-[11px] font-sans uppercase tracking-wider transition-colors"
         >
           Geç
         </button>
@@ -670,7 +670,7 @@ function ActionRow({
           status: "backlog",
         });
       }}
-      className="w-full py-2.5 bg-[#111827] hover:bg-black text-white rounded-xl text-[11px] font-sans font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5"
+      className="w-full py-2.5 bg-text-primary hover:bg-black text-white rounded-xl text-[11px] font-sans font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5"
     >
       <span className="material-symbols-outlined text-[15px]">add</span>
       Listeme Ekle
@@ -713,7 +713,7 @@ function LibraryActions({
         {item.status === "backlog" && (
           <button
             onClick={() => updateStatus(item.id, "in_progress")}
-            className="flex-1 py-2.5 bg-[#F1F5F9] hover:bg-[#E5E7EB] text-[#111827] rounded-xl text-[11px] font-sans font-medium uppercase tracking-wider transition-colors"
+            className="flex-1 py-2.5 bg-surface-raised hover:bg-border text-text-primary rounded-xl text-[11px] font-sans font-medium uppercase tracking-wider transition-colors"
           >
             İzleniyor
           </button>
@@ -721,7 +721,7 @@ function LibraryActions({
         {item.status !== "completed" && (
           <button
             onClick={() => updateStatus(item.id, "completed")}
-            className="flex-1 py-2.5 bg-[#111827] hover:bg-black text-white rounded-xl text-[11px] font-sans font-semibold uppercase tracking-wider transition-colors"
+            className="flex-1 py-2.5 bg-text-primary hover:bg-black text-white rounded-xl text-[11px] font-sans font-semibold uppercase tracking-wider transition-colors"
           >
             İzlendi
           </button>
@@ -729,7 +729,7 @@ function LibraryActions({
         {item.status === "completed" && (
           <button
             onClick={() => updateStatus(item.id, "in_progress")}
-            className="flex-1 py-2.5 bg-[#F1F5F9] hover:bg-[#E5E7EB] text-[#374151] rounded-xl text-[11px] font-sans font-medium uppercase tracking-wider transition-colors"
+            className="flex-1 py-2.5 bg-surface-raised hover:bg-border text-text-primary rounded-xl text-[11px] font-sans font-medium uppercase tracking-wider transition-colors"
           >
             Yeniden İzliyorum
           </button>
@@ -747,8 +747,8 @@ function LibraryActions({
       </div>
 
       {item.status === "completed" && (
-        <div className="bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl p-2.5">
-          <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-1.5 text-center">
+        <div className="bg-bg border border-border rounded-xl p-2.5">
+          <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-text-tertiary mb-1.5 text-center">
             Puanın {item.rating ? `(${item.rating}/10)` : ""}
           </p>
           <div className="flex gap-0.5">
@@ -762,7 +762,7 @@ function LibraryActions({
                   className={`flex-1 py-1.5 rounded text-[10px] font-medium font-sans transition-all ${
                     active
                       ? `${color} text-white`
-                      : "bg-white text-[#9CA3AF] hover:text-[#374151] border border-[#E5E7EB]"
+                      : "bg-white text-text-tertiary hover:text-text-primary border border-border"
                   }`}
                   aria-label={`${n}/10`}
                 >

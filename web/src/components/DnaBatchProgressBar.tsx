@@ -49,18 +49,18 @@ export default function DnaBatchProgressBar({
     : Math.min(100, Math.round((processed / safeTotal) * 100));
 
   return (
-    <div className="w-full p-3 bg-[#F8F9FA] rounded-xl border border-[#E5E7EB]">
+    <div className="w-full p-3 bg-bg rounded-xl border border-border">
       <div className="flex items-center justify-between mb-2">
-        <p className="font-sans text-[11px] text-[#374151]">
+        <p className="font-sans text-[11px] text-text-primary">
           {statusLabel(status, processed, safeTotal, failedCount)}
         </p>
         {safeTotal > 0 && (
-          <p className="font-sans text-[10px] text-[#9CA3AF]">
+          <p className="font-sans text-[10px] text-text-tertiary">
             %{pct}
           </p>
         )}
       </div>
-      <div className="w-full bg-[#E5E7EB] rounded-full h-1.5 overflow-hidden">
+      <div className="w-full bg-border rounded-full h-1.5 overflow-hidden">
         <m.div
           className={`${barColor(status)} h-full rounded-full`}
           initial={false}

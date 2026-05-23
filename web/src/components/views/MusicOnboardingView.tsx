@@ -96,11 +96,11 @@ export default function MusicOnboardingView() {
   };
 
   return (
-    <div className="flex flex-col min-h-full bg-[#F8F9FA] px-5 pb-32">
+    <div className="flex flex-col min-h-full bg-bg px-5 pb-32">
       {/* Üst Bar — Logo + Adım Göstergesi */}
-      <div className="sticky top-0 bg-[#F8F9FA]/95 backdrop-blur-xl pt-8 pb-5 z-20">
+      <div className="sticky top-0 bg-bg/95 backdrop-blur-xl pt-8 pb-5 z-20">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="font-sans text-[28px] text-[#111827] tracking-tight leading-none">
+          <h2 className="font-sans text-[28px] text-text-primary tracking-tight leading-none">
             Küratör
           </h2>
           <div className="flex items-center gap-2">
@@ -109,10 +109,10 @@ export default function MusicOnboardingView() {
                 key={s}
                 className={`rounded-full transition-all duration-300 ${
                   s === step
-                    ? "w-6 h-2 bg-[#111827]"
+                    ? "w-6 h-2 bg-text-primary"
                     : s < step
-                    ? "w-2 h-2 bg-[#111827]/40"
-                    : "w-2 h-2 bg-[#F1F5F9]"
+                    ? "w-2 h-2 bg-text-primary/40"
+                    : "w-2 h-2 bg-surface-raised"
                 }`}
               />
             ))}
@@ -127,13 +127,13 @@ export default function MusicOnboardingView() {
             exit={{ opacity: 0, x: -20 }}
             transition={{ duration: 0.25 }}
           >
-            <p className="font-sans text-[10px] tracking-[0.2em] uppercase text-[#6B7280] mb-1">
+            <p className="font-sans text-[10px] tracking-[0.2em] uppercase text-text-secondary mb-1">
               Adım {step} / 3
             </p>
-            <h3 className="font-sans text-[22px] text-[#111827] leading-tight">
+            <h3 className="font-sans text-[22px] text-text-primary leading-tight">
               {stepMeta[step].title}
             </h3>
-            <p className="font-sans text-[13px] text-[#6B7280] mt-1 leading-relaxed">
+            <p className="font-sans text-[13px] text-text-secondary mt-1 leading-relaxed">
               {stepMeta[step].subtitle}
             </p>
           </m.div>
@@ -165,8 +165,8 @@ export default function MusicOnboardingView() {
                     className={`
                       px-4 py-2.5 rounded-xl font-sans text-[12px] tracking-wide transition-all duration-200 border
                       ${isSelected
-                        ? "bg-[#111827]/15 text-[#111827] border-[#111827]/35 shadow-[0_0_0_1px_rgba(247,231,206,0.15)]"
-                        : "bg-[#F1F5F9] text-[#6B7280] border-[#E5E7EB] hover:text-[#111827] hover:border-[#D1D5DB]"
+                        ? "bg-text-primary/15 text-text-primary border-text-primary/35 shadow-[0_0_0_1px_rgba(247,231,206,0.15)]"
+                        : "bg-surface-raised text-text-secondary border-border hover:text-text-primary hover:border-[#D1D5DB]"
                       }
                     `}
                   >
@@ -177,11 +177,11 @@ export default function MusicOnboardingView() {
             </div>
 
             {/* Seçim sayacı */}
-            <div className="flex items-center justify-between py-4 border-t border-[#E5E7EB]">
-              <span className="font-sans text-[12px] text-[#6B7280]">
+            <div className="flex items-center justify-between py-4 border-t border-border">
+              <span className="font-sans text-[12px] text-text-secondary">
                 {tasteProfile.favoriteGenres.length} tür seçildi
                 {!isStep1Valid && (
-                  <span className="text-[#D1D5DB]"> · en az 2 gerekli</span>
+                  <span className="text-text-tertiary"> · en az 2 gerekli</span>
                 )}
               </span>
               <button
@@ -190,8 +190,8 @@ export default function MusicOnboardingView() {
                 className={`
                   flex items-center gap-2 px-5 py-2.5 rounded-xl font-sans text-[12px] tracking-widest uppercase transition-all
                   ${isStep1Valid
-                    ? "bg-[#111827] text-white shadow-[0_4px_16px_rgba(17,24,39,0.15)] hover:scale-[1.02] active:scale-[0.98]"
-                    : "bg-[#F1F5F9] text-[#6B7280] cursor-not-allowed"
+                    ? "bg-text-primary text-white shadow-[0_4px_16px_rgba(17,24,39,0.15)] hover:scale-[1.02] active:scale-[0.98]"
+                    : "bg-surface-raised text-text-secondary cursor-not-allowed"
                   }
                 `}
               >
@@ -214,8 +214,8 @@ export default function MusicOnboardingView() {
           >
             {/* Arama Kutusu */}
             <div className="relative">
-              <div className="flex items-center gap-3 bg-[#F1F5F9] border border-[#E5E7EB] rounded-xl px-4 py-3 focus-within:border-[#111827]/40 transition-colors">
-                <span className="material-symbols-outlined text-[#6B7280] text-[20px]">
+              <div className="flex items-center gap-3 bg-surface-raised border border-border rounded-xl px-4 py-3 focus-within:border-text-primary/40 transition-colors">
+                <span className="material-symbols-outlined text-text-secondary text-[20px]">
                   search
                 </span>
                 <input
@@ -223,11 +223,11 @@ export default function MusicOnboardingView() {
                   value={artistQuery}
                   onChange={(e) => handleArtistSearch(e.target.value)}
                   placeholder="Sanatçı adı yaz... (örn: Radiohead)"
-                  className="flex-1 bg-transparent font-sans text-[14px] text-[#111827] placeholder:text-[#6B7280]/60 focus:outline-none"
+                  className="flex-1 bg-transparent font-sans text-[14px] text-text-primary placeholder:text-text-secondary/60 focus:outline-none"
                   autoFocus
                 />
                 {isSearchingArtist && (
-                  <span className="material-symbols-outlined text-[#6B7280] text-[18px] animate-spin">
+                  <span className="material-symbols-outlined text-text-secondary text-[18px] animate-spin">
                     progress_activity
                   </span>
                 )}
@@ -240,7 +240,7 @@ export default function MusicOnboardingView() {
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 4 }}
-                    className="absolute top-full left-0 right-0 mt-1 bg-[#F1F5F9] border border-[#E5E7EB] rounded-xl overflow-hidden z-30 shadow-float"
+                    className="absolute top-full left-0 right-0 mt-1 bg-surface-raised border border-border rounded-xl overflow-hidden z-30 shadow-float"
                   >
                     {artistResults.map((artist) => {
                       const alreadyAdded = tasteProfile.favoriteArtists.some(
@@ -252,14 +252,14 @@ export default function MusicOnboardingView() {
                           onClick={() => !alreadyAdded && handleAddArtist(artist)}
                           disabled={alreadyAdded}
                           className={`
-                            w-full flex items-center gap-3 px-4 py-3 border-b border-[#E5E7EB] last:border-0 transition-colors text-left
+                            w-full flex items-center gap-3 px-4 py-3 border-b border-border last:border-0 transition-colors text-left
                             ${alreadyAdded
                               ? "opacity-50 cursor-not-allowed"
-                              : "hover:bg-[#F1F5F9]"
+                              : "hover:bg-surface-raised"
                             }
                           `}
                         >
-                          <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 bg-[#F1F5F9] border border-[#D1D5DB]">
+                          <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 bg-surface-raised border border-[#D1D5DB]">
                             {artist.imageUrl ? (
                               <img
                                 src={artist.imageUrl}
@@ -268,16 +268,16 @@ export default function MusicOnboardingView() {
                               />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
-                                <span className="material-symbols-outlined text-[#6B7280] text-[16px]">
+                                <span className="material-symbols-outlined text-text-secondary text-[16px]">
                                   person
                                 </span>
                               </div>
                             )}
                           </div>
-                          <span className="font-sans text-[14px] text-[#111827] flex-1 truncate">
+                          <span className="font-sans text-[14px] text-text-primary flex-1 truncate">
                             {artist.name}
                           </span>
-                          <span className="material-symbols-outlined text-[18px] text-[#111827] opacity-50">
+                          <span className="material-symbols-outlined text-[18px] text-text-primary opacity-50">
                             {alreadyAdded ? "check_circle" : "add_circle"}
                           </span>
                         </button>
@@ -297,7 +297,7 @@ export default function MusicOnboardingView() {
             {/* Eklenen Sanatçılar */}
             {tasteProfile.favoriteArtists.length > 0 && (
               <div className="flex flex-col gap-1">
-                <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] mb-2">
+                <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary mb-2">
                   Eklenenler ({tasteProfile.favoriteArtists.length})
                 </p>
                 {tasteProfile.favoriteArtists.map((artist) => (
@@ -307,9 +307,9 @@ export default function MusicOnboardingView() {
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 10 }}
                     layout
-                    className="flex items-center gap-3 py-2.5 border-b border-[#E5E7EB]"
+                    className="flex items-center gap-3 py-2.5 border-b border-border"
                   >
-                    <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-[#F1F5F9]">
+                    <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-surface-raised">
                       {artist.imageUrl ? (
                         <img
                           src={artist.imageUrl}
@@ -318,18 +318,18 @@ export default function MusicOnboardingView() {
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
-                          <span className="material-symbols-outlined text-[#6B7280] text-[14px]">
+                          <span className="material-symbols-outlined text-text-secondary text-[14px]">
                             person
                           </span>
                         </div>
                       )}
                     </div>
-                    <span className="font-sans text-[14px] text-[#111827] flex-1 truncate">
+                    <span className="font-sans text-[14px] text-text-primary flex-1 truncate">
                       {artist.name}
                     </span>
                     <button
                       onClick={() => removeFavoriteArtist(artist.id)}
-                      className="w-7 h-7 flex items-center justify-center rounded-lg text-[#6B7280] hover:text-rose-500/70 transition-colors"
+                      className="w-7 h-7 flex items-center justify-center rounded-lg text-text-secondary hover:text-rose-500/70 transition-colors"
                     >
                       <span className="material-symbols-outlined text-[16px]">close</span>
                     </button>
@@ -341,20 +341,20 @@ export default function MusicOnboardingView() {
             {/* Boş state */}
             {tasteProfile.favoriteArtists.length === 0 && !artistQuery && (
               <div className="py-8 text-center">
-                <span className="material-symbols-outlined text-[#D1D5DB] text-[40px] block mb-3">
+                <span className="material-symbols-outlined text-text-tertiary text-[40px] block mb-3">
                   music_note
                 </span>
-                <p className="font-sans text-[13px] text-[#6B7280]">
+                <p className="font-sans text-[13px] text-text-secondary">
                   Henüz sanatçı eklemedin.
                 </p>
               </div>
             )}
 
             {/* Navigasyon */}
-            <div className="flex items-center justify-between pt-4 border-t border-[#E5E7EB]">
+            <div className="flex items-center justify-between pt-4 border-t border-border">
               <button
                 onClick={() => setStep(1)}
-                className="flex items-center gap-1.5 text-[#6B7280] hover:text-[#111827] transition-colors"
+                className="flex items-center gap-1.5 text-text-secondary hover:text-text-primary transition-colors"
               >
                 <span className="material-symbols-outlined text-[18px]">arrow_back</span>
                 <span className="font-sans text-[12px] tracking-widest uppercase">Geri</span>
@@ -362,7 +362,7 @@ export default function MusicOnboardingView() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setStep(3)}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F1F5F9] border border-[#E5E7EB] text-[#6B7280] font-sans text-[12px] tracking-widest uppercase hover:text-[#111827] hover:border-[#D1D5DB] transition-all"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-raised border border-border text-text-secondary font-sans text-[12px] tracking-widest uppercase hover:text-text-primary hover:border-[#D1D5DB] transition-all"
                 >
                   Atla
                 </button>
@@ -372,8 +372,8 @@ export default function MusicOnboardingView() {
                   className={`
                     flex items-center gap-2 px-5 py-2.5 rounded-xl font-sans text-[12px] tracking-widest uppercase transition-all
                     ${tasteProfile.favoriteArtists.length > 0
-                      ? "bg-[#111827] text-white shadow-[0_4px_16px_rgba(17,24,39,0.15)] hover:scale-[1.02] active:scale-[0.98]"
-                      : "bg-[#F1F5F9] text-[#6B7280] cursor-not-allowed"
+                      ? "bg-text-primary text-white shadow-[0_4px_16px_rgba(17,24,39,0.15)] hover:scale-[1.02] active:scale-[0.98]"
+                      : "bg-surface-raised text-text-secondary cursor-not-allowed"
                     }
                   `}
                 >
@@ -396,17 +396,17 @@ export default function MusicOnboardingView() {
             className="flex flex-col gap-6 pt-4"
           >
             {/* Özet Kartı */}
-            <div className="bg-[#F1F5F9] border border-[#E5E7EB] rounded-2xl p-5 flex flex-col gap-5">
+            <div className="bg-surface-raised border border-border rounded-2xl p-5 flex flex-col gap-5">
               {/* Türler */}
               <div>
-                <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] mb-3">
+                <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary mb-3">
                   Seçilen Türler
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {tasteProfile.favoriteGenres.map((g) => (
                     <span
                       key={g}
-                      className="px-3 py-1 rounded-lg bg-[#111827]/10 border border-[#111827]/20 font-sans text-[11px] text-[#111827]"
+                      className="px-3 py-1 rounded-lg bg-text-primary/10 border border-text-primary/20 font-sans text-[11px] text-text-primary"
                     >
                       {g}
                     </span>
@@ -417,24 +417,24 @@ export default function MusicOnboardingView() {
               {/* Sanatçılar — sadece en az 1 eklenmişse göster */}
               {tasteProfile.favoriteArtists.length > 0 && (
                 <>
-                  <div className="h-px bg-[#F1F5F9]" />
+                  <div className="h-px bg-surface-raised" />
                   <div>
-                    <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] mb-3">
+                    <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary mb-3">
                       Favori Sanatçılar
                     </p>
                     <div className="flex flex-col gap-2">
                       {tasteProfile.favoriteArtists.map((a) => (
                         <div key={a.id} className="flex items-center gap-3">
-                          <div className="w-7 h-7 rounded-full overflow-hidden bg-[#F1F5F9] flex-shrink-0">
+                          <div className="w-7 h-7 rounded-full overflow-hidden bg-surface-raised flex-shrink-0">
                             {a.imageUrl ? (
                               <img src={a.imageUrl} alt={a.name} className="w-full h-full object-cover" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
-                                <span className="material-symbols-outlined text-[#6B7280] text-[12px]">person</span>
+                                <span className="material-symbols-outlined text-text-secondary text-[12px]">person</span>
                               </div>
                             )}
                           </div>
-                          <span className="font-sans text-[13px] text-[#111827]">{a.name}</span>
+                          <span className="font-sans text-[13px] text-text-primary">{a.name}</span>
                         </div>
                       ))}
                     </div>
@@ -447,7 +447,7 @@ export default function MusicOnboardingView() {
             <m.button
               onClick={handleFinish}
               whileTap={{ scale: 0.97 }}
-              className="w-full py-4 rounded-2xl bg-[#111827] text-white font-sans text-[13px] tracking-[0.2em] uppercase font-semibold shadow-[0_8px_32px_rgba(17,24,39,0.12)] hover:shadow-[0_12px_40px_rgba(17,24,39,0.15)] transition-shadow"
+              className="w-full py-4 rounded-2xl bg-text-primary text-white font-sans text-[13px] tracking-[0.2em] uppercase font-semibold shadow-[0_8px_32px_rgba(17,24,39,0.12)] hover:shadow-[0_12px_40px_rgba(17,24,39,0.15)] transition-shadow"
             >
               Keşfetmeye Başla
             </m.button>
@@ -455,7 +455,7 @@ export default function MusicOnboardingView() {
             {/* Geri */}
             <button
               onClick={() => setStep(2)}
-              className="flex items-center gap-1.5 text-[#6B7280] hover:text-[#111827] transition-colors self-start"
+              className="flex items-center gap-1.5 text-text-secondary hover:text-text-primary transition-colors self-start"
             >
               <span className="material-symbols-outlined text-[18px]">arrow_back</span>
               <span className="font-sans text-[12px] tracking-widest uppercase">Geri</span>

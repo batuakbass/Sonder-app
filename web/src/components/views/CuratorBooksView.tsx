@@ -57,8 +57,8 @@ function DnaInsightPanel({ item }: { item: BookItem }) {
   ];
 
   return (
-    <div className="mt-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-2.5 flex flex-col gap-2">
-      <p className="font-sans text-[9px] tracking-[0.14em] uppercase text-[#6B7280]">DNA Detay</p>
+    <div className="mt-1 rounded-xl border border-border bg-bg p-2.5 flex flex-col gap-2">
+      <p className="font-sans text-[9px] tracking-[0.14em] uppercase text-text-secondary">DNA Detay</p>
 
       <div className="grid grid-cols-2 gap-1.5">
         {[
@@ -67,30 +67,30 @@ function DnaInsightPanel({ item }: { item: BookItem }) {
           { label: "Karmaşıklık", value: complexity },
           { label: "Nesir", value: prose },
         ].map((metric) => (
-          <div key={metric.label} className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-2 py-1.5">
-            <p className="font-sans text-[8px] text-[#6B7280]">{metric.label}</p>
+          <div key={metric.label} className="rounded-lg border border-border bg-bg px-2 py-1.5">
+            <p className="font-sans text-[8px] text-text-secondary">{metric.label}</p>
             <p className={`font-sans text-[12px] leading-tight ${scoreColor(metric.value)}`}>{metric.value}/10</p>
           </div>
         ))}
       </div>
 
-      <div className="text-[8px] text-[#374151] leading-relaxed space-y-1">
+      <div className="text-[8px] text-text-primary leading-relaxed space-y-1">
         {comments.map((c, i) => <p key={i}>{c}</p>)}
       </div>
 
       <div className="flex flex-wrap gap-1">
         {themes.map((tag) => (
-          <span key={`t-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB]/20 text-[8px] text-[#9CA3AF]/80">
+          <span key={`t-${tag}`} className="px-1.5 py-0.5 rounded-full border border-border/20 text-[8px] text-text-tertiary/80">
             tema: {tag}
           </span>
         ))}
         {genres.map((tag) => (
-          <span key={`g-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB]/30 text-[8px] text-[#6B7280]/80">
+          <span key={`g-${tag}`} className="px-1.5 py-0.5 rounded-full border border-border/30 text-[8px] text-text-secondary/80">
             tür: {tag}
           </span>
         ))}
         {atmosphere.map((tag) => (
-          <span key={`a-${tag}`} className="px-1.5 py-0.5 rounded-full border border-[#E5E7EB] text-[8px] text-[#9CA3AF]/80">
+          <span key={`a-${tag}`} className="px-1.5 py-0.5 rounded-full border border-border text-[8px] text-text-tertiary/80">
             atmos: {tag}
           </span>
         ))}
@@ -159,7 +159,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
-      className="flex flex-col gap-3 bg-white border border-[#E5E7EB] rounded-2xl p-4 shadow-float"
+      className="flex flex-col gap-3 bg-surface border border-border rounded-2xl p-4 shadow-float"
     >
       <form onSubmit={handleSearch} className="flex gap-2">
         <input
@@ -168,16 +168,16 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Kitap adı veya yazar (İngilizce daha iyi sonuç verir)"
           autoFocus
-          className="flex-1 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl px-3 py-2.5 text-[13px] font-sans text-[#111827] focus:outline-none placeholder:text-[#6B7280]/50"
+          className="flex-1 bg-bg border border-border rounded-xl px-3 py-2.5 text-[13px] font-sans text-text-primary focus:outline-none placeholder:text-text-secondary/50"
         />
         <button
           type="submit"
           disabled={loading || !query.trim()}
-          className="bg-[#111827] text-white px-4 rounded-xl text-[20px] disabled:opacity-50 flex items-center justify-center"
+          className="bg-text-primary text-white px-4 rounded-xl text-[20px] disabled:opacity-50 flex items-center justify-center"
         >
           <span className="material-symbols-outlined">search</span>
         </button>
-        <button type="button" onClick={onClose} className="text-[#6B7280] p-2">
+        <button type="button" onClick={onClose} className="text-text-secondary p-2">
           <span className="material-symbols-outlined text-[20px]">close</span>
         </button>
       </form>
@@ -188,7 +188,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 
       <div className="max-h-72 overflow-y-auto flex flex-col gap-2 mt-1">
         {loading && (
-          <div className="text-[#6B7280] text-center text-xs py-4">Google Books aranıyor...</div>
+          <div className="text-text-secondary text-center text-xs py-4">Google Books aranıyor...</div>
         )}
         {!loading && results.map((vol: any) => {
           const info = vol.volumeInfo || {};
@@ -198,31 +198,31 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
             <div
               key={vol.id}
               onClick={() => handleAdd(vol)}
-              className="flex items-center gap-3 p-2 hover:bg-[#F8F9FA] rounded-xl cursor-pointer border border-transparent hover:border-[#E5E7EB] transition-colors"
+              className="flex items-center gap-3 p-2 hover:bg-bg rounded-xl cursor-pointer border border-transparent hover:border-border transition-colors"
             >
               {thumb ? (
                 <img
                   src={thumb}
                   alt={info.title}
-                  className="w-10 h-14 object-cover rounded-md bg-[#F1F5F9]"
+                  className="w-10 h-14 object-cover rounded-md bg-surface-raised"
                 />
               ) : (
-                <div className="w-10 h-14 rounded-md bg-[#F1F5F9] flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[14px] text-[#6B7280]">menu_book</span>
+                <div className="w-10 h-14 rounded-md bg-surface-raised flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[14px] text-text-secondary">menu_book</span>
                 </div>
               )}
               <div className="flex flex-col flex-1 min-w-0">
-                <span className="font-sans text-[13px] text-[#111827] line-clamp-1">{info.title}</span>
-                <span className="font-sans text-[10px] text-[#6B7280] line-clamp-1">
+                <span className="font-sans text-[13px] text-text-primary line-clamp-1">{info.title}</span>
+                <span className="font-sans text-[10px] text-text-secondary line-clamp-1">
                   {info.authors?.join(", ")} · {info.publishedDate?.split("-")[0]}
                 </span>
               </div>
-              <span className="material-symbols-outlined text-[#111827]/60 text-[18px] shrink-0">add_circle</span>
+              <span className="material-symbols-outlined text-text-primary/60 text-[18px] shrink-0">add_circle</span>
             </div>
           );
         })}
         {!loading && results.length === 0 && query && !error && (
-          <div className="text-center text-xs text-[#6B7280] py-2">Sonuç bulunamadı.</div>
+          <div className="text-center text-xs text-text-secondary py-2">Sonuç bulunamadı.</div>
         )}
       </div>
     </m.div>
@@ -247,7 +247,7 @@ function BookCard({ item }: { item: BookItem }) {
 
   return (
     <div
-      className="relative aspect-[2/3] rounded-lg overflow-hidden border border-[#E5E7EB] bg-white cursor-pointer group"
+      className="relative aspect-[2/3] rounded-lg overflow-hidden border border-border bg-surface cursor-pointer group"
       onClick={() => setExpanded((v) => !v)}
     >
       {item.coverUrl ? (
@@ -258,19 +258,19 @@ function BookCard({ item }: { item: BookItem }) {
         />
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center gap-1">
-          <span className="material-symbols-outlined text-[24px] text-[#D1D5DB]">menu_book</span>
-          <span className="font-sans text-[9px] text-[#6B7280] line-clamp-3">{item.title}</span>
+          <span className="material-symbols-outlined text-[24px] text-text-tertiary">menu_book</span>
+          <span className="font-sans text-[9px] text-text-secondary line-clamp-3">{item.title}</span>
         </div>
       )}
 
       {item.status === "completed" && item.rating && (
-        <div className="absolute top-1.5 right-1.5 bg-[#F8F9FA]/80 backdrop-blur px-1.5 py-0.5 rounded text-[10px] text-[#111827] border border-[#111827]/30">
+        <div className="absolute top-1.5 right-1.5 bg-bg/80 backdrop-blur px-1.5 py-0.5 rounded text-[10px] text-text-primary border border-text-primary/30">
           ★{item.rating}
         </div>
       )}
 
       {item.dna && !expanded && (
-        <div className="absolute top-1.5 left-1.5 bg-[#F8F9FA]/80 backdrop-blur px-1.5 py-0.5 rounded text-[9px] text-[#9CA3AF] border border-[#E5E7EB]/20">
+        <div className="absolute top-1.5 left-1.5 bg-bg/80 backdrop-blur px-1.5 py-0.5 rounded text-[9px] text-text-tertiary border border-border/20">
           DNA
         </div>
       )}
@@ -285,10 +285,10 @@ function BookCard({ item }: { item: BookItem }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex flex-col gap-1">
-              <span className="font-sans text-[12px] text-[#111827] leading-tight line-clamp-2">
+              <span className="font-sans text-[12px] text-text-primary leading-tight line-clamp-2">
                 {item.title}
               </span>
-              <span className="font-sans text-[9px] text-[#6B7280]">{item.author} · {item.year}</span>
+              <span className="font-sans text-[9px] text-text-secondary">{item.author} · {item.year}</span>
 
               {item.dna && (
                 <>
@@ -309,7 +309,7 @@ function BookCard({ item }: { item: BookItem }) {
                 <button
                   onClick={handleAnalyze}
                   disabled={analyzing}
-                  className="w-full py-1.5 border border-[#E5E7EB]/30 rounded text-[9px] text-[#9CA3AF] uppercase tracking-wider disabled:opacity-50"
+                  className="w-full py-1.5 border border-border/30 rounded text-[9px] text-text-tertiary uppercase tracking-wider disabled:opacity-50"
                 >
                   {analyzing ? "Analiz ediliyor..." : "DNA Analizi"}
                 </button>
@@ -318,7 +318,7 @@ function BookCard({ item }: { item: BookItem }) {
               {item.status === "backlog" && (
                 <button
                   onClick={(e) => { e.stopPropagation(); updateBookStatus(item.id, "in_progress"); setExpanded(false); }}
-                  className="w-full py-1.5 bg-[#F1F5F9] rounded text-[10px] text-[#111827] uppercase tracking-wider"
+                  className="w-full py-1.5 bg-surface-raised rounded text-[10px] text-text-primary uppercase tracking-wider"
                 >
                   Okunuyor
                 </button>
@@ -326,19 +326,19 @@ function BookCard({ item }: { item: BookItem }) {
               {item.status !== "completed" && (
                 <button
                   onClick={(e) => { e.stopPropagation(); updateBookStatus(item.id, "completed"); setExpanded(false); }}
-                  className="w-full py-1.5 bg-[#111827] text-white rounded text-[10px] uppercase tracking-wider font-semibold"
+                  className="w-full py-1.5 bg-text-primary text-white rounded text-[10px] uppercase tracking-wider font-semibold"
                 >
                   Okundu ✓
                 </button>
               )}
 
               {item.status === "completed" && (
-                <div className="flex justify-between items-center bg-white p-1 rounded border border-[#E5E7EB]">
+                <div className="flex justify-between items-center bg-surface p-1 rounded border border-border">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
                       onClick={(e) => { e.stopPropagation(); rateBook(item.id, star); setExpanded(false); }}
-                      className={`text-[12px] ${(item.rating || 0) >= star ? "text-[#111827]" : "text-[#D1D5DB]"}`}
+                      className={`text-[12px] ${(item.rating || 0) >= star ? "text-text-primary" : "text-text-tertiary"}`}
                     >
                       ★
                     </button>
@@ -359,7 +359,7 @@ function BookCard({ item }: { item: BookItem }) {
 
       {!expanded && (
         <div className="absolute bottom-0 left-0 w-full p-2 bg-gradient-to-t from-[#111827]/80 to-transparent pointer-events-none">
-          <div className="font-sans text-[9px] text-[#111827] truncate">{item.title}</div>
+          <div className="font-sans text-[9px] text-text-primary truncate">{item.title}</div>
         </div>
       )}
     </div>
@@ -376,7 +376,7 @@ function ReadTab({ onBack }: { onBack: () => void }) {
 
   const renderGrid = (list: BookItem[], emptyMsg: string) => {
     if (list.length === 0) {
-      return <div className="text-[#6B7280] text-xs py-4 px-1">{emptyMsg}</div>;
+      return <div className="text-text-secondary text-xs py-4 px-1">{emptyMsg}</div>;
     }
     return (
       <div className="grid grid-cols-3 gap-3">
@@ -391,19 +391,19 @@ function ReadTab({ onBack }: { onBack: () => void }) {
     <div className="flex flex-col gap-6">
       <button
         onClick={onBack}
-        className="flex items-center gap-1 text-[#6B7280] hover:text-[#111827] transition-colors w-fit"
+        className="flex items-center gap-1 text-text-secondary hover:text-text-primary transition-colors w-fit"
       >
         <span className="material-symbols-outlined text-[16px]">arrow_back</span>
         <span className="font-sans text-[10px] uppercase tracking-widest">Arşive Dön</span>
       </button>
 
       {userBookDNA ? (
-        <div className="flex flex-col items-center gap-3 py-6 border border-[#E5E7EB] rounded-2xl bg-white relative overflow-hidden">
+        <div className="flex flex-col items-center gap-3 py-6 border border-border rounded-2xl bg-surface relative overflow-hidden">
           <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#9CA3AF]/40 to-transparent" />
-          <span className="font-sans text-[10px] tracking-[0.2em] uppercase text-[#9CA3AF]">
+          <span className="font-sans text-[10px] tracking-[0.2em] uppercase text-text-tertiary">
             Kişisel Okuma Profili
           </span>
-          <p className="text-[9px] text-[#6B7280] max-w-[240px] text-center leading-relaxed">
+          <p className="text-[9px] text-text-secondary max-w-[240px] text-center leading-relaxed">
             Okuduğunuz {completed.length} kitabın ortalama analizlerinden oluşturulan edebi DNA&apos;nız.
           </p>
           <div className="mt-2">
@@ -413,7 +413,7 @@ function ReadTab({ onBack }: { onBack: () => void }) {
             {[...(userBookDNA.themes || []), ...(userBookDNA.genres || [])].map((tag) => (
               <span
                 key={tag}
-                className="px-2 py-0.5 rounded-full border border-[#E5E7EB]/20 bg-[#111827]/5 text-[#9CA3AF] text-[9px] font-sans"
+                className="px-2 py-0.5 rounded-full border border-border/20 bg-text-primary/5 text-text-tertiary text-[9px] font-sans"
               >
                 {tag}
               </span>
@@ -421,17 +421,17 @@ function ReadTab({ onBack }: { onBack: () => void }) {
           </div>
         </div>
       ) : (
-        <div className="text-center py-8 border border-[#E5E7EB] rounded-2xl bg-white">
-          <p className="text-[#6B7280] text-[11px] px-6">
+        <div className="text-center py-8 border border-border rounded-2xl bg-surface">
+          <p className="text-text-secondary text-[11px] px-6">
             Kişisel okuma profilinizin (DNA) oluşması için en az bir kitaba 4 veya 5 yıldız vermeli ve o kitabı analiz etmelisiniz.
           </p>
         </div>
       )}
 
       <section>
-        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] border-b border-[#E5E7EB] pb-2 mb-4 flex justify-between">
+        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary border-b border-border pb-2 mb-4 flex justify-between">
           <span>Okunanlar ({completed.length})</span>
-          <span className="text-[#D1D5DB]">Sıra: Puan</span>
+          <span className="text-text-tertiary">Sıra: Puan</span>
         </h3>
         {renderGrid(completed, "Henüz okuduğunuz bir kitap yok.")}
       </section>
@@ -459,10 +459,10 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
     if (list.length === 0) {
       return (
         <div className="flex flex-col items-center gap-3 py-10">
-          <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] flex items-center justify-center">
-            <span className="material-symbols-outlined text-[22px] text-[#D1D5DB]">menu_book</span>
+          <div className="w-12 h-12 rounded-2xl bg-surface-raised flex items-center justify-center">
+            <span className="material-symbols-outlined text-[22px] text-text-tertiary">menu_book</span>
           </div>
-          <p className="text-[#9CA3AF] text-[12px]">Bu bölümde henüz kitap yok.</p>
+          <p className="text-text-tertiary text-[12px]">Bu bölümde henüz kitap yok.</p>
         </div>
       );
     }
@@ -481,25 +481,25 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
       <div className="grid grid-cols-3 gap-2">
         <button
           onClick={onGoToRead}
-          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl hover:bg-[#F8F9FA] transition-colors"
+          className="flex flex-col items-center gap-0.5 py-3.5 bg-surface rounded-2xl hover:bg-bg transition-colors"
           style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
         >
-          <span className="font-sans text-[20px] font-semibold text-[#111827]">{completed.length}</span>
-          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#9CA3AF]">Okundu</span>
+          <span className="font-sans text-[20px] font-semibold text-text-primary">{completed.length}</span>
+          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-text-tertiary">Okundu</span>
         </button>
         <div
-          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl"
+          className="flex flex-col items-center gap-0.5 py-3.5 bg-surface rounded-2xl"
           style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
         >
-          <span className="font-sans text-[20px] font-semibold text-[#111827]">{inProgress.length + backlog.length}</span>
-          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#9CA3AF]">Listede</span>
+          <span className="font-sans text-[20px] font-semibold text-text-primary">{inProgress.length + backlog.length}</span>
+          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-text-tertiary">Listede</span>
         </div>
         <div
-          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl"
+          className="flex flex-col items-center gap-0.5 py-3.5 bg-surface rounded-2xl"
           style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
         >
-          <span className="font-sans text-[20px] font-semibold text-[#111827]">{dnaCount}</span>
-          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#9CA3AF]">DNA</span>
+          <span className="font-sans text-[20px] font-semibold text-text-primary">{dnaCount}</span>
+          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-text-tertiary">DNA</span>
         </div>
       </div>
 
@@ -507,10 +507,10 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
       {completed.length > 0 && (
         <section>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">Son Okunanlar</h2>
+            <h2 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary">Son Okunanlar</h2>
             <button
               onClick={onGoToRead}
-              className="flex items-center gap-0.5 text-[10px] font-sans text-[#6B7280] hover:text-[#111827] transition-colors"
+              className="flex items-center gap-0.5 text-[10px] font-sans text-text-secondary hover:text-text-primary transition-colors"
             >
               Tümü <span className="material-symbols-outlined text-[13px]">arrow_forward_ios</span>
             </button>
@@ -519,13 +519,13 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
             {completed.slice(0, 10).map((item) => (
               <div key={item.id} className="flex-shrink-0 w-[72px] flex flex-col gap-1">
                 <div
-                  className="relative w-[72px] h-[108px] rounded-xl overflow-hidden bg-[#F1F5F9]"
+                  className="relative w-[72px] h-[108px] rounded-xl overflow-hidden bg-surface-raised"
                   style={{ boxShadow: "0 4px 14px -4px oklch(0% 0 0 / 0.15)" }}
                 >
                   {item.coverUrl ? (
                     <img src={item.coverUrl} alt={item.title} className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center p-2 text-center text-[#9CA3AF] text-[9px]">
+                    <div className="w-full h-full flex items-center justify-center p-2 text-center text-text-tertiary text-[9px]">
                       {item.title}
                     </div>
                   )}
@@ -540,8 +540,8 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
                     </div>
                   )}
                 </div>
-                <p className="font-sans text-[9px] text-[#374151] font-medium line-clamp-1 leading-tight">{item.title}</p>
-                <p className="font-sans text-[8px] text-[#9CA3AF] line-clamp-1">{item.author}</p>
+                <p className="font-sans text-[9px] text-text-primary font-medium line-clamp-1 leading-tight">{item.title}</p>
+                <p className="font-sans text-[8px] text-text-tertiary line-clamp-1">{item.author}</p>
               </div>
             ))}
           </div>
@@ -558,7 +558,7 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowSearch(true)}
-              className="w-full py-3 rounded-2xl bg-white flex items-center gap-3 px-4 text-[#9CA3AF] hover:text-[#6B7280] transition-colors"
+              className="w-full py-3 rounded-2xl bg-surface flex items-center gap-3 px-4 text-text-tertiary hover:text-text-secondary transition-colors"
               style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.07)" }}
             >
               <span className="material-symbols-outlined text-[18px]">search</span>
@@ -585,12 +585,12 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
                 key={chip.key}
                 onClick={() => setFilter(chip.key)}
                 className={`flex-shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-sans transition-all ${
-                  filter === chip.key ? "bg-[#111827] text-white" : "bg-white text-[#6B7280] border border-[#E5E7EB]"
+                  filter === chip.key ? "bg-text-primary text-white" : "bg-surface text-text-secondary border border-border"
                 }`}
                 style={filter !== chip.key ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.05)" } : {}}
               >
                 {chip.label}
-                <span className={`text-[10px] ${filter === chip.key ? "text-white/50" : "text-[#9CA3AF]"}`}>
+                <span className={`text-[10px] ${filter === chip.key ? "text-white/50" : "text-text-tertiary"}`}>
                   {chip.count}
                 </span>
               </button>
@@ -601,12 +601,12 @@ function ArchiveTab({ onGoToRead }: { onGoToRead: () => void }) {
       ) : (
         !showSearch && (
           <div className="flex flex-col items-center gap-4 py-16 text-center">
-            <div className="w-16 h-16 rounded-3xl bg-[#F1F5F9] flex items-center justify-center">
-              <span className="material-symbols-outlined text-[30px] text-[#D1D5DB]">menu_book</span>
+            <div className="w-16 h-16 rounded-3xl bg-surface-raised flex items-center justify-center">
+              <span className="material-symbols-outlined text-[30px] text-text-tertiary">menu_book</span>
             </div>
             <div>
-              <p className="font-sans text-[15px] font-semibold text-[#374151] mb-1">Kütüphaneniz boş</p>
-              <p className="font-sans text-[12px] text-[#9CA3AF] max-w-[200px] leading-relaxed mx-auto">
+              <p className="font-sans text-[15px] font-semibold text-text-primary mb-1">Kütüphaneniz boş</p>
+              <p className="font-sans text-[12px] text-text-tertiary max-w-[200px] leading-relaxed mx-auto">
                 Yukarıdan arama yaparak kitap ekleyin ve koleksiyonunuzu oluşturun.
               </p>
             </div>
@@ -624,7 +624,7 @@ function DiscoverGridCard({ item }: { item: DiscoverBookItem }) {
 
   return (
     <div
-      className="relative h-full w-full rounded-2xl overflow-hidden bg-[#F1F5F9] cursor-pointer group border border-white/20"
+      className="relative h-full w-full rounded-2xl overflow-hidden bg-surface-raised cursor-pointer group border border-white/20"
       style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
       onClick={() => setShowReason((v) => !v)}
     >
@@ -636,9 +636,9 @@ function DiscoverGridCard({ item }: { item: DiscoverBookItem }) {
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center gap-1 bg-[#F1F5F9]">
-            <span className="material-symbols-outlined text-[24px] text-[#9CA3AF]">menu_book</span>
-            <span className="font-sans text-[9px] text-[#9CA3AF] line-clamp-3">{item.title}</span>
+          <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center gap-1 bg-surface-raised">
+            <span className="material-symbols-outlined text-[24px] text-text-tertiary">menu_book</span>
+            <span className="font-sans text-[9px] text-text-tertiary line-clamp-3">{item.title}</span>
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity duration-500" />
@@ -718,7 +718,7 @@ function SwipeCard({
       dragConstraints={{ left: 0, right: 0 }}
       style={{ x, rotate, aspectRatio: "2/3", touchAction: "pan-y" }}
       onDragEnd={handleDragEnd}
-      className="relative w-full max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-[#E5E7EB] bg-white shadow-float cursor-grab active:cursor-grabbing select-none"
+      className="relative w-full max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-border bg-white shadow-float cursor-grab active:cursor-grabbing select-none"
     >
       {item.coverUrl ? (
         <img
@@ -728,7 +728,7 @@ function SwipeCard({
           draggable={false}
         />
       ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-[#6B7280] p-6 text-center">
+        <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-text-secondary p-6 text-center">
           <span className="material-symbols-outlined text-[48px]">menu_book</span>
           <span className="font-sans text-lg">{item.title}</span>
         </div>
@@ -749,9 +749,9 @@ function SwipeCard({
       </m.div>
 
       <div className="absolute bottom-0 left-0 w-full p-5 bg-gradient-to-t from-[#111827]/80 via-[#111827]/40 to-transparent">
-        <h3 className="font-sans text-[18px] text-[#111827] leading-tight">{item.title}</h3>
-        <p className="font-sans text-[10px] text-[#6B7280] mt-0.5">{item.author} · {item.year}</p>
-        <p className="font-sans text-[11px] text-[#9CA3AF]/80 mt-2 leading-relaxed line-clamp-3">
+        <h3 className="font-sans text-[18px] text-text-primary leading-tight">{item.title}</h3>
+        <p className="font-sans text-[10px] text-text-secondary mt-0.5">{item.author} · {item.year}</p>
+        <p className="font-sans text-[11px] text-text-tertiary/80 mt-2 leading-relaxed line-clamp-3">
           {item.reason}
         </p>
       </div>
@@ -810,7 +810,7 @@ function DiscoverTab() {
         <button
           onClick={handleDiscover}
           disabled={loading}
-          className="flex items-center gap-2 py-2.5 px-4 bg-white border border-[#E5E7EB] rounded-xl text-[11px] font-sans text-[#111827] uppercase tracking-wider disabled:opacity-50 hover:border-[#111827]/30 transition-colors"
+          className="flex items-center gap-2 py-2.5 px-4 bg-white border border-border rounded-xl text-[11px] font-sans text-text-primary uppercase tracking-wider disabled:opacity-50 hover:border-[#111827]/30 transition-colors"
         >
           {loading ? (
             <>
@@ -826,16 +826,16 @@ function DiscoverTab() {
         </button>
 
         {discoverQueue.length > 0 && (
-          <div className="flex items-center gap-1 p-1 bg-white border border-[#E5E7EB] rounded-xl">
+          <div className="flex items-center gap-1 p-1 bg-white border border-border rounded-xl">
             <button
               onClick={() => setViewMode("grid")}
-              className={`p-1.5 rounded-lg transition-colors ${viewMode === "grid" ? "bg-[#F1F5F9] text-[#111827]" : "text-[#6B7280]"}`}
+              className={`p-1.5 rounded-lg transition-colors ${viewMode === "grid" ? "bg-surface-raised text-text-primary" : "text-text-secondary"}`}
             >
               <span className="material-symbols-outlined text-[18px]">grid_view</span>
             </button>
             <button
               onClick={() => setViewMode("swipe")}
-              className={`p-1.5 rounded-lg transition-colors ${viewMode === "swipe" ? "bg-[#F1F5F9] text-[#111827]" : "text-[#6B7280]"}`}
+              className={`p-1.5 rounded-lg transition-colors ${viewMode === "swipe" ? "bg-surface-raised text-text-primary" : "text-text-secondary"}`}
             >
               <span className="material-symbols-outlined text-[18px]">swipe</span>
             </button>
@@ -852,14 +852,14 @@ function DiscoverTab() {
             exit={{ opacity: 0 }}
             className="flex flex-col gap-5"
           >
-            <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
+            <div className="bg-surface-raised border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
               <m.div
-                className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
+                className="w-14 h-14 rounded-full bg-text-primary/10 border border-[#111827]/20 flex items-center justify-center"
                 animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
                 transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
               >
                 <m.span
-                  className="material-symbols-outlined text-[#111827] text-[24px]"
+                  className="material-symbols-outlined text-text-primary text-[24px]"
                   animate={{ rotate: 360 }}
                   transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
                 >
@@ -867,9 +867,9 @@ function DiscoverTab() {
                 </m.span>
               </m.div>
               <div className="text-center">
-                <p className="font-sans text-[16px] text-[#111827] mb-1">DNA'nı analiz ediyorum…</p>
+                <p className="font-sans text-[16px] text-text-primary mb-1">DNA'nı analiz ediyorum…</p>
                 <m.p
-                  className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
+                  className="font-sans text-[11px] text-text-secondary leading-relaxed"
                   animate={{ opacity: [0.5, 1, 0.5] }}
                   transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
                 >
@@ -884,7 +884,7 @@ function DiscoverTab() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.06 }}
-                  className="rounded-xl overflow-hidden bg-[#F1F5F9] border border-[#E5E7EB]"
+                  className="rounded-xl overflow-hidden bg-surface-raised border border-border"
                 >
                   <div className="aspect-[2/3] bg-[#E5E7EB] animate-pulse" />
                   <div className="p-2 flex flex-col gap-1.5">
@@ -906,10 +906,10 @@ function DiscoverTab() {
 
       {!loading && discoverQueue.length === 0 && !error && (
         <div className="flex flex-col items-center justify-center py-16 gap-4">
-          <span className="material-symbols-outlined text-[48px] text-[#D1D5DB]">library_books</span>
+          <span className="material-symbols-outlined text-[48px] text-text-tertiary">library_books</span>
           <div className="text-center">
-            <p className="font-sans text-[16px] text-[#111827]/60 mb-1">Keşif Motorunu Başlatın</p>
-            <p className="font-sans text-[12px] text-[#6B7280] max-w-[260px] leading-relaxed">
+            <p className="font-sans text-[16px] text-text-primary/60 mb-1">Keşif Motorunu Başlatın</p>
+            <p className="font-sans text-[12px] text-text-secondary max-w-[260px] leading-relaxed">
               {userBookDNA
                 ? "Okuma DNA'nıza göre kişiselleştirilmiş kitap önerileri hazırlanacak."
                 : "Okuduklarınızı puanlayarak DNA profilinizi oluşturabilirsiniz."}
@@ -988,17 +988,17 @@ function DiscoverTab() {
                   </button>
                 </div>
 
-                <p className="font-sans text-[10px] text-[#6B7280]">
+                <p className="font-sans text-[10px] text-text-secondary">
                   {discoverQueue.length} kitap kaldı
                 </p>
               </>
             ) : (
               <div className="flex flex-col items-center py-16 gap-3">
-                <span className="material-symbols-outlined text-[40px] text-[#D1D5DB]">done_all</span>
-                <p className="font-sans text-[12px] text-[#6B7280]">Tüm öneriler değerlendirildi.</p>
+                <span className="material-symbols-outlined text-[40px] text-text-tertiary">done_all</span>
+                <p className="font-sans text-[12px] text-text-secondary">Tüm öneriler değerlendirildi.</p>
                 <button
                   onClick={handleDiscover}
-                  className="text-[#111827] text-[12px] font-sans underline underline-offset-2 mt-1"
+                  className="text-text-primary text-[12px] font-sans underline underline-offset-2 mt-1"
                 >
                   Yeniden keşfet
                 </button>
@@ -1018,26 +1018,26 @@ export default function CuratorBooksView() {
 
   return (
     <div className="flex flex-col px-5 py-6 gap-6 pb-32">
-      <div className="flex items-center gap-1 p-1 bg-white border border-[#E5E7EB] rounded-2xl">
+      <div className="flex items-center gap-1 p-1 bg-white border border-border rounded-2xl">
         <button
           onClick={() => setActiveTab("archive")}
           className={`flex-1 py-2.5 rounded-xl text-[12px] font-sans uppercase tracking-widest transition-colors ${
             activeTab === "archive" || activeTab === "read"
-              ? "bg-[#F1F5F9] text-[#111827]"
-              : "text-[#6B7280] hover:text-[#111827]/60"
+              ? "bg-surface-raised text-text-primary"
+              : "text-text-secondary hover:text-text-primary/60"
           }`}
         >
           Arşiv
           {bookLibrary.length > 0 && (
-            <span className="ml-1.5 text-[9px] text-[#6B7280]">({bookLibrary.filter((b) => b.status !== "completed").length})</span>
+            <span className="ml-1.5 text-[9px] text-text-secondary">({bookLibrary.filter((b) => b.status !== "completed").length})</span>
           )}
         </button>
         <button
           onClick={() => setActiveTab("discover")}
           className={`flex-1 py-2.5 rounded-xl text-[12px] font-sans uppercase tracking-widest transition-colors ${
             activeTab === "discover"
-              ? "bg-[#F1F5F9] text-[#111827]"
-              : "text-[#6B7280] hover:text-[#111827]/60"
+              ? "bg-surface-raised text-text-primary"
+              : "text-text-secondary hover:text-text-primary/60"
           }`}
         >
           Keşfet

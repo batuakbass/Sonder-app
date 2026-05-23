@@ -29,7 +29,7 @@ function ResultCard({ item, onDetail }: { item: ResultItem; onDetail?: (item: Re
 
   return (
     <div
-      className="relative rounded-2xl overflow-hidden cursor-pointer group border border-white/20 bg-[#F1F5F9]"
+      className="relative rounded-2xl overflow-hidden cursor-pointer group border border-white/20 bg-surface-raised"
       style={{ aspectRatio: "2/3", boxShadow: "var(--shadow-card)" }}
       onClick={() => setShowReason((v) => !v)}
     >
@@ -42,7 +42,7 @@ function ResultCard({ item, onDetail }: { item: ResultItem; onDetail?: (item: Re
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center p-2 text-center text-[#9CA3AF] font-sans text-xs">
+          <div className="w-full h-full flex items-center justify-center p-2 text-center text-text-tertiary font-sans text-xs">
             {item.title}
           </div>
         )}
@@ -209,10 +209,10 @@ export default function AIDirectTab({ scope, onDetail }: Props) {
     <div className="flex flex-col gap-5">
       {/* Header */}
       <div className="text-center">
-        <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">
+        <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary">
           AI Önerisi — Son Kapı
         </p>
-        <p className="text-[11px] text-[#6B7280] max-w-[280px] mx-auto mt-1 leading-relaxed">
+        <p className="text-[11px] text-text-secondary max-w-[280px] mx-auto mt-1 leading-relaxed">
           Profilin AI&apos;ya direkt yollanır. Filtre yok, gate yok — sadece derin analiz.
         </p>
       </div>
@@ -220,13 +220,13 @@ export default function AIDirectTab({ scope, onDetail }: Props) {
       {/* Profile summary chips */}
       {profileSummary && (
         <div
-          className="border border-[#E5E7EB] rounded-2xl bg-white p-4"
+          className="border border-border rounded-2xl bg-white p-4"
           style={{ boxShadow: "var(--shadow-card)" }}
         >
-          <p className="font-sans text-[9px] tracking-widest uppercase text-[#9CA3AF] mb-2">
+          <p className="font-sans text-[9px] tracking-widest uppercase text-text-tertiary mb-2">
             Profilinden Derlenenler
           </p>
-          <p className="font-sans text-[11px] text-[#374151]">
+          <p className="font-sans text-[11px] text-text-primary">
             {profileSummary.totalRated} puanlı içerik
             {profileSummary.topThemes.length > 0
               ? ` · ${profileSummary.topThemes.length} tema`
@@ -240,7 +240,7 @@ export default function AIDirectTab({ scope, onDetail }: Props) {
               {profileSummary.topThemes.slice(0, 5).map((theme) => (
                 <span
                   key={theme}
-                  className="px-2 py-0.5 bg-[#F1F5F9] rounded-full text-[9px] text-[#6B7280] font-sans"
+                  className="px-2 py-0.5 bg-surface-raised rounded-full text-[9px] text-text-secondary font-sans"
                 >
                   {theme}
                 </span>
@@ -253,7 +253,7 @@ export default function AIDirectTab({ scope, onDetail }: Props) {
       {/* Prompt textarea */}
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <span className="font-sans text-[10px] tracking-widest uppercase text-[#9CA3AF]">
+          <span className="font-sans text-[10px] tracking-widest uppercase text-text-tertiary">
             Prompt
           </span>
           {promptDirty && (
@@ -276,19 +276,19 @@ export default function AIDirectTab({ scope, onDetail }: Props) {
           }}
           rows={12}
           disabled={profileLoading}
-          className="w-full border border-[#E5E7EB] rounded-2xl px-3.5 py-3 text-[12px] font-sans text-[#111827] bg-white leading-relaxed focus:outline-none focus:border-[#6B7280] [&::-webkit-scrollbar]:hidden disabled:opacity-60 resize-none"
+          className="w-full border border-border rounded-2xl px-3.5 py-3 text-[12px] font-sans text-text-primary bg-white leading-relaxed focus:outline-none focus:border-[#6B7280] [&::-webkit-scrollbar]:hidden disabled:opacity-60 resize-none"
           placeholder={profileLoading ? "Profil yükleniyor..." : "Prompt yüklenemedi."}
         />
-        <p className="text-[9px] text-[#9CA3AF] mt-1">{prompt.length} karakter</p>
+        <p className="text-[9px] text-text-tertiary mt-1">{prompt.length} karakter</p>
       </div>
 
       {/* Deep mode toggle */}
-      <div className="flex items-center justify-between border border-[#E5E7EB] rounded-2xl px-4 py-3 bg-white">
+      <div className="flex items-center justify-between border border-border rounded-2xl px-4 py-3 bg-white">
         <div className="flex flex-col">
-          <span className="font-sans text-[12px] font-medium text-[#111827]">
+          <span className="font-sans text-[12px] font-medium text-text-primary">
             Derin Mod
           </span>
-          <span className="font-sans text-[10px] text-[#6B7280]">
+          <span className="font-sans text-[10px] text-text-secondary">
             {deepMode
               ? "Gemini 2.5 Pro (5 unit · derin analiz)"
               : "Gemini 2.5 Flash (1 unit · hızlı)"}
@@ -297,7 +297,7 @@ export default function AIDirectTab({ scope, onDetail }: Props) {
         <button
           onClick={() => setDeepMode((v) => !v)}
           className={`relative w-11 h-6 rounded-full transition-colors ${
-            deepMode ? "bg-[#D4B886]" : "bg-[#E5E7EB]"
+            deepMode ? "bg-[#D4B886]" : "bg-border"
           }`}
           aria-pressed={deepMode}
           aria-label="Derin mod"
@@ -316,7 +316,7 @@ export default function AIDirectTab({ scope, onDetail }: Props) {
         whileTap={{ scale: 0.97 }}
         onClick={handleSend}
         disabled={loading || prompt.length < 50 || profileLoading}
-        className="w-full py-3 rounded-2xl bg-[#111827] text-white font-sans text-[13px] font-medium disabled:opacity-50 transition-opacity flex items-center justify-center gap-2"
+        className="w-full py-3 rounded-2xl bg-text-primary text-white font-sans text-[13px] font-medium disabled:opacity-50 transition-opacity flex items-center justify-center gap-2"
       >
         {loading ? (
           <>
@@ -343,7 +343,7 @@ export default function AIDirectTab({ scope, onDetail }: Props) {
       {/* Results */}
       {results.length > 0 && (
         <div>
-          <p className="font-sans text-[10px] tracking-widest uppercase text-[#9CA3AF] mb-3">
+          <p className="font-sans text-[10px] tracking-widest uppercase text-text-tertiary mb-3">
             {results.length} öneri
           </p>
           <div className="grid grid-cols-2 gap-3">

@@ -10,7 +10,7 @@ import LetterboxdImportModal from "@/components/LetterboxdImportModal";
 import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
 import KeywordsTab from "./KeywordsTab";
 import AIDirectTab from "./AIDirectTab";
-import FilmDetailSheet, { DetailItem } from "@/components/FilmDetailSheet";
+import { useRouter } from "next/navigation";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -88,7 +88,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
-      className="flex flex-col gap-3 bg-white border border-[#E5E7EB] rounded-2xl p-4 shadow-float"
+      className="flex flex-col gap-3 bg-white border border-border rounded-2xl p-4 shadow-float"
       style={{ boxShadow: "var(--shadow-float)" }}
     >
       <form onSubmit={handleSearch} className="flex gap-2">
@@ -98,19 +98,19 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Film adı yazın (İngilizce daha iyi sonuç verir)"
           autoFocus
-          className="flex-1 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl px-3 py-2.5 text-[13px] font-sans text-[#111827] focus:outline-none placeholder:text-[#9CA3AF]"
+          className="flex-1 bg-bg border border-border rounded-xl px-3 py-2.5 text-[13px] font-sans text-text-primary focus:outline-none placeholder:text-text-tertiary"
         />
         <button
           type="submit"
           disabled={loading || !query.trim()}
-          className="bg-[#111827] text-white px-4 rounded-xl text-[20px] disabled:opacity-40 flex items-center justify-center"
+          className="bg-text-primary text-white px-4 rounded-xl text-[20px] disabled:opacity-40 flex items-center justify-center"
         >
           <span className="material-symbols-outlined">search</span>
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="text-[#6B7280] p-2"
+          className="text-text-secondary p-2"
         >
           <span className="material-symbols-outlined text-[20px]">close</span>
         </button>
@@ -118,35 +118,35 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 
       <div className="max-h-64 overflow-y-auto flex flex-col gap-2 mt-1">
         {loading && (
-          <div className="text-[#6B7280] text-center text-xs py-4">TMDB aranıyor...</div>
+          <div className="text-text-secondary text-center text-xs py-4">TMDB aranıyor...</div>
         )}
         {!loading &&
           results.map((r: any) => (
             <div
               key={r.id}
               onClick={() => handleAdd(r)}
-              className="flex items-center gap-3 p-2 hover:bg-[#F8F9FA] rounded-xl cursor-pointer border border-transparent hover:border-[#E5E7EB] transition-colors"
+              className="flex items-center gap-3 p-2 hover:bg-bg rounded-xl cursor-pointer border border-transparent hover:border-border transition-colors"
             >
               {r.poster_path ? (
                 <img
                   src={`https://image.tmdb.org/t/p/w92${r.poster_path}`}
                   alt={r.title}
-                  className="w-12 h-16 object-cover rounded-md bg-[#F1F5F9]"
+                  className="w-12 h-16 object-cover rounded-md bg-surface-raised"
                 />
               ) : (
-                <div className="w-12 h-16 rounded-md bg-[#F1F5F9] flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[16px] text-[#9CA3AF]">movie</span>
+                <div className="w-12 h-16 rounded-md bg-surface-raised flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[16px] text-text-tertiary">movie</span>
                 </div>
               )}
               <div className="flex flex-col flex-1 min-w-0">
-                <span className="font-sans text-[14px] font-medium text-[#111827] line-clamp-1">{r.title}</span>
-                <span className="font-sans text-[10px] text-[#6B7280]">{r.release_date?.split("-")[0]}</span>
+                <span className="font-sans text-[14px] font-medium text-text-primary line-clamp-1">{r.title}</span>
+                <span className="font-sans text-[10px] text-text-secondary">{r.release_date?.split("-")[0]}</span>
               </div>
-              <span className="material-symbols-outlined text-[#9CA3AF] text-[18px] shrink-0">add_circle</span>
+              <span className="material-symbols-outlined text-text-tertiary text-[18px] shrink-0">add_circle</span>
             </div>
           ))}
         {!loading && results.length === 0 && query && (
-          <div className="text-center text-xs text-[#6B7280] py-2">Sonuç bulunamadı.</div>
+          <div className="text-center text-xs text-text-secondary py-2">Sonuç bulunamadı.</div>
         )}
       </div>
     </m.div>
@@ -174,7 +174,7 @@ function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: Movi
       whileHover={{ scale: 1.02, y: -2 }}
       whileTap={{ scale: 0.98 }}
       transition={{ type: "spring", stiffness: 320, damping: 24 }}
-      className="relative h-full w-full rounded-2xl overflow-hidden bg-[#F1F5F9] cursor-pointer group border border-white/20"
+      className="relative h-full w-full rounded-2xl overflow-hidden bg-surface-raised cursor-pointer group border border-white/20"
       style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
       onClick={() => setExpanded((v) => !v)}
     >
@@ -186,7 +186,7 @@ function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: Movi
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center p-2 text-center text-[#9CA3AF] font-sans text-xs bg-[#F1F5F9]">
+          <div className="w-full h-full flex items-center justify-center p-2 text-center text-text-tertiary font-sans text-xs bg-surface-raised">
             {item.title}
           </div>
         )}
@@ -350,27 +350,16 @@ function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item
 
   const renderGrid = (list: MovieItem[], emptyMsg: string) => {
     if (list.length === 0) {
-      return <div className="text-[#6B7280] text-xs py-4 px-1">{emptyMsg}</div>;
+      return <div className="text-text-secondary text-xs py-4 px-1">{emptyMsg}</div>;
     }
-    
-    const masonryItems = list.map(item => ({
-      id: item.id,
-      img: item.posterUrl || "",
-      height: item.title.length % 2 === 0 ? 350 : 280,
-      title: item.title,
-      originalItem: item
-    }));
-
     return (
-      <MasonryGallery
-        items={masonryItems}
-        animateFrom="bottom"
-        blurToFocus={true}
-        stagger={0.08}
-        scaleOnHover={false}
-        colorShiftOnHover={false}
-        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} onDetail={onDetail} />}
-      />
+      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
+        {list.map((item) => (
+          <div key={item.id} className="aspect-[2/3]">
+            <MovieCard item={item} onDetail={onDetail} />
+          </div>
+        ))}
+      </div>
     );
   };
 
@@ -378,18 +367,18 @@ function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item
     <div className="flex flex-col gap-6">
       <button
         onClick={onBack}
-        className="flex items-center gap-1 text-[#6B7280] hover:text-[#111827] transition-colors w-fit"
+        className="flex items-center gap-1 text-text-secondary hover:text-text-primary transition-colors w-fit"
       >
         <span className="material-symbols-outlined text-[16px]">arrow_back</span>
         <span className="font-sans text-[10px] uppercase tracking-widest">Arşive Dön</span>
       </button>
 
       {userMovieDNA ? (
-        <div className="flex flex-col items-center gap-3 py-6 border border-[#E5E7EB] rounded-2xl bg-white relative overflow-hidden" style={{ boxShadow: "var(--shadow-card)" }}>
-          <span className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">
+        <div className="flex flex-col items-center gap-3 py-6 border border-border rounded-2xl bg-white relative overflow-hidden" style={{ boxShadow: "var(--shadow-card)" }}>
+          <span className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary">
             Kişisel Seyir Profili
           </span>
-          <p className="text-[11px] text-[#6B7280] max-w-[240px] text-center leading-relaxed">
+          <p className="text-[11px] text-text-secondary max-w-[240px] text-center leading-relaxed">
             İzlediğiniz {completed.length} filmin ortalama analizlerinden oluşturulan sinema DNA'nız.
           </p>
           <div className="mt-2">
@@ -399,7 +388,7 @@ function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item
             {[...(userMovieDNA.atmosphere || []), ...(userMovieDNA.themes || [])].map((tag) => (
               <span
                 key={tag}
-                className="px-2 py-0.5 rounded-full border border-[#E5E7EB] bg-[#F8F9FA] text-[#374151] text-[9px] font-sans"
+                className="px-2 py-0.5 rounded-full border border-border bg-bg text-text-primary text-[9px] font-sans"
               >
                 {tag}
               </span>
@@ -407,17 +396,17 @@ function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item
           </div>
         </div>
       ) : (
-        <div className="text-center py-8 border border-[#E5E7EB] rounded-2xl bg-white" style={{ boxShadow: "var(--shadow-card)" }}>
-          <p className="text-[#6B7280] text-[11px] px-6 leading-relaxed">
+        <div className="text-center py-8 border border-border rounded-2xl bg-white" style={{ boxShadow: "var(--shadow-card)" }}>
+          <p className="text-text-secondary text-[11px] px-6 leading-relaxed">
             Kişisel seyir profilinizin (DNA) oluşması için en az bir filme 8+ puan vermeli ve o filmi analiz etmelisiniz.
           </p>
         </div>
       )}
 
       <section>
-        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF] border-b border-[#E5E7EB] pb-2 mb-4 flex justify-between">
+        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary border-b border-border pb-2 mb-4 flex justify-between">
           <span>İzlenenler ({completed.length})</span>
-          <span className="text-[#D1D5DB]">Sıra: Puan</span>
+          <span className="text-text-tertiary">Sıra: Puan</span>
         </h3>
         {renderGrid(completed, "Henüz izlediğiniz bir film yok.")}
       </section>
@@ -425,8 +414,77 @@ function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item
   );
 }
 
+// ─── Listede (bekleyen + izleniyor) sekmesi ──────────────────────────────────
+function ListedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item: MovieItem) => void }) {
+  const { movieLibrary } = useMovieStore();
+  const [chip, setChip] = useState<"all" | "in_progress" | "backlog">("all");
+
+  const inProgress = movieLibrary.filter((m) => m.status === "in_progress");
+  const backlog = movieLibrary.filter((m) => m.status === "backlog");
+  const all = [...inProgress, ...backlog];
+
+  const visible = chip === "all" ? all : chip === "in_progress" ? inProgress : backlog;
+
+  const renderGrid = (list: MovieItem[], emptyMsg: string) => {
+    if (list.length === 0) {
+      return <div className="text-text-secondary text-xs py-4 px-1">{emptyMsg}</div>;
+    }
+    return (
+      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
+        {list.map((item) => (
+          <div key={item.id} className="aspect-[2/3]">
+            <MovieCard item={item} onDetail={onDetail} />
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <button
+        onClick={onBack}
+        className="flex items-center gap-1 text-text-secondary hover:text-text-primary transition-colors w-fit"
+      >
+        <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+        <span className="font-sans text-[10px] uppercase tracking-widest">Arşive Dön</span>
+      </button>
+
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { key: "all" as const, label: "Tümü", count: all.length },
+            { key: "in_progress" as const, label: "İzleniyor", count: inProgress.length },
+            { key: "backlog" as const, label: "Bekliyor", count: backlog.length },
+          ] as const
+        ).map((c) => (
+          <button
+            key={c.key}
+            onClick={() => setChip(c.key)}
+            className={`px-3 py-1.5 rounded-full text-[11px] font-sans transition-colors border ${
+              chip === c.key
+                ? "bg-text-primary text-text-inverse border-text-primary"
+                : "bg-surface text-text-secondary border-border hover:text-text-primary"
+            }`}
+          >
+            {c.label} <span className="opacity-60 ml-1">{c.count}</span>
+          </button>
+        ))}
+      </div>
+
+      <section>
+        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary border-b border-border pb-2 mb-4 flex justify-between">
+          <span>Listede ({visible.length})</span>
+          <span className="text-text-tertiary">Sıra: Eklenme</span>
+        </h3>
+        {renderGrid(visible, "Listende film yok.")}
+      </section>
+    </div>
+  );
+}
+
 // ─── Arşiv sekmesi ───────────────────────────────────────────────────────────
-function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () => void; onImport: () => void; onDetail?: (item: MovieItem) => void }) {
+function ArchiveTab({ onGoToWatched, onGoToListed, onImport, onDetail }: { onGoToWatched: () => void; onGoToListed: () => void; onImport: () => void; onDetail?: (item: MovieItem) => void }) {
   const { movieLibrary } = useMovieStore();
   const [showSearch, setShowSearch] = useState(false);
   const [filter, setFilter] = useState<"all" | "in_progress" | "backlog">("all");
@@ -445,30 +503,21 @@ function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () =
     if (list.length === 0) {
       return (
         <div className="flex flex-col items-center gap-3 py-10">
-          <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] flex items-center justify-center">
-            <span className="material-symbols-outlined text-[22px] text-[#D1D5DB]">movie</span>
+          <div className="w-12 h-12 rounded-2xl bg-surface-raised flex items-center justify-center">
+            <span className="material-symbols-outlined text-[22px] text-text-tertiary">movie</span>
           </div>
-          <p className="text-[#9CA3AF] text-[12px]">Bu bölümde henüz film yok.</p>
+          <p className="text-text-tertiary text-[12px]">Bu bölümde henüz film yok.</p>
         </div>
       );
     }
-    const masonryItems = list.map((item, index) => ({
-      id: item.id,
-      img: item.posterUrl || "",
-      height: index % 3 === 0 ? 350 : index % 2 === 0 ? 400 : 250,
-      title: item.title,
-      originalItem: item,
-    }));
     return (
-      <MasonryGallery
-        items={masonryItems}
-        animateFrom="bottom"
-        blurToFocus={true}
-        stagger={0.08}
-        scaleOnHover={false}
-        colorShiftOnHover={false}
-        renderItem={(mItem) => <MovieCard item={mItem.originalItem as MovieItem} onDetail={onDetail} />}
-      />
+      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
+        {list.map((item) => (
+          <div key={item.id} className="aspect-[2/3]">
+            <MovieCard item={item} onDetail={onDetail} />
+          </div>
+        ))}
+      </div>
     );
   };
 
@@ -478,25 +527,26 @@ function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () =
       <div className="grid grid-cols-3 gap-2">
         <button
           onClick={onGoToWatched}
-          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl hover:bg-[#F8F9FA] transition-colors"
+          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl hover:bg-bg transition-colors"
           style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
         >
-          <span className="font-sans text-[20px] font-semibold text-[#111827]">{completed.length}</span>
-          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#9CA3AF]">İzlendi</span>
+          <span className="font-sans text-[20px] font-semibold text-text-primary">{completed.length}</span>
+          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-text-tertiary">İzlendi</span>
+        </button>
+        <button
+          onClick={onGoToListed}
+          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl hover:bg-bg transition-colors"
+          style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
+        >
+          <span className="font-sans text-[20px] font-semibold text-text-primary">{inProgress.length + backlog.length}</span>
+          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-text-tertiary">Listede</span>
         </button>
         <div
           className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl"
           style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
         >
-          <span className="font-sans text-[20px] font-semibold text-[#111827]">{inProgress.length + backlog.length}</span>
-          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#9CA3AF]">Listede</span>
-        </div>
-        <div
-          className="flex flex-col items-center gap-0.5 py-3.5 bg-white rounded-2xl"
-          style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.08)" }}
-        >
-          <span className="font-sans text-[20px] font-semibold text-[#111827]">{dnaCount}</span>
-          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#9CA3AF]">DNA</span>
+          <span className="font-sans text-[20px] font-semibold text-text-primary">{dnaCount}</span>
+          <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-text-tertiary">DNA</span>
         </div>
       </div>
 
@@ -504,10 +554,10 @@ function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () =
       {completed.length > 0 && (
         <section>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">Son İzlenenler</h2>
+            <h2 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary">Son İzlenenler</h2>
             <button
               onClick={onGoToWatched}
-              className="flex items-center gap-0.5 text-[10px] font-sans text-[#6B7280] hover:text-[#111827] transition-colors"
+              className="flex items-center gap-0.5 text-[10px] font-sans text-text-secondary hover:text-text-primary transition-colors"
             >
               Tümü <span className="material-symbols-outlined text-[13px]">arrow_forward_ios</span>
             </button>
@@ -520,13 +570,13 @@ function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () =
                 className="flex-shrink-0 w-[84px] flex flex-col gap-1 text-left cursor-pointer group"
               >
                 <div
-                  className="relative w-[84px] h-[124px] rounded-xl overflow-hidden bg-[#F1F5F9] transition-transform duration-300 group-hover:scale-[1.03]"
+                  className="relative w-[84px] h-[124px] rounded-xl overflow-hidden bg-surface-raised transition-transform duration-300 group-hover:scale-[1.03]"
                   style={{ boxShadow: "0 4px 14px -4px oklch(0% 0 0 / 0.15)" }}
                 >
                   {item.posterUrl ? (
                     <img src={item.posterUrl} alt={item.title} className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center p-2 text-center text-[#9CA3AF] text-[9px]">
+                    <div className="w-full h-full flex items-center justify-center p-2 text-center text-text-tertiary text-[9px]">
                       {item.title}
                     </div>
                   )}
@@ -541,8 +591,8 @@ function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () =
                     </div>
                   )}
                 </div>
-                <p className="font-sans text-[10px] text-[#374151] font-medium line-clamp-1 leading-tight group-hover:text-[#111827] transition-colors">{item.title}</p>
-                <p className="font-sans text-[9px] text-[#9CA3AF]">{item.year}</p>
+                <p className="font-sans text-[10px] text-text-primary font-medium line-clamp-1 leading-tight group-hover:text-text-primary transition-colors">{item.title}</p>
+                <p className="font-sans text-[9px] text-text-tertiary">{item.year}</p>
               </button>
             ))}
           </div>
@@ -559,7 +609,7 @@ function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () =
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowSearch(true)}
-              className="flex-1 py-3 rounded-2xl bg-white flex items-center gap-3 px-4 text-[#9CA3AF] hover:text-[#6B7280] transition-colors"
+              className="flex-1 py-3 rounded-2xl bg-white flex items-center gap-3 px-4 text-text-tertiary hover:text-text-secondary transition-colors"
               style={{ boxShadow: "0 2px 12px -4px oklch(0% 0 0 / 0.07)" }}
             >
               <span className="material-symbols-outlined text-[18px]">search</span>
@@ -599,12 +649,12 @@ function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () =
                 key={chip.key}
                 onClick={() => setFilter(chip.key)}
                 className={`flex-shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-sans transition-all ${
-                  filter === chip.key ? "bg-[#111827] text-white" : "bg-white text-[#6B7280] border border-[#E5E7EB]"
+                  filter === chip.key ? "bg-text-primary text-white" : "bg-white text-text-secondary border border-border"
                 }`}
                 style={filter !== chip.key ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.05)" } : {}}
               >
                 {chip.label}
-                <span className={`text-[10px] ${filter === chip.key ? "text-white/50" : "text-[#9CA3AF]"}`}>
+                <span className={`text-[10px] ${filter === chip.key ? "text-white/50" : "text-text-tertiary"}`}>
                   {chip.count}
                 </span>
               </button>
@@ -615,12 +665,12 @@ function ArchiveTab({ onGoToWatched, onImport, onDetail }: { onGoToWatched: () =
       ) : (
         !showSearch && (
           <div className="flex flex-col items-center gap-4 py-12 text-center">
-            <div className="w-16 h-16 rounded-3xl bg-[#F1F5F9] flex items-center justify-center">
-              <span className="material-symbols-outlined text-[30px] text-[#D1D5DB]">movie</span>
+            <div className="w-16 h-16 rounded-3xl bg-surface-raised flex items-center justify-center">
+              <span className="material-symbols-outlined text-[30px] text-text-tertiary">movie</span>
             </div>
             <div>
-              <p className="font-sans text-[15px] font-semibold text-[#374151] mb-1">Kütüphaneniz boş</p>
-              <p className="font-sans text-[12px] text-[#9CA3AF] max-w-[200px] leading-relaxed mx-auto">
+              <p className="font-sans text-[15px] font-semibold text-text-primary mb-1">Kütüphaneniz boş</p>
+              <p className="font-sans text-[12px] text-text-tertiary max-w-[200px] leading-relaxed mx-auto">
                 Yukarıdan arama yaparak ekleyin ya da Letterboxd geçmişinizi aktarın.
               </p>
             </div>
@@ -648,7 +698,7 @@ function DiscoverGridCard({ item, onInfo }: { item: DiscoverMovieItem; onInfo?: 
 
   return (
     <div
-      className="relative h-full w-full rounded-2xl overflow-hidden bg-[#F1F5F9] cursor-pointer group border border-white/20"
+      className="relative h-full w-full rounded-2xl overflow-hidden bg-surface-raised cursor-pointer group border border-white/20"
       style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
       onClick={() => setShowReason((v) => !v)}
     >
@@ -660,7 +710,7 @@ function DiscoverGridCard({ item, onInfo }: { item: DiscoverMovieItem; onInfo?: 
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center p-2 text-center text-[#9CA3AF] font-sans text-xs bg-[#F1F5F9]">
+          <div className="w-full h-full flex items-center justify-center p-2 text-center text-text-tertiary font-sans text-xs bg-surface-raised">
             {item.title}
           </div>
         )}
@@ -774,7 +824,7 @@ function SwipeCard({
       //  - dragDirectionLock: drag başlatıldığında sadece tek eksende kilitlenir
       style={{ x, rotate, aspectRatio: "2/3", maxHeight: "55vh", touchAction: "pan-y", boxShadow: "var(--shadow-float)" }}
       onDragEnd={handleDragEnd}
-      className="relative w-auto max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-[#E5E7EB] bg-white cursor-grab active:cursor-grabbing select-none"
+      className="relative w-auto max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-border bg-white cursor-grab active:cursor-grabbing select-none"
     >
       {item.posterUrl ? (
         <img
@@ -784,7 +834,7 @@ function SwipeCard({
           draggable={false}
         />
       ) : (
-        <div className="w-full h-full flex items-center justify-center text-[#9CA3AF] font-sans text-lg p-6 text-center bg-[#F1F5F9]">
+        <div className="w-full h-full flex items-center justify-center text-text-tertiary font-sans text-lg p-6 text-center bg-surface-raised">
           {item.title}
         </div>
       )}
@@ -901,7 +951,7 @@ function DiscoverTab() {
               key={g}
               onClick={() => setSelectedGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g])}
               className={`px-3 py-1 rounded-full text-xs whitespace-nowrap transition ${
-                selectedGenres.includes(g) ? "bg-[#111827] text-white" : "bg-[#F1F5F9] text-[#6B7280] hover:bg-[#E5E7EB]"
+                selectedGenres.includes(g) ? "bg-text-primary text-white" : "bg-surface-raised text-text-secondary hover:bg-border"
               }`}
               aria-pressed={selectedGenres.includes(g)}
             >
@@ -914,7 +964,7 @@ function DiscoverTab() {
           <select
             value={sortMode}
             onChange={e => setSortMode(e.target.value as typeof sortMode)}
-            className="bg-white border border-[#E5E7EB] text-[#111827] text-xs rounded-lg px-3 py-1.5"
+            className="bg-white border border-border text-text-primary text-xs rounded-lg px-3 py-1.5"
             aria-label="Siralama"
           >
             <option value="ai">AI Puani</option>
@@ -925,7 +975,7 @@ function DiscoverTab() {
           </select>
           {/* Algoritma Pulse */}
           {healthStatus && (
-            <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF]" title="Veri kaynaklari durumu">
+            <div className="flex items-center gap-1.5 text-xs text-text-tertiary" title="Veri kaynaklari durumu">
               {Object.entries(healthStatus).slice(0, 7).map(([src, state]) => (
                 <span
                   key={src}
@@ -948,7 +998,7 @@ function DiscoverTab() {
         <button
           onClick={handleDiscover}
           disabled={loading}
-          className="flex items-center gap-2 py-2.5 px-4 bg-white border border-[#E5E7EB] rounded-xl text-[11px] font-sans text-[#111827] uppercase tracking-wider disabled:opacity-50 hover:border-[#9CA3AF]/40 transition-colors"
+          className="flex items-center gap-2 py-2.5 px-4 bg-white border border-border rounded-xl text-[11px] font-sans text-text-primary uppercase tracking-wider disabled:opacity-50 hover:border-[#9CA3AF]/40 transition-colors"
           style={{ boxShadow: "var(--shadow-card)" }}
         >
           {loading ? (
@@ -965,17 +1015,17 @@ function DiscoverTab() {
         </button>
 
         {discoverQueue.length > 0 && (
-          <div className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-xl">
+          <div className="flex items-center gap-1 p-1 bg-surface-raised rounded-xl">
             <button
               onClick={() => setViewMode("grid")}
-              className={`p-1.5 rounded-lg transition-colors ${viewMode === "grid" ? "bg-white text-[#111827]" : "text-[#9CA3AF]"}`}
+              className={`p-1.5 rounded-lg transition-colors ${viewMode === "grid" ? "bg-white text-text-primary" : "text-text-tertiary"}`}
               style={viewMode === "grid" ? { boxShadow: "0 1px 3px oklch(0% 0 0 / 0.06)" } : {}}
             >
               <span className="material-symbols-outlined text-[18px]">grid_view</span>
             </button>
             <button
               onClick={() => setViewMode("swipe")}
-              className={`p-1.5 rounded-lg transition-colors ${viewMode === "swipe" ? "bg-white text-[#111827]" : "text-[#9CA3AF]"}`}
+              className={`p-1.5 rounded-lg transition-colors ${viewMode === "swipe" ? "bg-white text-text-primary" : "text-text-tertiary"}`}
               style={viewMode === "swipe" ? { boxShadow: "0 1px 3px oklch(0% 0 0 / 0.06)" } : {}}
             >
               <span className="material-symbols-outlined text-[18px]">swipe</span>
@@ -993,14 +1043,14 @@ function DiscoverTab() {
             exit={{ opacity: 0 }}
             className="flex flex-col gap-5"
           >
-            <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
+            <div className="bg-surface-raised border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
               <m.div
-                className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
+                className="w-14 h-14 rounded-full bg-text-primary/10 border border-[#111827]/20 flex items-center justify-center"
                 animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
                 transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
               >
                 <m.span
-                  className="material-symbols-outlined text-[#111827] text-[24px]"
+                  className="material-symbols-outlined text-text-primary text-[24px]"
                   animate={{ rotate: 360 }}
                   transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
                 >
@@ -1008,9 +1058,9 @@ function DiscoverTab() {
                 </m.span>
               </m.div>
               <div className="text-center">
-                <p className="font-sans text-[16px] text-[#111827] mb-1">DNA'nı analiz ediyorum…</p>
+                <p className="font-sans text-[16px] text-text-primary mb-1">DNA'nı analiz ediyorum…</p>
                 <m.p
-                  className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
+                  className="font-sans text-[11px] text-text-secondary leading-relaxed"
                   animate={{ opacity: [0.5, 1, 0.5] }}
                   transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
                 >
@@ -1025,12 +1075,12 @@ function DiscoverTab() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.08 }}
-                  className="rounded-2xl overflow-hidden bg-[#F1F5F9] border border-[#E5E7EB]"
+                  className="rounded-2xl overflow-hidden bg-surface-raised border border-border"
                 >
-                  <div className="aspect-[2/3] bg-[#E5E7EB] animate-pulse" />
+                  <div className="aspect-[2/3] bg-border animate-pulse" />
                   <div className="p-3 flex flex-col gap-2">
-                    <div className="h-3 bg-[#E5E7EB] rounded animate-pulse w-4/5" />
-                    <div className="h-2.5 bg-[#E5E7EB] rounded animate-pulse w-2/5" />
+                    <div className="h-3 bg-border rounded animate-pulse w-4/5" />
+                    <div className="h-2.5 bg-border rounded animate-pulse w-2/5" />
                   </div>
                 </m.div>
               ))}
@@ -1049,10 +1099,10 @@ function DiscoverTab() {
       {/* Empty state */}
       {!loading && discoverQueue.length === 0 && !error && (
         <div className="flex flex-col items-center justify-center py-16 gap-4">
-          <span className="material-symbols-outlined text-[48px] text-[#D1D5DB]">movie_filter</span>
+          <span className="material-symbols-outlined text-[48px] text-text-tertiary">movie_filter</span>
           <div className="text-center">
-            <p className="font-sans text-[16px] font-semibold text-[#374151] mb-1">Keşif Motorunu Başlatın</p>
-            <p className="font-sans text-[12px] text-[#6B7280] max-w-[260px] leading-relaxed">
+            <p className="font-sans text-[16px] font-semibold text-text-primary mb-1">Keşif Motorunu Başlatın</p>
+            <p className="font-sans text-[12px] text-text-secondary max-w-[260px] leading-relaxed">
               {userMovieDNA
                 ? "Film DNA'nıza göre kişiselleştirilmiş öneriler hazırlanacak."
                 : "İzlediklerinizi puanlayarak DNA profilinizi oluşturabilirsiniz."}
@@ -1154,17 +1204,17 @@ function DiscoverTab() {
                   </button>
                 </div>
 
-                <p className="font-sans text-[10px] text-[#9CA3AF]">
+                <p className="font-sans text-[10px] text-text-tertiary">
                   {discoverQueue.length} film kaldı
                 </p>
               </>
             ) : (
               <div className="flex flex-col items-center py-16 gap-3">
-                <span className="material-symbols-outlined text-[40px] text-[#D1D5DB]">done_all</span>
-                <p className="font-sans text-[12px] text-[#6B7280]">Tüm öneriler değerlendirildi.</p>
+                <span className="material-symbols-outlined text-[40px] text-text-tertiary">done_all</span>
+                <p className="font-sans text-[12px] text-text-secondary">Tüm öneriler değerlendirildi.</p>
                 <button
                   onClick={handleDiscover}
-                  className="text-[#111827] text-[12px] font-sans underline underline-offset-2 mt-1"
+                  className="text-text-primary text-[12px] font-sans underline underline-offset-2 mt-1"
                 >
                   Yeniden keşfet
                 </button>
@@ -1187,54 +1237,42 @@ function DiscoverTab() {
 
 // ─── Ana bileşen ──────────────────────────────────────────────────────────────
 export default function CuratorMoviesView() {
-  const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "keywords" | "ai">("archive");
+  const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "listed" | "keywords" | "ai">("archive");
   const [showImportModal, setShowImportModal] = useState(false);
-  const [detailSheet, setDetailSheet] = useState<{
-    open: boolean;
-    item: DetailItem | null;
-  }>({ open: false, item: null });
+  const router = useRouter();
   const { movieLibrary } = useMovieStore();
 
   const handleOpenDetail = (item: MovieItem) => {
-    setDetailSheet({
-      open: true,
-      item: {
-        tmdbId: item.tmdbId,
-        title: item.title,
-        posterUrl: item.posterUrl,
-        year: item.year,
-        overview: item.overview,
-      },
-    });
+    router.push(`/movies/${item.tmdbId}`);
   };
 
   return (
     <>
     <div className="flex flex-col px-5 py-6 gap-6 pb-32">
       {/* iOS segmented tab switcher — 2 rows for 5 tabs */}
-      <div className="flex flex-col gap-1 p-1 bg-[#F1F5F9] rounded-2xl">
+      <div className="flex flex-col gap-1 p-1 bg-surface-raised rounded-2xl">
         {/* Row 1: Arşiv · Keşfet · Anahtar Kelimeler */}
         <div className="flex items-center gap-1">
           <button
             onClick={() => setActiveTab("archive")}
             className={`flex-1 py-2 rounded-xl text-[11px] font-sans font-medium transition-all duration-200 ${
-              activeTab === "archive" || activeTab === "watched"
-                ? "bg-white text-[#111827]"
-                : "text-[#6B7280]"
+              activeTab === "archive" || activeTab === "watched" || activeTab === "listed"
+                ? "bg-white text-text-primary"
+                : "text-text-secondary"
             }`}
-            style={activeTab === "archive" || activeTab === "watched" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.08)" } : {}}
+            style={activeTab === "archive" || activeTab === "watched" || activeTab === "listed" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.08)" } : {}}
           >
             Arşiv
             {movieLibrary.length > 0 && (
-              <span className="ml-1 text-[9px] text-[#9CA3AF]">({movieLibrary.filter(m => m.status !== "completed").length})</span>
+              <span className="ml-1 text-[9px] text-text-tertiary">({movieLibrary.filter(m => m.status !== "completed").length})</span>
             )}
           </button>
           <button
             onClick={() => setActiveTab("discover")}
             className={`flex-1 py-2 rounded-xl text-[11px] font-sans font-medium transition-all duration-200 ${
               activeTab === "discover"
-                ? "bg-white text-[#111827]"
-                : "text-[#6B7280]"
+                ? "bg-white text-text-primary"
+                : "text-text-secondary"
             }`}
             style={activeTab === "discover" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.08)" } : {}}
           >
@@ -1244,8 +1282,8 @@ export default function CuratorMoviesView() {
             onClick={() => setActiveTab("keywords")}
             className={`flex-1 py-2 rounded-xl text-[11px] font-sans font-medium transition-all duration-200 ${
               activeTab === "keywords"
-                ? "bg-white text-[#111827]"
-                : "text-[#6B7280]"
+                ? "bg-white text-text-primary"
+                : "text-text-secondary"
             }`}
             style={activeTab === "keywords" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.08)" } : {}}
           >
@@ -1257,8 +1295,8 @@ export default function CuratorMoviesView() {
           onClick={() => setActiveTab("ai")}
           className={`w-full py-2 rounded-xl text-[11px] font-sans font-medium transition-all duration-200 flex items-center justify-center gap-1.5 ${
             activeTab === "ai"
-              ? "bg-[#111827] text-white"
-              : "text-[#6B7280] hover:text-[#111827]"
+              ? "bg-text-primary text-white"
+              : "text-text-secondary hover:text-text-primary"
           }`}
           style={activeTab === "ai" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.12)" } : {}}
         >
@@ -1277,7 +1315,7 @@ export default function CuratorMoviesView() {
             exit={{ opacity: 0, x: 12 }}
             transition={{ duration: 0.2 }}
           >
-            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} onImport={() => setShowImportModal(true)} onDetail={handleOpenDetail} />
+            <ArchiveTab onGoToWatched={() => setActiveTab("watched")} onGoToListed={() => setActiveTab("listed")} onImport={() => setShowImportModal(true)} onDetail={handleOpenDetail} />
           </m.div>
         ) : activeTab === "watched" ? (
           <m.div
@@ -1288,6 +1326,16 @@ export default function CuratorMoviesView() {
             transition={{ duration: 0.2 }}
           >
             <WatchedTab onBack={() => setActiveTab("archive")} onDetail={handleOpenDetail} />
+          </m.div>
+        ) : activeTab === "listed" ? (
+          <m.div
+            key="listed"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <ListedTab onBack={() => setActiveTab("archive")} onDetail={handleOpenDetail} />
           </m.div>
         ) : activeTab === "discover" ? (
           <m.div
@@ -1338,13 +1386,6 @@ export default function CuratorMoviesView() {
         <LetterboxdImportModal onClose={() => setShowImportModal(false)} />
       )}
     </AnimatePresence>
-
-    <FilmDetailSheet
-      open={detailSheet.open}
-      onClose={() => setDetailSheet({ open: false, item: null })}
-      scope="movies"
-      initial={detailSheet.item}
-    />
     </>
   );
 }

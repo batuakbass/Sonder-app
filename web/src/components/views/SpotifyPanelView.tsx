@@ -7,6 +7,7 @@ import { useSpotifySession } from "@/hooks/useSpotifySession";
 import { useSpotifyNowPlaying, type PlaybackError } from "@/hooks/useSpotifyNowPlaying";
 import MusicTrackCard from "@/components/MusicTrackCard";
 import MasonryGallery from "@/components/MasonryGallery";
+import AddToPlaylistSheet from "@/components/AddToPlaylistSheet";
 import {
   ScalesMixer,
   Disc,
@@ -55,11 +56,61 @@ export default function SpotifyPanelView() {
     setRecommendationError,
     listenHistory,
     trackLibrary,
+    musicCollection,
+    addToCollection,
+    removeFromCollection,
   } = useMusicStore();
   const currentRecommendations = recommendationsByContext["spotify-panel"];
 
   const { spotifyConnected, connect } = useSpotifySession();
   const np = useSpotifyNowPlaying(spotifyConnected);
+
+  // --- Currently Playing Actions ---
+  const [showNowPlayingPlaylistSheet, setShowNowPlayingPlaylistSheet] = useState(false);
+
+  const isNowPlayingLiked = useMemo(() => {
+    if (!np.nowPlaying) return false;
+    return musicCollection.some(
+      (t) =>
+        (t.spotifyId && t.spotifyId === np.nowPlaying?.id) ||
+        (t.title.toLowerCase() === np.nowPlaying?.title.toLowerCase() &&
+          t.artist.toLowerCase() === np.nowPlaying?.artist.toLowerCase())
+    );
+  }, [np.nowPlaying, musicCollection]);
+
+  const handleLikeNowPlaying = async () => {
+    if (!np.nowPlaying) return;
+
+    const existing = musicCollection.find(
+      (t) =>
+        (t.spotifyId && t.spotifyId === np.nowPlaying?.id) ||
+        (t.title.toLowerCase() === np.nowPlaying?.title.toLowerCase() &&
+          t.artist.toLowerCase() === np.nowPlaying?.artist.toLowerCase())
+    );
+
+    if (existing) {
+      removeFromCollection(existing.id);
+    } else {
+      const newTrack: MusicTrack = {
+        id: `spotify-${np.nowPlaying.id}`,
+        spotifyId: np.nowPlaying.id,
+        title: np.nowPlaying.title,
+        artist: np.nowPlaying.artist,
+        albumArtUrl: np.nowPlaying.albumArtUrl || undefined,
+        source: "spotify",
+      };
+      addToCollection(newTrack);
+
+      // Spotify bağlı olduğundan, Spotify kitaplığına da eklemeyi dene
+      try {
+        await fetch("/api/spotify/save-track", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ spotifyId: np.nowPlaying.id }),
+        });
+      } catch { /* sessiz */ }
+    }
+  };
 
   // --- Premium Player States & Config ---
   const [isZoomed, setIsZoomed] = useState(false);
@@ -241,10 +292,10 @@ export default function SpotifyPanelView() {
         <div className="w-16 h-16 rounded-full bg-[#1DB954]/10 flex items-center justify-center mb-4">
           <span className="material-symbols-outlined text-[#1DB954] text-[32px]">library_music</span>
         </div>
-        <h3 className="font-sans text-[20px] text-[#111827] mb-2 font-medium">
+        <h3 className="font-sans text-[20px] text-text-primary mb-2 font-medium">
           Spotify Bağlantısı Gerekli
         </h3>
-        <p className="font-sans text-[13px] text-[#6B7280] max-w-[280px] mb-6">
+        <p className="font-sans text-[13px] text-text-secondary max-w-[280px] mb-6">
           Sana özel vibe analizi ve öneriler için Spotify hesabını bağlamalısın.
         </p>
         <button
@@ -327,6 +378,26 @@ export default function SpotifyPanelView() {
               </button>
             </div>
           </div>
+          {np.nowPlaying && (
+            <div className="w-full flex justify-between items-center pt-3 border-t border-black/5 dark:border-white/10 mt-1">
+              <button
+                onClick={() => setShowNowPlayingPlaylistSheet(true)}
+                className="flex items-center gap-1.5 text-[11px] text-text-secondary hover:text-text-primary dark:hover:text-white transition-colors"
+              >
+                <span className="material-symbols-outlined text-[16px]">playlist_add</span>
+                Koleksiyona Ekle
+              </button>
+              <button
+                onClick={handleLikeNowPlaying}
+                className="flex items-center gap-1.5 text-[11px] text-text-secondary hover:text-text-primary dark:hover:text-white transition-colors"
+              >
+                <span className={`material-symbols-outlined text-[16px] ${isNowPlayingLiked ? "text-rose-500 icon-filled" : ""}`}>
+                  favorite
+                </span>
+                {isNowPlayingLiked ? "Beğenildi" : "Beğen"}
+              </button>
+            </div>
+          )}
           {playbackErr && (
             <div className="w-full mt-2 text-center text-[10px] text-amber-600 bg-amber-50 dark:bg-amber-950/20 dark:text-amber-400 py-1.5 rounded-lg border border-amber-200/30">
               {playbackErr}
@@ -337,7 +408,7 @@ export default function SpotifyPanelView() {
 
       {/* ─── Vibe Window Sekmeleri ─── */}
       <div>
-        <p className="font-sans text-[10px] tracking-[0.18em] uppercase text-[#6B7280] mb-2.5 px-1">
+        <p className="font-sans text-[10px] tracking-[0.18em] uppercase text-text-secondary mb-2.5 px-1">
           Vibe Aralığı
         </p>
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -347,8 +418,8 @@ export default function SpotifyPanelView() {
               onClick={() => setActiveWindow(tab.key)}
               className={`flex-shrink-0 px-3.5 py-1.5 rounded-full font-sans text-[11px] tracking-wide font-medium border transition-all duration-200 ${
                 activeWindow === tab.key
-                  ? "bg-[#111827] text-white border-[#111827]"
-                  : "bg-transparent text-[#6B7280] border-[#E5E7EB] hover:border-[#D1D5DB]"
+                  ? "bg-text-primary text-white border-text-primary"
+                  : "bg-transparent text-text-secondary border-border hover:border-[#D1D5DB]"
               }`}
             >
               {tab.label}
@@ -365,28 +436,28 @@ export default function SpotifyPanelView() {
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            className="bg-[#F1F5F9] border border-[#E5E7EB] rounded-2xl px-5 py-6 flex items-center justify-center gap-3"
+            className="bg-surface-raised border border-border rounded-2xl px-5 py-6 flex items-center justify-center gap-3"
           >
             <m.span
-              className="material-symbols-outlined text-[#6B7280] text-[18px]"
+              className="material-symbols-outlined text-text-secondary text-[18px]"
               animate={{ rotate: 360 }}
               transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }}
             >
               progress_activity
             </m.span>
-            <p className="font-sans text-[11px] text-[#6B7280]">Vibe analiz ediliyor…</p>
+            <p className="font-sans text-[11px] text-text-secondary">Vibe analiz ediliyor…</p>
           </m.div>
         ) : vibeError ? (
           <m.div
             key="vibe-error"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="bg-[#F1F5F9] border border-rose-500/20 rounded-2xl px-5 py-5 text-center"
+            className="bg-surface-raised border border-rose-500/20 rounded-2xl px-5 py-5 text-center"
           >
-            <p className="font-sans text-[12px] text-[#6B7280] mb-3">{vibeError}</p>
+            <p className="font-sans text-[12px] text-text-secondary mb-3">{vibeError}</p>
             <button
               onClick={() => loadWindow(activeWindow)}
-              className="px-4 py-1.5 rounded-xl bg-[#111827] text-white font-sans text-[10px] tracking-widest uppercase hover:opacity-90 transition-opacity"
+              className="px-4 py-1.5 rounded-xl bg-text-primary text-white font-sans text-[10px] tracking-widest uppercase hover:opacity-90 transition-opacity"
             >
               Tekrar Dene
             </button>
@@ -397,21 +468,21 @@ export default function SpotifyPanelView() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            className="bg-[#F1F5F9] border border-[#111827]/20 rounded-2xl px-4 py-4 flex flex-col gap-3 relative overflow-hidden"
+            className="bg-surface-raised border border-text-primary/20 rounded-2xl px-4 py-4 flex flex-col gap-3 relative overflow-hidden"
           >
-            <div className="absolute top-0 right-0 w-24 h-24 bg-[#111827]/[0.04] rounded-full -translate-y-8 translate-x-8 pointer-events-none" />
+            <div className="absolute top-0 right-0 w-24 h-24 bg-text-primary/[0.04] rounded-full -translate-y-8 translate-x-8 pointer-events-none" />
             <div className="flex items-center justify-between relative">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#111827] text-[14px] icon-filled">graphic_eq</span>
-                <span className="font-sans text-[9px] tracking-[0.18em] uppercase text-[#111827]/70">
+                <span className="material-symbols-outlined text-text-primary text-[14px] icon-filled">graphic_eq</span>
+                <span className="font-sans text-[9px] tracking-[0.18em] uppercase text-text-primary/70">
                   {WINDOW_TABS.find((t) => t.key === activeWindow)?.label} Vibin
                 </span>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#111827]/10 border border-[#111827]/20 font-sans text-[10px] text-[#111827]/80 tracking-wide">
+              <span className="px-2.5 py-1 rounded-full bg-text-primary/10 border border-text-primary/20 font-sans text-[10px] text-text-primary/80 tracking-wide">
                 {windowData.vibe.mood}
               </span>
             </div>
-            <p className="font-sans text-[12px] text-[#111827] leading-relaxed relative">
+            <p className="font-sans text-[12px] text-text-primary leading-relaxed relative">
               {windowData.vibe.summary}
             </p>
 
@@ -421,7 +492,7 @@ export default function SpotifyPanelView() {
                 {windowData.vibe.genres.map((g, i) => (
                   <span
                     key={`${g}-${i}`}
-                    className="px-2 py-0.5 rounded-full bg-white/60 border border-[#111827]/10 font-sans text-[10px] text-[#111827]/70"
+                    className="px-2 py-0.5 rounded-full bg-white/60 border border-text-primary/10 font-sans text-[10px] text-text-primary/70"
                   >
                     {g}
                   </span>
@@ -431,15 +502,15 @@ export default function SpotifyPanelView() {
 
             {/* En çok dinlenen parçalar */}
             {windowData.tracks.length > 0 && (
-              <div className="flex items-center gap-1.5 pt-2 border-t border-[#111827]/10 relative">
-                <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-[#6B7280]/60 flex-shrink-0">
+              <div className="flex items-center gap-1.5 pt-2 border-t border-text-primary/10 relative">
+                <span className="font-sans text-[9px] tracking-[0.12em] uppercase text-text-secondary/60 flex-shrink-0">
                   Öne çıkan
                 </span>
                 <div className="flex flex-wrap gap-1 flex-1 min-w-0">
                   {windowData.tracks.slice(0, 6).map((t, i) => (
                     <span
                       key={`${t.title}-${i}`}
-                      className="font-sans text-[10px] text-[#6B7280] truncate"
+                      className="font-sans text-[10px] text-text-secondary truncate"
                       title={`${t.title} — ${t.artist}`}
                     >
                       {t.artist}
@@ -455,7 +526,7 @@ export default function SpotifyPanelView() {
               disabled={isLoadingRecommendations}
               whileTap={{ scale: 0.95 }}
               whileHover={{ scale: 1.02 }}
-              className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-[#111827]/20 transition-colors disabled:opacity-50 relative"
+              className="self-start flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-text-primary/10 border border-text-primary/20 text-text-primary font-sans text-[10px] tracking-[0.1em] uppercase font-medium hover:bg-text-primary/20 transition-colors disabled:opacity-50 relative"
             >
               {isLoadingRecommendations ? (
                 <m.span
@@ -484,14 +555,14 @@ export default function SpotifyPanelView() {
             exit={{ opacity: 0 }}
             className="flex flex-col gap-5"
           >
-            <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
+            <div className="bg-surface-raised border border-text-primary/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
               <m.div
-                className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
+                className="w-14 h-14 rounded-full bg-text-primary/10 border border-text-primary/20 flex items-center justify-center"
                 animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
                 transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
               >
                 <m.span
-                  className="material-symbols-outlined text-[#111827] text-[24px] icon-filled"
+                  className="material-symbols-outlined text-text-primary text-[24px] icon-filled"
                   animate={{ rotate: 360 }}
                   transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
                 >
@@ -499,9 +570,9 @@ export default function SpotifyPanelView() {
                 </m.span>
               </m.div>
               <div className="text-center">
-                <p className="font-sans text-[16px] text-[#111827] mb-1">Vibe'ına göre seçiyorum…</p>
+                <p className="font-sans text-[16px] text-text-primary mb-1">Vibe'ına göre seçiyorum…</p>
                 <m.p
-                  className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
+                  className="font-sans text-[11px] text-text-secondary leading-relaxed"
                   animate={{ opacity: [0.5, 1, 0.5] }}
                   transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
                 >
@@ -516,14 +587,14 @@ export default function SpotifyPanelView() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.08 }}
-                  className="rounded-2xl overflow-hidden bg-[#F1F5F9] border border-[#E5E7EB]"
+                  className="rounded-2xl overflow-hidden bg-surface-raised border border-border"
                 >
-                  <div className="aspect-square bg-[#E5E7EB] animate-pulse" />
+                  <div className="aspect-square bg-border animate-pulse" />
                   <div className="p-3 flex flex-col gap-2">
-                    <div className="h-3 bg-[#E5E7EB] rounded animate-pulse w-4/5" />
-                    <div className="h-2.5 bg-[#E5E7EB] rounded animate-pulse w-3/5" />
+                    <div className="h-3 bg-border rounded animate-pulse w-4/5" />
+                    <div className="h-2.5 bg-border rounded animate-pulse w-3/5" />
                   </div>
-                  <div className="h-10 border-t border-[#E5E7EB] bg-[#E5E7EB]/50 animate-pulse" />
+                  <div className="h-10 border-t border-border bg-border/50 animate-pulse" />
                 </m.div>
               ))}
             </div>
@@ -533,12 +604,12 @@ export default function SpotifyPanelView() {
 
       {/* ─── Öneri Listesi ─── */}
       {recommendationError && !isLoadingRecommendations && (
-        <div className="py-6 px-4 bg-[#F1F5F9] border border-rose-500/20 rounded-2xl flex flex-col gap-3 items-center text-center">
+        <div className="py-6 px-4 bg-surface-raised border border-rose-500/20 rounded-2xl flex flex-col gap-3 items-center text-center">
           <span className="material-symbols-outlined text-rose-500/50 text-[32px]">error_outline</span>
-          <p className="font-sans text-[13px] text-[#6B7280] leading-relaxed">{recommendationError}</p>
+          <p className="font-sans text-[13px] text-text-secondary leading-relaxed">{recommendationError}</p>
           <button
             onClick={fetchRecommendations}
-            className="px-4 py-2 rounded-xl bg-[#F1F5F9] text-[#111827] font-sans text-[11px] tracking-widest uppercase hover:bg-[#E5E7EB] transition-colors"
+            className="px-4 py-2 rounded-xl bg-surface-raised text-text-primary font-sans text-[11px] tracking-widest uppercase hover:bg-border transition-colors"
           >
             Tekrar Dene
           </button>
@@ -547,9 +618,9 @@ export default function SpotifyPanelView() {
 
       {currentRecommendations && !isLoadingRecommendations && (
         <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-4">
-          <div className="px-4 py-3.5 bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl flex gap-3">
-            <span className="material-symbols-outlined text-[#111827] text-[15px] icon-filled mt-0.5 flex-shrink-0">auto_awesome</span>
-            <p className="font-sans text-[11px] text-[#6B7280] leading-relaxed">
+          <div className="px-4 py-3.5 bg-surface-raised border border-text-primary/15 rounded-2xl flex gap-3">
+            <span className="material-symbols-outlined text-text-primary text-[15px] icon-filled mt-0.5 flex-shrink-0">auto_awesome</span>
+            <p className="font-sans text-[11px] text-text-secondary leading-relaxed">
               {currentRecommendations.reason}
             </p>
           </div>
@@ -573,6 +644,18 @@ export default function SpotifyPanelView() {
             />
           </div>
         </m.div>
+      )}
+      {np.nowPlaying && (
+        <AddToPlaylistSheet
+          open={showNowPlayingPlaylistSheet}
+          onClose={() => setShowNowPlayingPlaylistSheet(false)}
+          track={{
+            title: np.nowPlaying.title,
+            artist: np.nowPlaying.artist,
+            spotifyId: np.nowPlaying.id,
+          }}
+          trackLabel={`${np.nowPlaying.title} — ${np.nowPlaying.artist}`}
+        />
       )}
     </div>
   );

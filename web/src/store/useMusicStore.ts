@@ -598,12 +598,39 @@ export const useMusicStore = create<MusicState>()(
       : state.musicCollection;
     const updatedCollection = [track, ...trimmed];
     const updatedLibrary = { ...state.trackLibrary, [track.id]: track };
+
+    // "Beğenilenler" adında varsayılan bir koleksiyonun var olduğundan emin ol
+    let likedCol = state.collections.find((c) => c.name === "Beğenilenler");
+    let updatedCollections = state.collections;
+    if (!likedCol) {
+      const id = generateId();
+      likedCol = {
+        id,
+        name: "Beğenilenler",
+        context: "custom",
+        customContextLabel: "Beğenilenler",
+        description: "Sondera'da beğendiğin şarkılar",
+        dna: null,
+        trackIds: [],
+        createdAt: new Date().toISOString(),
+      };
+      updatedCollections = [...state.collections, likedCol];
+    }
+
+    if (!likedCol.trackIds.includes(track.id)) {
+      updatedCollections = updatedCollections.map((c) =>
+        c.id === likedCol!.id
+          ? { ...c, trackIds: [...c.trackIds, track.id], coverArtUrl: c.coverArtUrl || track.albumArtUrl }
+          : c
+      );
+    }
+
     const updatedProfile = {
       ...state.tasteProfile,
       interactionCount: state.tasteProfile.interactionCount + 1,
       lastUpdatedAt: new Date().toISOString(),
     };
-    set({ musicCollection: updatedCollection, trackLibrary: updatedLibrary, tasteProfile: updatedProfile });
+    set({ musicCollection: updatedCollection, trackLibrary: updatedLibrary, tasteProfile: updatedProfile, collections: updatedCollections });
 
     // Telemetri: track koleksiyona eklendi → saved
     void logTelemetry({ scope: "music", extId: track.id, action: "saved" });
@@ -613,15 +640,38 @@ export const useMusicStore = create<MusicState>()(
         music_collection: updatedCollection,
         track_library: updatedLibrary,
         taste_profile: updatedProfile,
+        collections: updatedCollections,
       });
     }
+
+    // DNA'yı yeniden hesapla
+    get().recomputeCollectionDNA(likedCol.id);
   },
 
   removeFromCollection: (trackId) => {
     const state = get();
     const updated = state.musicCollection.filter((t) => t.id !== trackId);
-    set({ musicCollection: updated });
-    if (state.userId) syncMusicProfile(state.userId, { music_collection: updated });
+
+    // "Beğenilenler" koleksiyonundan da çıkar
+    const likedCol = state.collections.find((c) => c.name === "Beğenilenler");
+    let updatedCollections = state.collections;
+    if (likedCol) {
+      updatedCollections = state.collections.map((c) =>
+        c.id === likedCol.id ? { ...c, trackIds: c.trackIds.filter((id) => id !== trackId) } : c
+      );
+    }
+
+    set({ musicCollection: updated, collections: updatedCollections });
+    if (state.userId) {
+      syncMusicProfile(state.userId, {
+        music_collection: updated,
+        collections: updatedCollections,
+      });
+    }
+
+    if (likedCol) {
+      get().recomputeCollectionDNA(likedCol.id);
+    }
   },
 
   isInCollection: (trackId) => get().musicCollection.some((t) => t.id === trackId),

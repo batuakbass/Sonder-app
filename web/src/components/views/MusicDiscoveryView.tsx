@@ -12,7 +12,7 @@ const MOOD_CONFIG: Record<MusicMood, { label: string; icon: string; color: strin
   sakin:   { label: "Sakin",    icon: "self_improvement", color: "text-blue-400/70" },
   enerjik: { label: "Enerjik",  icon: "bolt",             color: "text-yellow-400/70" },
   huzunlu: { label: "Hüzünlü", icon: "water_drop",       color: "text-indigo-400/70" },
-  odak:    { label: "Odak",     icon: "target",           color: "text-[#111827]" },
+  odak:    { label: "Odak",     icon: "target",           color: "text-text-primary" },
   mutlu:   { label: "Mutlu",   icon: "sunny",            color: "text-orange-400/70" },
 };
 
@@ -100,22 +100,22 @@ export default function MusicDiscoveryView() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col bg-[#F8F9FA] min-h-full pb-32">
+    <div className="flex flex-col bg-bg min-h-full pb-32">
 
       {/* ─── Header ─── */}
-      <div className="sticky top-0 bg-[#F8F9FA]/95 backdrop-blur-xl z-20 border-b border-[#E5E7EB]">
+      <div className="sticky top-0 bg-bg/95 backdrop-blur-xl z-20 border-b border-border">
         <div className="flex justify-between items-end px-5 pt-7 pb-4">
           <div>
-            <h2 className="font-sans text-[32px] text-[#111827] tracking-tight leading-none">
+            <h2 className="font-sans text-[32px] text-text-primary tracking-tight leading-none">
               Keşfet
             </h2>
-            <p className="font-sans text-[10px] tracking-[0.2em] uppercase text-[#6B7280] mt-1">
+            <p className="font-sans text-[10px] tracking-[0.2em] uppercase text-text-secondary mt-1">
               {tasteProfile.favoriteGenres.slice(0, 3).join(" · ") || "Müzik zevkine göre öneriler"}
             </p>
           </div>
           <button
             onClick={resetProfile}
-            className="w-9 h-9 flex items-center justify-center rounded-xl border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827] transition-colors"
+            className="w-9 h-9 flex items-center justify-center rounded-xl border border-border text-text-secondary hover:text-text-primary transition-colors"
             title="Profili sıfırla"
           >
             <span className="material-symbols-outlined text-[18px]">tune</span>
@@ -127,7 +127,7 @@ export default function MusicDiscoveryView() {
 
         {/* ─── Ruh Hali ─── */}
         <section>
-          <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] mb-3">
+          <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary mb-3">
             Ruh Halin
           </p>
           <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
@@ -138,14 +138,14 @@ export default function MusicDiscoveryView() {
                 whileTap={{ scale: 0.94 }}
                 className={`flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-full border transition-all duration-200 ${
                   activeMood === mood
-                    ? "bg-[#F1F5F9] border-[#111827]/30 shadow-[0_0_14px_rgba(17,24,39,0.06)]"
-                    : "bg-transparent border-[#E5E7EB] hover:border-[#D1D5DB]"
+                    ? "bg-surface-raised border-text-primary/30 shadow-[0_0_14px_rgba(17,24,39,0.06)]"
+                    : "bg-transparent border-border hover:border-[#D1D5DB]"
                 }`}
               >
-                <span className={`material-symbols-outlined text-[16px] transition-colors duration-200 ${activeMood === mood ? config.color : "text-[#6B7280]"}`}>
+                <span className={`material-symbols-outlined text-[16px] transition-colors duration-200 ${activeMood === mood ? config.color : "text-text-secondary"}`}>
                   {config.icon}
                 </span>
-                <span className={`font-sans text-[11px] font-medium tracking-wide transition-colors duration-200 ${activeMood === mood ? "text-[#111827]" : "text-[#6B7280]"}`}>
+                <span className={`font-sans text-[11px] font-medium tracking-wide transition-colors duration-200 ${activeMood === mood ? "text-text-primary" : "text-text-secondary"}`}>
                   {config.label}
                 </span>
               </m.button>
@@ -156,14 +156,14 @@ export default function MusicDiscoveryView() {
         {/* ─── Öneri Bölümü ─── */}
         <section>
           <div className="flex items-center justify-between mb-4">
-            <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280]">
+            <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary">
               {activeMood ? `${MOOD_CONFIG[activeMood].label} Modu Önerileri` : "Bugünün Önerileri"}
             </p>
             <m.button
               onClick={fetchRecommendations}
               disabled={isLoadingRecommendations}
               whileTap={{ scale: 0.92 }}
-              className="flex items-center gap-1.5 text-[#6B7280] hover:text-[#111827] transition-colors disabled:opacity-40"
+              className="flex items-center gap-1.5 text-text-secondary hover:text-text-primary transition-colors disabled:opacity-40"
             >
               <m.span
                 className="material-symbols-outlined text-[18px]"
@@ -187,14 +187,14 @@ export default function MusicDiscoveryView() {
                 exit={{ opacity: 0 }}
                 className="flex flex-col gap-5"
               >
-                <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
+                <div className="bg-surface-raised border border-text-primary/15 rounded-2xl px-5 py-6 flex flex-col items-center gap-4">
                   <m.div
-                    className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
+                    className="w-14 h-14 rounded-full bg-text-primary/10 border border-text-primary/20 flex items-center justify-center"
                     animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
                     transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
                   >
                     <m.span
-                      className="material-symbols-outlined text-[#111827] text-[24px] icon-filled"
+                      className="material-symbols-outlined text-text-primary text-[24px] icon-filled"
                       animate={{ rotate: 360 }}
                       transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
                     >
@@ -202,9 +202,9 @@ export default function MusicDiscoveryView() {
                     </m.span>
                   </m.div>
                   <div className="text-center">
-                    <p className="font-sans text-[16px] text-[#111827] mb-1">Zevkini analiz ediyorum…</p>
+                    <p className="font-sans text-[16px] text-text-primary mb-1">Zevkini analiz ediyorum…</p>
                     <m.p
-                      className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
+                      className="font-sans text-[11px] text-text-secondary leading-relaxed"
                       animate={{ opacity: [0.5, 1, 0.5] }}
                       transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
                     >
@@ -221,14 +221,14 @@ export default function MusicDiscoveryView() {
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.08 }}
-                      className="rounded-2xl overflow-hidden bg-[#F1F5F9] border border-[#E5E7EB]"
+                      className="rounded-2xl overflow-hidden bg-surface-raised border border-border"
                     >
-                      <div className="aspect-square bg-[#E5E7EB] animate-pulse" />
+                      <div className="aspect-square bg-border animate-pulse" />
                       <div className="p-3 flex flex-col gap-2">
-                        <div className="h-3 bg-[#E5E7EB] rounded animate-pulse w-4/5" />
-                        <div className="h-2.5 bg-[#E5E7EB] rounded animate-pulse w-3/5" />
+                        <div className="h-3 bg-border rounded animate-pulse w-4/5" />
+                        <div className="h-2.5 bg-border rounded animate-pulse w-3/5" />
                       </div>
-                      <div className="h-10 border-t border-[#E5E7EB] bg-[#E5E7EB]/50 animate-pulse" />
+                      <div className="h-10 border-t border-border bg-border/50 animate-pulse" />
                     </m.div>
                   ))}
                 </div>
@@ -238,12 +238,12 @@ export default function MusicDiscoveryView() {
 
           {/* Hata */}
           {recommendationError && !isLoadingRecommendations && (
-            <div className="py-6 px-4 bg-[#F1F5F9] border border-rose-500/20 rounded-2xl flex flex-col gap-3 items-center text-center">
+            <div className="py-6 px-4 bg-surface-raised border border-rose-500/20 rounded-2xl flex flex-col gap-3 items-center text-center">
               <span className="material-symbols-outlined text-rose-500/50 text-[32px]">error_outline</span>
-              <p className="font-sans text-[13px] text-[#6B7280] leading-relaxed">{recommendationError}</p>
+              <p className="font-sans text-[13px] text-text-secondary leading-relaxed">{recommendationError}</p>
               <button
                 onClick={fetchRecommendations}
-                className="px-4 py-2 rounded-xl bg-[#111827] text-white font-sans text-[11px] tracking-widest uppercase hover:opacity-90 transition-opacity"
+                className="px-4 py-2 rounded-xl bg-text-primary text-white font-sans text-[11px] tracking-widest uppercase hover:opacity-90 transition-opacity"
               >
                 Tekrar Dene
               </button>
@@ -257,12 +257,12 @@ export default function MusicDiscoveryView() {
               animate={{ opacity: 1, y: 0 }}
               className="py-10 flex flex-col items-center gap-4 text-center"
             >
-              <div className="w-16 h-16 rounded-full bg-[#F1F5F9] border border-[#E5E7EB] flex items-center justify-center">
-                <span className="material-symbols-outlined text-[#6B7280] text-[28px]">auto_awesome</span>
+              <div className="w-16 h-16 rounded-full bg-surface-raised border border-border flex items-center justify-center">
+                <span className="material-symbols-outlined text-text-secondary text-[28px]">auto_awesome</span>
               </div>
               <div>
-                <p className="font-sans text-[18px] text-[#111827] mb-1">Seninle tanışmaya hazır.</p>
-                <p className="font-sans text-[12px] text-[#6B7280] leading-relaxed max-w-[240px]">
+                <p className="font-sans text-[18px] text-text-primary mb-1">Seninle tanışmaya hazır.</p>
+                <p className="font-sans text-[12px] text-text-secondary leading-relaxed max-w-[240px]">
                   Ruh halini seç ve zevk profiline özel şarkılar keşfet.
                 </p>
               </div>
@@ -271,7 +271,7 @@ export default function MusicDiscoveryView() {
                 disabled={isLoadingRecommendations}
                 whileTap={{ scale: 0.96 }}
                 whileHover={{ scale: 1.02 }}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#111827] text-white font-sans text-[12px] tracking-[0.15em] uppercase font-semibold shadow-[0_4px_20px_rgba(17,24,39,0.15)] disabled:opacity-50 transition-shadow"
+                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-text-primary text-white font-sans text-[12px] tracking-[0.15em] uppercase font-semibold shadow-[0_4px_20px_rgba(17,24,39,0.15)] disabled:opacity-50 transition-shadow"
               >
                 <m.span
                   className="material-symbols-outlined text-[18px] icon-filled"
@@ -288,9 +288,9 @@ export default function MusicDiscoveryView() {
           {/* Öneri Sonuçları */}
           {cacheValid && currentRecommendations && !isLoadingRecommendations && (
             <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-4">
-              <div className="px-4 py-3.5 bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl flex gap-3">
-                <span className="material-symbols-outlined text-[#111827] text-[15px] icon-filled mt-0.5 flex-shrink-0">auto_awesome</span>
-                <p className="font-sans text-[11px] text-[#6B7280] leading-relaxed">{currentRecommendations.reason}</p>
+              <div className="px-4 py-3.5 bg-surface-raised border border-text-primary/15 rounded-2xl flex gap-3">
+                <span className="material-symbols-outlined text-text-primary text-[15px] icon-filled mt-0.5 flex-shrink-0">auto_awesome</span>
+                <p className="font-sans text-[11px] text-text-secondary leading-relaxed">{currentRecommendations.reason}</p>
               </div>
               <div className="w-full">
                 <MasonryGallery

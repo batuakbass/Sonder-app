@@ -22,7 +22,7 @@ function KeywordResultCard({ item }: { item: DiscoverItem }) {
 
   return (
     <div
-      className="relative h-full w-full rounded-2xl overflow-hidden bg-[#F1F5F9] cursor-pointer group border border-white/20"
+      className="relative h-full w-full rounded-2xl overflow-hidden bg-surface-raised cursor-pointer group border border-white/20"
       style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
       onClick={() => setShowReason((v) => !v)}
     >
@@ -34,7 +34,7 @@ function KeywordResultCard({ item }: { item: DiscoverItem }) {
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center p-2 text-center text-[#9CA3AF] font-sans text-xs bg-[#F1F5F9]">
+          <div className="w-full h-full flex items-center justify-center p-2 text-center text-text-tertiary font-sans text-xs bg-surface-raised">
             {item.title}
           </div>
         )}
@@ -231,10 +231,10 @@ export default function KeywordsTab({ scope }: Props) {
     <div className="flex flex-col gap-6">
       {/* Bolum 1: Header */}
       <div className="text-center">
-        <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">
+        <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary">
           Anahtar Kelimeler
         </p>
-        <p className="text-[11px] text-[#6B7280] max-w-[280px] mx-auto mt-1 leading-relaxed">
+        <p className="text-[11px] text-text-secondary max-w-[280px] mx-auto mt-1 leading-relaxed">
           Kütüphanenden derlenen kanonik tag'lerinden seçim yap veya kendin ekle — sistem bu
           temalarla eşleşen {scope === "movies" ? "filmleri" : "dizileri"} çıkarır.
         </p>
@@ -242,10 +242,10 @@ export default function KeywordsTab({ scope }: Props) {
 
       {/* Bolum 2: Senin Kelimelerin */}
       <div
-        className="border border-[#E5E7EB] rounded-2xl bg-white p-4"
+        className="border border-border rounded-2xl bg-white p-4"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
-        <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF] mb-3">
+        <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary mb-3">
           Senin Kelimelerin
         </p>
 
@@ -254,13 +254,13 @@ export default function KeywordsTab({ scope }: Props) {
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div
                 key={i}
-                className="h-7 rounded-full bg-[#F1F5F9] animate-pulse"
+                className="h-7 rounded-full bg-surface-raised animate-pulse"
                 style={{ width: `${60 + (i * 17) % 40}px` }}
               />
             ))}
           </div>
         ) : userTags.length === 0 ? (
-          <p className="text-[11px] text-[#9CA3AF] leading-relaxed">
+          <p className="text-[11px] text-text-tertiary leading-relaxed">
             Henüz kanonik tag yok — kütüphanende analiz edilmiş{" "}
             {scope === "movies" ? "film" : "dizi"}/film olduğundan emin ol.
           </p>
@@ -275,8 +275,8 @@ export default function KeywordsTab({ scope }: Props) {
                   onClick={() => toggleTheme(tag)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-sans transition-all ${
                     isSelected
-                      ? "bg-[#111827] text-white"
-                      : "bg-[#F8F9FA] text-[#374151] border border-[#E5E7EB] hover:border-[#9CA3AF]/40"
+                      ? "bg-text-primary text-white"
+                      : "bg-bg text-text-primary border border-border hover:border-[#9CA3AF]/40"
                   }`}
                 >
                   {tag}
@@ -292,7 +292,7 @@ export default function KeywordsTab({ scope }: Props) {
 
       {/* Bolum 3: Ekle */}
       <div className="flex flex-col gap-1.5">
-        <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">
+        <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary">
           Ekle
         </p>
         <KeywordAutocomplete
@@ -306,17 +306,17 @@ export default function KeywordsTab({ scope }: Props) {
       {/* Bolum 4: Secili Kombinasyon */}
       {selectedThemes.length > 0 && (
         <div
-          className="border border-[#E5E7EB] rounded-2xl bg-white p-4"
+          className="border border-border rounded-2xl bg-white p-4"
           style={{ boxShadow: "var(--shadow-card)" }}
         >
           <div className="flex items-center justify-between mb-3">
-            <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">
+            <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary">
               Seçili Kombinasyon
             </p>
             <button
               type="button"
               onClick={clearAll}
-              className="text-[10px] font-sans text-[#9CA3AF] hover:text-[#374151] transition-colors"
+              className="text-[10px] font-sans text-text-tertiary hover:text-text-primary transition-colors"
             >
               Hepsini Temizle
             </button>
@@ -327,7 +327,7 @@ export default function KeywordsTab({ scope }: Props) {
                 key={tag}
                 type="button"
                 onClick={() => removeFromSelection(tag)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#111827] text-white text-[11px] font-sans hover:bg-black transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-text-primary text-white text-[11px] font-sans hover:bg-black transition-colors"
               >
                 {tag}
                 <span className="material-symbols-outlined text-[12px]">close</span>
@@ -342,7 +342,7 @@ export default function KeywordsTab({ scope }: Props) {
         type="button"
         onClick={handleDiscover}
         disabled={selectedThemes.length === 0 || discovering}
-        className="bg-[#111827] text-white py-3 rounded-2xl w-full font-sans font-medium text-[13px] disabled:opacity-40 hover:bg-black transition-colors flex items-center justify-center gap-2"
+        className="bg-text-primary text-white py-3 rounded-2xl w-full font-sans font-medium text-[13px] disabled:opacity-40 hover:bg-black transition-colors flex items-center justify-center gap-2"
       >
         {discovering ? (
           <>
@@ -367,7 +367,7 @@ export default function KeywordsTab({ scope }: Props) {
       {/* Bolum 6: Sonuclar */}
       {results.length > 0 && (
         <div className="flex flex-col gap-4">
-          <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">
+          <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary">
             Sonuclar ({results.length})
           </p>
           <MasonryGallery
@@ -392,8 +392,8 @@ export default function KeywordsTab({ scope }: Props) {
 
       {!discovering && results.length === 0 && selectedThemes.length > 0 && !discoverError && (
         <div className="flex flex-col items-center justify-center py-10 gap-3">
-          <span className="material-symbols-outlined text-[40px] text-[#D1D5DB]">search_off</span>
-          <p className="font-sans text-[12px] text-[#6B7280]">
+          <span className="material-symbols-outlined text-[40px] text-text-tertiary">search_off</span>
+          <p className="font-sans text-[12px] text-text-secondary">
             Bu tema kombinasyonu için sonuç bulunamadı.
           </p>
         </div>

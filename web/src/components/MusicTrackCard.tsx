@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
@@ -40,7 +40,31 @@ export default function MusicTrackCard({
   const [savedToSpotify, setSavedToSpotify] = useState(false);
   const [showPlaylistSheet, setShowPlaylistSheet] = useState(false);
   const inCollection = isInCollection(track.id);
-  const showPlaylistAction = context === "spotify-panel" && spotifyConnected;
+  const showPlaylistAction = true; // Tüm bağlamlarda koleksiyona/playlist'e eklemeye izin ver
+
+  // Spotify ID & URL arka planda arama / çözümleme durumları
+  const [resolvedSpotifyId, setResolvedSpotifyId] = useState<string | null>(track.spotifyId || null);
+  const [resolvedSpotifyUrl, setResolvedSpotifyUrl] = useState<string | null>(track.spotifyUrl || null);
+
+  useEffect(() => {
+    if (showActions && !resolvedSpotifyId && spotifyConnected) {
+      const resolve = async () => {
+        try {
+          const res = await fetch(
+            `/api/spotify/resolve-track?title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(track.artist)}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (data.spotifyId) {
+              setResolvedSpotifyId(data.spotifyId);
+              setResolvedSpotifyUrl(data.spotifyUrl);
+            }
+          }
+        } catch { /* sessiz */ }
+      };
+      resolve();
+    }
+  }, [showActions, resolvedSpotifyId, track.title, track.artist, spotifyConnected]);
 
   const handleSaveToSpotifyLikes = async () => {
     if (!track.spotifyId || savedToSpotify) return;
@@ -54,7 +78,7 @@ export default function MusicTrackCard({
     } catch { /* sessiz */ }
   };
 
-  const handleLove = () => {
+  const handleLove = async () => {
     if (inCollection) {
       removeFromCollection(track.id);
       setReaction(null);
@@ -63,6 +87,23 @@ export default function MusicTrackCard({
       addToCollection(track);
       setReaction("loved");
       addListenEvent({ trackId: track.id, reaction: "loved", context });
+
+      // Spotify bağlıysa Spotify kitaplığına da kaydet
+      const idToSave = resolvedSpotifyId || track.spotifyId;
+      if (spotifyConnected) {
+        try {
+          const res = await fetch("/api/spotify/save-track", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              spotifyId: idToSave,
+              title: track.title,
+              artist: track.artist,
+            }),
+          });
+          if (res.ok) setSavedToSpotify(true);
+        } catch { /* sessiz */ }
+      }
     }
   };
 
@@ -201,7 +242,7 @@ export default function MusicTrackCard({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 400, damping: 30 }}
-            className="absolute inset-0 bg-white/75 backdrop-blur-[40px] saturate-200 p-6 flex flex-col z-20 overflow-y-auto"
+            className="absolute inset-0 bg-white/75 backdrop-blur-[40px] saturate-200 p-6 flex flex-col z-20 overflow-y-auto no-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
@@ -225,11 +266,11 @@ export default function MusicTrackCard({
             </div>
 
             <div className="flex flex-col gap-3 mt-auto pt-6 border-t border-black/5">
-              {(track.spotifyUrl || track.title) && (
+              {(resolvedSpotifyUrl || track.spotifyUrl || track.title) && (
                 <a
                   href={
-                    track.spotifyId
-                      ? `https://open.spotify.com/track/${track.spotifyId}`
+                    resolvedSpotifyId
+                      ? `https://open.spotify.com/track/${resolvedSpotifyId}`
                       : track.spotifyUrl ||
                         `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`
                   }
@@ -271,11 +312,11 @@ export default function MusicTrackCard({
                   className="w-full flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-[#1d1d1f] shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
                 >
                   <span className="material-symbols-outlined text-[18px] text-[#1DB954]">playlist_add</span>
-                  Playlist'e Ekle
+                  {spotifyConnected ? "Playlist / Koleksiyona Ekle" : "Koleksiyona Ekle"}
                 </button>
               )}
 
-              {spotifyConnected && track.spotifyId && (
+              {spotifyConnected && (resolvedSpotifyId || track.spotifyId) && (
                 <button
                   onClick={handleSaveToSpotifyLikes}
                   disabled={savedToSpotify}
@@ -295,7 +336,11 @@ export default function MusicTrackCard({
         <AddToPlaylistSheet
           open={showPlaylistSheet}
           onClose={() => setShowPlaylistSheet(false)}
-          track={{ title: track.title, artist: track.artist, spotifyId: track.spotifyId }}
+          track={{
+            title: track.title,
+            artist: track.artist,
+            spotifyId: resolvedSpotifyId || track.spotifyId
+          }}
           trackLabel={`${track.title} — ${track.artist}`}
         />
       )}

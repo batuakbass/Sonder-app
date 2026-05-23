@@ -96,7 +96,7 @@ export default function RootLayout({
           {/* ── Scroll container ─────────────────────────────── */}
           <main
             id="app-main"
-            className="flex-1 overflow-y-auto no-scrollbar pb-24 md:pb-0"
+            className="flex-1 overflow-y-auto no-scrollbar pb-[calc(env(safe-area-inset-bottom,0px)+112px)] md:pb-0"
           >
             {children}
           </main>

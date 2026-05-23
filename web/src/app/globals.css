@@ -7,6 +7,7 @@
   --color-bg:             var(--bg);
   --color-surface:        var(--surface);
   --color-surface-raised: var(--surface-raised);
+  --color-surface-hover:  var(--surface-hover);
 
   /* ── Tipografi ───────────────────────────────────────── */
   --color-text-primary:   var(--text-primary);
@@ -16,6 +17,14 @@
 
   /* ── Aktif / Vurgu ───────────────────────────────────── */
   --color-pill-active:    var(--pill-active);
+
+  /* ── Letterboxd Accent Palette ───────────────────────── */
+  --color-accent-green:   var(--accent-green);
+  --color-accent-orange:  var(--accent-orange);
+  --color-accent-blue:    var(--accent-blue);
+  --color-accent-yellow:  var(--accent-yellow);
+  --color-rating-filled:  var(--rating-filled);
+  --color-rating-empty:   var(--rating-empty);
 
   /* ── Kenarlık ────────────────────────────────────────── */
   --color-border:         var(--border);
@@ -35,6 +44,7 @@
   --bg:             oklch(97.5% 0.006 248);  /* #F8F9FA — uygulama zemini */
   --surface:        oklch(99.5% 0.003 248);  /* ~#FFFFFF — kart yüzeyi   */
   --surface-raised: oklch(96.5% 0.008 248);  /* #F1F5F9 — hover / yüksek */
+  --surface-hover:  oklch(93%   0.010 248);  /* #E2E8F0 — daha derin hover */
 
   --text-primary:   oklch(18%  0.012 256);   /* #111827 — ana metin      */
   --text-secondary: oklch(44%  0.010 256);   /* #6B7280 — ikincil metin  */
@@ -46,6 +56,14 @@
 
   --border:         oklch(91%  0.006 248);   /* #E5E7EB — bölücüler      */
   --border-subtle:  oklch(95%  0.004 248);   /* #F3F4F6 — neredeyse yok  */
+
+  /* ── Letterboxd-inspired Accents (light & dark için ortak) ── */
+  --accent-green:   #00C030;  /* Letterboxd watched / rated */
+  --accent-orange:  #FF9933;  /* Pro badge / vurgu          */
+  --accent-blue:    #40BCF4;  /* Link / interaktif           */
+  --accent-yellow:  #E0C010;  /* Uyarı / öne çıkar           */
+  --rating-filled:  #00C030;  /* Letterboxd green star      */
+  --rating-empty:   #D1D5DB;  /* Light mode boş yıldız       */
 
   --sidebar-bg:     rgba(255, 255, 255, 0.7);
   --sidebar-border: rgba(255, 255, 255, 0.4);
@@ -69,28 +87,33 @@
 }
 
 .dark {
-  --bg:             #14181c;  /* Letterboxd dark background */
-  --surface:        #1c252d;  /* Card/Panel surface */
-  --surface-raised: #24303c;  /* Hovered card/panel surface */
+  /* ── Letterboxd Dark Palette ─────────────────────────── */
+  --bg:             #14181c;  /* Letterboxd ana zemin                 */
+  --surface:        #1c252d;  /* Kart/panel yüzeyi                    */
+  --surface-raised: #2c3440;  /* Letterboxd kart paleti (hover/raised)*/
+  --surface-hover:  #334455;  /* Hover daha üst katman                */
 
-  --text-primary:   #ffffff;  /* White primary text */
-  --text-secondary: #9cb3c9;  /* Sleek blue/gray secondary text */
-  --text-tertiary:  #687a8c;  /* Muted tertiary meta text */
-  --text-inverse:   #14181c;  /* Dark text on white pills */
+  --text-primary:   #e9eef2;  /* Yumuşak beyaz — uzun okumada rahat   */
+  --text-secondary: #99aabb;  /* Letterboxd secondary (meta)          */
+  --text-tertiary:  #667788;  /* Letterboxd muted (label/timestamp)   */
+  --text-inverse:   #14181c;  /* Dark text on white pills             */
 
-  --pill-active:    #ffffff;  /* White active pill background */
+  --pill-active:    #e9eef2;  /* Açık pill arka planı                 */
   --pill-active-shadow: rgba(255, 255, 255, 0.15);
 
-  --border:         rgba(255, 255, 255, 0.08); /* Semi-transparent border */
-  --border-subtle:  rgba(255, 255, 255, 0.04); /* Faint border */
+  --border:         rgba(255, 255, 255, 0.08); /* İnce bölücü         */
+  --border-subtle:  rgba(255, 255, 255, 0.04); /* Çok soluk bölücü    */
 
-  --sidebar-bg:     rgba(20, 24, 28, 0.7);    /* Sidebar backing */
-  --sidebar-border: rgba(255, 255, 255, 0.06); 
-  --header-bg:      rgba(20, 24, 28, 0.65);
+  --sidebar-bg:     rgba(20, 24, 28, 0.72);
+  --sidebar-border: rgba(255, 255, 255, 0.06);
+  --header-bg:      rgba(20, 24, 28, 0.68);
   --header-border:  rgba(255, 255, 255, 0.06);
 
   --background:     #14181c;
-  --foreground:     #ffffff;
+  --foreground:     #e9eef2;
+
+  /* ── Accent override (dark için yıldız boşluğu farklı) ── */
+  --rating-empty:   #2c3440;  /* Dark modda boş yıldız zemin rengi    */
 
   /* ── Switcher dark variables ── */
   --ds-gray-700: hsla(0, 0%, 56%, 1);
@@ -111,6 +134,17 @@ body {
   font-family: var(--font-inter), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Desktop zoom kalibrasyonu ────────────────────────── *
+ * Kullanıcı tarayıcıyı %80 zoom'da kullanıyordu; rem-tabanlı
+ * tüm ölçüleri ~%84 oranında küçültüyoruz. Mobil etkilenmez.
+ * Bu sayede default %100 zoom önceki %80 zoom hissi verir.
+ */
+@media (min-width: 768px) {
+  html {
+    font-size: 13.5px;
+  }
 }
 
 /* ── Mesh Gradient Background ──────────────────────────── */

@@ -62,21 +62,21 @@ export default function MusicCollectionsView() {
   };
 
   return (
-    <div className="flex flex-col min-h-full bg-[#F8F9FA] pb-32">
+    <div className="flex flex-col min-h-full bg-bg pb-32">
       {/* Header */}
-      <div className="sticky top-0 bg-[#F8F9FA]/95 backdrop-blur-xl z-20 border-b border-[#E5E7EB] px-5 pt-7 pb-5">
+      <div className="sticky top-0 bg-bg/95 backdrop-blur-xl z-20 border-b border-border px-5 pt-7 pb-5">
         <div className="flex justify-between items-center">
           <div>
-            <h2 className="font-sans text-[28px] text-[#111827] tracking-tight leading-none">
+            <h2 className="font-sans text-[28px] text-text-primary tracking-tight leading-none">
               Koleksiyonlar
             </h2>
-            <p className="font-sans text-[10px] tracking-[0.2em] uppercase text-[#6B7280] mt-1">
+            <p className="font-sans text-[10px] tracking-[0.2em] uppercase text-text-secondary mt-1">
               {collections.length} koleksiyon
             </p>
           </div>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="w-10 h-10 rounded-xl bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center text-[#111827] hover:bg-[#111827]/20 transition-colors"
+            className="w-10 h-10 rounded-xl bg-text-primary/10 border border-text-primary/20 flex items-center justify-center text-text-primary hover:bg-text-primary/20 transition-colors"
           >
             <span className="material-symbols-outlined text-[20px]">add</span>
           </button>
@@ -91,18 +91,18 @@ export default function MusicCollectionsView() {
             animate={{ opacity: 1, y: 0 }}
             className="py-14 flex flex-col items-center gap-4 text-center"
           >
-            <div className="w-16 h-16 rounded-full bg-[#F1F5F9] border border-[#E5E7EB] flex items-center justify-center">
-              <span className="material-symbols-outlined text-[#6B7280] text-[28px]">library_music</span>
+            <div className="w-16 h-16 rounded-full bg-surface-raised border border-border flex items-center justify-center">
+              <span className="material-symbols-outlined text-text-secondary text-[28px]">library_music</span>
             </div>
             <div>
-              <p className="font-sans text-[18px] text-[#111827] mb-1">Henüz koleksiyon yok</p>
-              <p className="font-sans text-[12px] text-[#6B7280] leading-relaxed max-w-[220px]">
+              <p className="font-sans text-[18px] text-text-primary mb-1">Henüz koleksiyon yok</p>
+              <p className="font-sans text-[12px] text-text-secondary leading-relaxed max-w-[220px]">
                 Favori şarkılarını DNA'larına göre gruplandır.
               </p>
             </div>
             <button
               onClick={() => setShowCreateModal(true)}
-              className="flex items-center gap-2 px-5 py-3 rounded-xl bg-[#111827] text-white font-sans text-[12px] tracking-widest uppercase font-semibold"
+              className="flex items-center gap-2 px-5 py-3 rounded-xl bg-text-primary text-white font-sans text-[12px] tracking-widest uppercase font-semibold"
             >
               <span className="material-symbols-outlined text-[16px]">add</span>
               İlk Koleksiyonu Oluştur
@@ -195,26 +195,26 @@ export default function MusicCollectionsView() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowCreateModal(false)}
-              className="fixed inset-0 bg-[#F8F9FA]/70 backdrop-blur-sm z-40"
+              className="fixed inset-0 bg-bg/70 backdrop-blur-sm z-40"
             />
             <m.div
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", stiffness: 280, damping: 30 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[414px] z-50 bg-[#F1F5F9] border-t border-[#E5E7EB] rounded-t-3xl px-5 pt-6 pb-10"
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[414px] z-50 bg-surface-raised border-t border-border rounded-t-3xl px-5 pt-6 pb-10"
             >
               {/* Tutaç */}
-              <div className="w-10 h-1 bg-[#F1F5F9] rounded-full mx-auto mb-6" />
+              <div className="w-10 h-1 bg-surface-raised rounded-full mx-auto mb-6" />
 
-              <h3 className="font-sans text-[22px] text-[#111827] mb-5 text-center">
+              <h3 className="font-sans text-[22px] text-text-primary mb-5 text-center">
                 Yeni Koleksiyon
               </h3>
 
               <div className="flex flex-col gap-4">
                 {/* İsim */}
                 <div>
-                  <label className="font-sans text-[10px] tracking-widest uppercase text-[#6B7280] block mb-2">
+                  <label className="font-sans text-[10px] tracking-widest uppercase text-text-secondary block mb-2">
                     Koleksiyon Adı
                   </label>
                   <input
@@ -223,13 +223,13 @@ export default function MusicCollectionsView() {
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="örn: Gece Çalışma, Sabah Koşusu..."
                     autoFocus
-                    className="w-full bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl px-4 py-3 font-sans text-[14px] text-[#111827] focus:outline-none focus:border-[#111827]/40 placeholder:text-[#6B7280]/50"
+                    className="w-full bg-bg border border-border rounded-xl px-4 py-3 font-sans text-[14px] text-text-primary focus:outline-none focus:border-text-primary/40 placeholder:text-text-secondary/50"
                   />
                 </div>
 
                 {/* Bağlam Seçici — Şablonlar + Ekle/Çıkar */}
                 <div>
-                  <label className="font-sans text-[10px] tracking-widest uppercase text-[#6B7280] block mb-2">
+                  <label className="font-sans text-[10px] tracking-widest uppercase text-text-secondary block mb-2">
                     Bağlam
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -240,8 +240,8 @@ export default function MusicCollectionsView() {
                         className={`
                           flex items-center gap-1.5 px-3 py-2 rounded-xl border font-sans text-[11px] transition-all
                           ${newContext === key
-                            ? "bg-[#111827]/15 border-[#111827]/30 text-[#111827]"
-                            : "bg-[#F8F9FA] border-[#E5E7EB] text-[#6B7280] hover:border-[#D1D5DB]"
+                            ? "bg-text-primary/15 border-text-primary/30 text-text-primary"
+                            : "bg-bg border-border text-text-secondary hover:border-[#D1D5DB]"
                           }
                         `}
                       >
@@ -260,14 +260,14 @@ export default function MusicCollectionsView() {
                       value={customLabel}
                       onChange={(e) => setCustomLabel(e.target.value)}
                       placeholder="Özel bağlam adı..."
-                      className="mt-2 w-full bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl px-4 py-3 font-sans text-[13px] text-[#111827] focus:outline-none focus:border-[#111827]/40 placeholder:text-[#6B7280]/50"
+                      className="mt-2 w-full bg-bg border border-border rounded-xl px-4 py-3 font-sans text-[13px] text-text-primary focus:outline-none focus:border-text-primary/40 placeholder:text-text-secondary/50"
                     />
                   )}
                 </div>
 
                 {/* Açıklama (opsiyonel) */}
                 <div>
-                  <label className="font-sans text-[10px] tracking-widest uppercase text-[#6B7280] block mb-2">
+                  <label className="font-sans text-[10px] tracking-widest uppercase text-text-secondary block mb-2">
                     Açıklama <span className="opacity-50">(opsiyonel)</span>
                   </label>
                   <input
@@ -275,7 +275,7 @@ export default function MusicCollectionsView() {
                     value={newDescription}
                     onChange={(e) => setNewDescription(e.target.value)}
                     placeholder="Bu koleksiyon ne için?"
-                    className="w-full bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl px-4 py-3 font-sans text-[13px] text-[#111827] focus:outline-none focus:border-[#111827]/40 placeholder:text-[#6B7280]/50"
+                    className="w-full bg-bg border border-border rounded-xl px-4 py-3 font-sans text-[13px] text-text-primary focus:outline-none focus:border-text-primary/40 placeholder:text-text-secondary/50"
                   />
                 </div>
 
@@ -286,8 +286,8 @@ export default function MusicCollectionsView() {
                   className={`
                     w-full py-4 rounded-2xl font-sans text-[13px] tracking-[0.15em] uppercase font-semibold transition-all
                     ${newName.trim()
-                      ? "bg-[#111827] text-white shadow-[0_4px_20px_rgba(17,24,39,0.15)] hover:scale-[1.01] active:scale-[0.99]"
-                      : "bg-[#F1F5F9] text-[#6B7280] cursor-not-allowed"
+                      ? "bg-text-primary text-white shadow-[0_4px_20px_rgba(17,24,39,0.15)] hover:scale-[1.01] active:scale-[0.99]"
+                      : "bg-surface-raised text-text-secondary cursor-not-allowed"
                     }
                   `}
                 >

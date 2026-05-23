@@ -180,8 +180,8 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
               <span className="text-white text-[14px] font-bold">L</span>
             </div>
             <div>
-              <h2 className="font-sans text-[15px] font-semibold text-[#111827]">Letterboxd İçe Aktar</h2>
-              <p className="font-sans text-[10px] text-[#9CA3AF]">
+              <h2 className="font-sans text-[15px] font-semibold text-text-primary">Letterboxd İçe Aktar</h2>
+              <p className="font-sans text-[10px] text-text-tertiary">
                 {step === "upload" && "ZIP dosyanızı yükleyin"}
                 {step === "preview" && "Verileriniz hazır"}
                 {step === "resolving" && "TMDB eşleştiriliyor..."}
@@ -189,8 +189,8 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 hover:bg-[#F1F5F9] rounded-xl transition-colors">
-            <span className="material-symbols-outlined text-[18px] text-[#9CA3AF]">close</span>
+          <button onClick={onClose} className="p-1.5 hover:bg-surface-raised rounded-xl transition-colors">
+            <span className="material-symbols-outlined text-[18px] text-text-tertiary">close</span>
           </button>
         </div>
 
@@ -201,8 +201,8 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
               key={s}
               className={`flex-1 h-1 rounded-full transition-colors ${
                 i <= ["upload", "preview", "resolving", "done"].indexOf(step)
-                  ? "bg-[#111827]"
-                  : "bg-[#E5E7EB]"
+                  ? "bg-text-primary"
+                  : "bg-border"
               }`}
             />
           ))}
@@ -220,15 +220,15 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                   onDrop={onDrop}
                   onClick={() => fileRef.current?.click()}
                   className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center gap-3 cursor-pointer transition-colors ${
-                    dragOver ? "border-[#111827] bg-[#F8F9FA]" : "border-[#E5E7EB] hover:border-[#9CA3AF]"
+                    dragOver ? "border-text-primary bg-bg" : "border-border hover:border-[#9CA3AF]"
                   }`}
                 >
-                  <div className="w-14 h-14 rounded-2xl bg-[#F1F5F9] flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[28px] text-[#9CA3AF]">upload_file</span>
+                  <div className="w-14 h-14 rounded-2xl bg-surface-raised flex items-center justify-center">
+                    <span className="material-symbols-outlined text-[28px] text-text-tertiary">upload_file</span>
                   </div>
                   <div className="text-center">
-                    <p className="font-sans text-[13px] font-medium text-[#374151]">ZIP dosyasını sürükleyin</p>
-                    <p className="font-sans text-[11px] text-[#9CA3AF] mt-1">veya tıklayarak seçin</p>
+                    <p className="font-sans text-[13px] font-medium text-text-primary">ZIP dosyasını sürükleyin</p>
+                    <p className="font-sans text-[11px] text-text-tertiary mt-1">veya tıklayarak seçin</p>
                   </div>
                   <input
                     ref={fileRef}
@@ -238,8 +238,8 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                     onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
                   />
                 </div>
-                <div className="mt-4 p-3 bg-[#F8F9FA] rounded-xl">
-                  <p className="font-sans text-[10px] text-[#6B7280] leading-relaxed">
+                <div className="mt-4 p-3 bg-bg rounded-xl">
+                  <p className="font-sans text-[10px] text-text-secondary leading-relaxed">
                     <strong>Nasıl alınır?</strong> Letterboxd → Settings → Import & Export → Export Your Data
                   </p>
                 </div>
@@ -253,34 +253,34 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
             {step === "preview" && parseResult && (
               <m.div key="preview" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
                 <div className="grid grid-cols-2 gap-2 mb-4">
-                  <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
-                    <p className="font-sans text-[22px] font-bold text-[#111827]">{parseResult.stats.totalWatched}</p>
-                    <p className="font-sans text-[9px] text-[#9CA3AF] uppercase tracking-wider">İzlenen Film</p>
+                  <div className="bg-bg rounded-xl p-3 text-center">
+                    <p className="font-sans text-[22px] font-bold text-text-primary">{parseResult.stats.totalWatched}</p>
+                    <p className="font-sans text-[9px] text-text-tertiary uppercase tracking-wider">İzlenen Film</p>
                   </div>
-                  <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
-                    <p className="font-sans text-[22px] font-bold text-[#111827]">{parseResult.stats.totalWatchlist}</p>
-                    <p className="font-sans text-[9px] text-[#9CA3AF] uppercase tracking-wider">İzleme Listesi</p>
+                  <div className="bg-bg rounded-xl p-3 text-center">
+                    <p className="font-sans text-[22px] font-bold text-text-primary">{parseResult.stats.totalWatchlist}</p>
+                    <p className="font-sans text-[9px] text-text-tertiary uppercase tracking-wider">İzleme Listesi</p>
                   </div>
-                  <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
-                    <p className="font-sans text-[22px] font-bold text-[#111827]">{parseResult.stats.withRatings}</p>
-                    <p className="font-sans text-[9px] text-[#9CA3AF] uppercase tracking-wider">Puanlanmış</p>
+                  <div className="bg-bg rounded-xl p-3 text-center">
+                    <p className="font-sans text-[22px] font-bold text-text-primary">{parseResult.stats.withRatings}</p>
+                    <p className="font-sans text-[9px] text-text-tertiary uppercase tracking-wider">Puanlanmış</p>
                   </div>
-                  <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
-                    <p className="font-sans text-[22px] font-bold text-[#111827]">{parseResult.stats.withReviews}</p>
-                    <p className="font-sans text-[9px] text-[#9CA3AF] uppercase tracking-wider">Yorumlu</p>
+                  <div className="bg-bg rounded-xl p-3 text-center">
+                    <p className="font-sans text-[22px] font-bold text-text-primary">{parseResult.stats.withReviews}</p>
+                    <p className="font-sans text-[9px] text-text-tertiary uppercase tracking-wider">Yorumlu</p>
                   </div>
                 </div>
                 {parseResult.stats.dateRange && (
-                  <p className="text-[10px] text-[#6B7280] text-center mb-2">
+                  <p className="text-[10px] text-text-secondary text-center mb-2">
                     {parseResult.stats.dateRange.earliest} — {parseResult.stats.dateRange.latest}
                   </p>
                 )}
                 {parseResult.stats.customListNames.length > 0 && (
-                  <div className="mb-4 p-2.5 bg-[#F8F9FA] rounded-xl">
-                    <p className="font-sans text-[9px] text-[#9CA3AF] uppercase tracking-wider mb-1.5">
+                  <div className="mb-4 p-2.5 bg-bg rounded-xl">
+                    <p className="font-sans text-[9px] text-text-tertiary uppercase tracking-wider mb-1.5">
                       {parseResult.stats.customListNames.length} Özel Liste • {parseResult.stats.withCustomLists} Filmde Etiketli
                     </p>
-                    <p className="font-sans text-[10px] text-[#6B7280] line-clamp-2">
+                    <p className="font-sans text-[10px] text-text-secondary line-clamp-2">
                       {parseResult.stats.customListNames.slice(0, 6).join(" · ")}
                       {parseResult.stats.customListNames.length > 6 && ` +${parseResult.stats.customListNames.length - 6}`}
                     </p>
@@ -288,11 +288,11 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                 )}
                 {/* Top rated preview */}
                 <div className="mb-4">
-                  <p className="font-sans text-[9px] text-[#9CA3AF] uppercase tracking-wider mb-2">En Yüksek Puanlar</p>
+                  <p className="font-sans text-[9px] text-text-tertiary uppercase tracking-wider mb-2">En Yüksek Puanlar</p>
                   <div className="flex flex-col gap-1.5 max-h-32 overflow-y-auto">
                     {parseResult.watched.slice(0, 5).map((w, i) => (
-                      <div key={i} className="flex items-center justify-between px-3 py-1.5 bg-[#F8F9FA] rounded-lg">
-                        <span className="font-sans text-[12px] text-[#374151] truncate flex-1">{w.name} ({w.year})</span>
+                      <div key={i} className="flex items-center justify-between px-3 py-1.5 bg-bg rounded-lg">
+                        <span className="font-sans text-[12px] text-text-primary truncate flex-1">{w.name} ({w.year})</span>
                         {w.rating && <span className="font-sans text-[11px] text-amber-500 ml-2 font-medium">{w.rating}/10</span>}
                       </div>
                     ))}
@@ -300,7 +300,7 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                 </div>
                 <button
                   onClick={handleImport}
-                  className="w-full py-3 bg-[#111827] text-white rounded-xl text-[12px] font-sans font-medium uppercase tracking-wider hover:bg-[#1F2937] transition-colors"
+                  className="w-full py-3 bg-text-primary text-white rounded-xl text-[12px] font-sans font-medium uppercase tracking-wider hover:bg-text-primary transition-colors"
                 >
                   İçe Aktarmayı Başlat
                 </button>
@@ -313,25 +313,25 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                 className="flex flex-col items-center gap-4 py-8"
               >
                 <m.div
-                  className="w-16 h-16 rounded-full bg-[#F1F5F9] border border-[#E5E7EB] flex items-center justify-center"
+                  className="w-16 h-16 rounded-full bg-surface-raised border border-border flex items-center justify-center"
                   animate={{ scale: [1, 1.08, 1] }}
                   transition={{ repeat: Infinity, duration: 2 }}
                 >
                   <m.span
-                    className="material-symbols-outlined text-[28px] text-[#111827]"
+                    className="material-symbols-outlined text-[28px] text-text-primary"
                     animate={{ rotate: 360 }}
                     transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
                   >sync</m.span>
                 </m.div>
                 <div className="text-center">
-                  <p className="font-sans text-[14px] font-medium text-[#111827]">TMDB Eşleştiriliyor</p>
-                  <p className="font-sans text-[11px] text-[#6B7280] mt-1">
+                  <p className="font-sans text-[14px] font-medium text-text-primary">TMDB Eşleştiriliyor</p>
+                  <p className="font-sans text-[11px] text-text-secondary mt-1">
                     {resolveProgress.current} / {resolveProgress.total} film
                   </p>
                 </div>
-                <div className="w-full bg-[#E5E7EB] rounded-full h-1.5">
+                <div className="w-full bg-border rounded-full h-1.5">
                   <m.div
-                    className="bg-[#111827] h-full rounded-full"
+                    className="bg-text-primary h-full rounded-full"
                     animate={{ width: `${resolveProgress.total > 0 ? (resolveProgress.current / resolveProgress.total) * 100 : 0}%` }}
                   />
                 </div>
@@ -345,7 +345,7 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                   <div className="w-14 h-14 rounded-full bg-emerald-500/10 flex items-center justify-center">
                     <span className="material-symbols-outlined text-[28px] text-emerald-500">check_circle</span>
                   </div>
-                  <p className="font-sans text-[15px] font-semibold text-[#111827]">İçe Aktarma Tamamlandı</p>
+                  <p className="font-sans text-[15px] font-semibold text-text-primary">İçe Aktarma Tamamlandı</p>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 mb-4">
@@ -353,9 +353,9 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                     <p className="font-sans text-[18px] font-bold text-emerald-600">{importResult.added}</p>
                     <p className="font-sans text-[8px] text-emerald-500 uppercase tracking-wider">Eklendi</p>
                   </div>
-                  <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
-                    <p className="font-sans text-[18px] font-bold text-[#9CA3AF]">{importResult.skipped}</p>
-                    <p className="font-sans text-[8px] text-[#9CA3AF] uppercase tracking-wider">Zaten Var</p>
+                  <div className="bg-bg rounded-xl p-3 text-center">
+                    <p className="font-sans text-[18px] font-bold text-text-tertiary">{importResult.skipped}</p>
+                    <p className="font-sans text-[8px] text-text-tertiary uppercase tracking-wider">Zaten Var</p>
                   </div>
                   <div className="bg-rose-50 rounded-xl p-3 text-center">
                     <p className="font-sans text-[18px] font-bold text-rose-400">{importResult.failed}</p>
@@ -375,12 +375,12 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
                 )}
 
                 {analyzingDNA && (
-                  <div className="mb-3 p-3 bg-[#F8F9FA] rounded-xl">
+                  <div className="mb-3 p-3 bg-bg rounded-xl">
                     <div className="flex items-center justify-between mb-2">
-                      <p className="font-sans text-[11px] text-[#374151]">DNA analiz ediliyor...</p>
-                      <p className="font-sans text-[10px] text-[#9CA3AF]">{dnaProgress.current}/{dnaProgress.total}</p>
+                      <p className="font-sans text-[11px] text-text-primary">DNA analiz ediliyor...</p>
+                      <p className="font-sans text-[10px] text-text-tertiary">{dnaProgress.current}/{dnaProgress.total}</p>
                     </div>
-                    <div className="w-full bg-[#E5E7EB] rounded-full h-1.5">
+                    <div className="w-full bg-border rounded-full h-1.5">
                       <m.div
                         className="bg-gradient-to-r from-emerald-500 to-[#111827] h-full rounded-full"
                         animate={{ width: `${dnaProgress.total > 0 ? (dnaProgress.current / dnaProgress.total) * 100 : 0}%` }}
@@ -405,7 +405,7 @@ export default function LetterboxdImportModal({ onClose }: { onClose: () => void
 
                 <button
                   onClick={onClose}
-                  className="w-full py-3 border border-[#E5E7EB] text-[#374151] rounded-xl text-[12px] font-sans font-medium hover:bg-[#F8F9FA] transition-colors"
+                  className="w-full py-3 border border-border text-text-primary rounded-xl text-[12px] font-sans font-medium hover:bg-bg transition-colors"
                 >
                   Kapat
                 </button>

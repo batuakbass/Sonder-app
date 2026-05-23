@@ -172,8 +172,8 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
               <span className="material-symbols-outlined text-white text-[18px]">tv</span>
             </div>
             <div>
-              <h2 className="font-sans text-[15px] font-semibold text-[#111827]">Dizi Verisi İçe Aktar</h2>
-              <p className="font-sans text-[10px] text-[#9CA3AF]">
+              <h2 className="font-sans text-[15px] font-semibold text-text-primary">Dizi Verisi İçe Aktar</h2>
+              <p className="font-sans text-[10px] text-text-tertiary">
                 {step === "upload" && "CSV, JSON veya Trakt export'u"}
                 {step === "preview" && "Verileriniz hazır"}
                 {step === "resolving" && "TMDB eşleştiriliyor..."}
@@ -181,8 +181,8 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 hover:bg-[#F1F5F9] rounded-xl transition-colors">
-            <span className="material-symbols-outlined text-[18px] text-[#9CA3AF]">close</span>
+          <button onClick={onClose} className="p-1.5 hover:bg-surface-raised rounded-xl transition-colors">
+            <span className="material-symbols-outlined text-[18px] text-text-tertiary">close</span>
           </button>
         </div>
 
@@ -190,7 +190,7 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
         <div className="flex gap-1 px-6 pb-4">
           {["upload", "preview", "resolving", "done"].map((s, i) => (
             <div key={s} className={`flex-1 h-1 rounded-full transition-colors ${
-              i <= ["upload", "preview", "resolving", "done"].indexOf(step) ? "bg-[#111827]" : "bg-[#E5E7EB]"
+              i <= ["upload", "preview", "resolving", "done"].indexOf(step) ? "bg-text-primary" : "bg-border"
             }`} />
           ))}
         </div>
@@ -201,10 +201,10 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
             {step === "upload" && (
               <m.div key="upload" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
                 {/* Mode tabs */}
-                <div className="flex gap-1 p-1 bg-[#F1F5F9] rounded-xl mb-4">
+                <div className="flex gap-1 p-1 bg-surface-raised rounded-xl mb-4">
                   {(["file", "text"] as const).map((mode) => (
                     <button key={mode} onClick={() => setInputMode(mode)}
-                      className={`flex-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${inputMode === mode ? "bg-white text-[#111827] shadow-sm" : "text-[#6B7280]"}`}
+                      className={`flex-1 py-1.5 rounded-lg text-[11px] font-sans transition-all ${inputMode === mode ? "bg-white text-text-primary shadow-sm" : "text-text-secondary"}`}
                     >
                       {mode === "file" ? "Dosya Yükle" : "Yapıştır"}
                     </button>
@@ -219,22 +219,22 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
                       onDrop={onDrop}
                       onClick={() => fileRef.current?.click()}
                       className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center gap-3 cursor-pointer transition-colors ${
-                        dragOver ? "border-[#111827] bg-[#F8F9FA]" : "border-[#E5E7EB] hover:border-[#9CA3AF]"
+                        dragOver ? "border-text-primary bg-bg" : "border-border hover:border-[#9CA3AF]"
                       }`}
                     >
-                      <div className="w-14 h-14 rounded-2xl bg-[#F1F5F9] flex items-center justify-center">
-                        <span className="material-symbols-outlined text-[28px] text-[#9CA3AF]">upload_file</span>
+                      <div className="w-14 h-14 rounded-2xl bg-surface-raised flex items-center justify-center">
+                        <span className="material-symbols-outlined text-[28px] text-text-tertiary">upload_file</span>
                       </div>
                       <div className="text-center">
-                        <p className="font-sans text-[13px] font-medium text-[#374151]">CSV / JSON sürükleyin</p>
-                        <p className="font-sans text-[11px] text-[#9CA3AF] mt-1">veya tıklayarak seçin</p>
+                        <p className="font-sans text-[13px] font-medium text-text-primary">CSV / JSON sürükleyin</p>
+                        <p className="font-sans text-[11px] text-text-tertiary mt-1">veya tıklayarak seçin</p>
                       </div>
                       <input ref={fileRef} type="file" accept=".csv,.json,.txt" className="hidden"
                         onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} />
                     </div>
                     <button
                       onClick={downloadCSVTemplate}
-                      className="mt-3 w-full py-2 border border-[#E5E7EB] rounded-xl text-[11px] font-sans text-[#6B7280] hover:bg-[#F8F9FA] transition-colors flex items-center justify-center gap-1.5"
+                      className="mt-3 w-full py-2 border border-border rounded-xl text-[11px] font-sans text-text-secondary hover:bg-bg transition-colors flex items-center justify-center gap-1.5"
                     >
                       <span className="material-symbols-outlined text-[14px]">download</span>
                       Şablon CSV İndir
@@ -246,21 +246,21 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
                       value={textInput}
                       onChange={(e) => setTextInput(e.target.value)}
                       placeholder={"title,year,rating,status\nBreaking Bad,2008,10,completed\nSuccession,2018,9,completed"}
-                      className="w-full h-36 bg-[#F8F9FA] border border-[#E5E7EB] rounded-xl px-3 py-2.5 text-[11px] font-mono text-[#374151] focus:outline-none resize-none placeholder:text-[#9CA3AF]"
+                      className="w-full h-36 bg-bg border border-border rounded-xl px-3 py-2.5 text-[11px] font-mono text-text-primary focus:outline-none resize-none placeholder:text-text-tertiary"
                     />
-                    <p className="mt-1.5 text-[10px] text-[#9CA3AF]">CSV (Sondera şablonu) veya JSON formatını destekler</p>
+                    <p className="mt-1.5 text-[10px] text-text-tertiary">CSV (Sondera şablonu) veya JSON formatını destekler</p>
                     <button
                       onClick={() => handleParseText(textInput)}
                       disabled={!textInput.trim()}
-                      className="mt-3 w-full py-3 bg-[#111827] text-white rounded-xl text-[12px] font-sans font-medium uppercase tracking-wider disabled:opacity-40 transition-opacity"
+                      className="mt-3 w-full py-3 bg-text-primary text-white rounded-xl text-[12px] font-sans font-medium uppercase tracking-wider disabled:opacity-40 transition-opacity"
                     >
                       Analiz Et
                     </button>
                   </>
                 )}
 
-                <div className="mt-3 p-3 bg-[#F8F9FA] rounded-xl">
-                  <p className="font-sans text-[10px] text-[#6B7280] leading-relaxed">
+                <div className="mt-3 p-3 bg-bg rounded-xl">
+                  <p className="font-sans text-[10px] text-text-secondary leading-relaxed">
                     <strong>Trakt kullanıcıları:</strong> Settings → Export → Watched Shows CSV dosyasını yükleyin.
                   </p>
                 </div>
@@ -272,32 +272,32 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
             {step === "preview" && parseResult && (
               <m.div key="preview" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
                 <div className="grid grid-cols-3 gap-2 mb-4">
-                  <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
-                    <p className="font-sans text-[20px] font-bold text-[#111827]">{parseResult.stats.totalWatched}</p>
-                    <p className="font-sans text-[8px] text-[#9CA3AF] uppercase tracking-wider">İzlendi</p>
+                  <div className="bg-bg rounded-xl p-3 text-center">
+                    <p className="font-sans text-[20px] font-bold text-text-primary">{parseResult.stats.totalWatched}</p>
+                    <p className="font-sans text-[8px] text-text-tertiary uppercase tracking-wider">İzlendi</p>
                   </div>
-                  <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
-                    <p className="font-sans text-[20px] font-bold text-[#111827]">{parseResult.stats.totalWatchlist}</p>
-                    <p className="font-sans text-[8px] text-[#9CA3AF] uppercase tracking-wider">Liste</p>
+                  <div className="bg-bg rounded-xl p-3 text-center">
+                    <p className="font-sans text-[20px] font-bold text-text-primary">{parseResult.stats.totalWatchlist}</p>
+                    <p className="font-sans text-[8px] text-text-tertiary uppercase tracking-wider">Liste</p>
                   </div>
-                  <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
-                    <p className="font-sans text-[20px] font-bold text-[#111827]">{parseResult.stats.withRatings}</p>
-                    <p className="font-sans text-[8px] text-[#9CA3AF] uppercase tracking-wider">Puanlı</p>
+                  <div className="bg-bg rounded-xl p-3 text-center">
+                    <p className="font-sans text-[20px] font-bold text-text-primary">{parseResult.stats.withRatings}</p>
+                    <p className="font-sans text-[8px] text-text-tertiary uppercase tracking-wider">Puanlı</p>
                   </div>
                 </div>
                 <div className="mb-4">
-                  <p className="font-sans text-[9px] text-[#9CA3AF] uppercase tracking-wider mb-2">En Yüksek Puanlar</p>
+                  <p className="font-sans text-[9px] text-text-tertiary uppercase tracking-wider mb-2">En Yüksek Puanlar</p>
                   <div className="flex flex-col gap-1.5 max-h-32 overflow-y-auto">
                     {parseResult.watched.slice(0, 5).map((w, i) => (
-                      <div key={i} className="flex items-center justify-between px-3 py-1.5 bg-[#F8F9FA] rounded-lg">
-                        <span className="font-sans text-[12px] text-[#374151] truncate flex-1">{w.name} {w.year && `(${w.year})`}</span>
+                      <div key={i} className="flex items-center justify-between px-3 py-1.5 bg-bg rounded-lg">
+                        <span className="font-sans text-[12px] text-text-primary truncate flex-1">{w.name} {w.year && `(${w.year})`}</span>
                         {w.rating && <span className="font-sans text-[11px] text-amber-500 ml-2 font-medium">{w.rating}/10</span>}
                       </div>
                     ))}
                   </div>
                 </div>
                 <button onClick={handleImport}
-                  className="w-full py-3 bg-[#111827] text-white rounded-xl text-[12px] font-sans font-medium uppercase tracking-wider hover:bg-[#1F2937] transition-colors"
+                  className="w-full py-3 bg-text-primary text-white rounded-xl text-[12px] font-sans font-medium uppercase tracking-wider hover:bg-text-primary transition-colors"
                 >
                   İçe Aktarmayı Başlat
                 </button>
@@ -309,18 +309,18 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
               <m.div key="resolving" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                 className="flex flex-col items-center gap-4 py-8"
               >
-                <m.div className="w-16 h-16 rounded-full bg-[#F1F5F9] border border-[#E5E7EB] flex items-center justify-center"
+                <m.div className="w-16 h-16 rounded-full bg-surface-raised border border-border flex items-center justify-center"
                   animate={{ scale: [1, 1.08, 1] }} transition={{ repeat: Infinity, duration: 2 }}
                 >
-                  <m.span className="material-symbols-outlined text-[28px] text-[#111827]"
+                  <m.span className="material-symbols-outlined text-[28px] text-text-primary"
                     animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 3, ease: "linear" }}>sync</m.span>
                 </m.div>
                 <div className="text-center">
-                  <p className="font-sans text-[14px] font-medium text-[#111827]">TMDB Eşleştiriliyor</p>
-                  <p className="font-sans text-[11px] text-[#6B7280] mt-1">{resolveProgress.current} / {resolveProgress.total} dizi</p>
+                  <p className="font-sans text-[14px] font-medium text-text-primary">TMDB Eşleştiriliyor</p>
+                  <p className="font-sans text-[11px] text-text-secondary mt-1">{resolveProgress.current} / {resolveProgress.total} dizi</p>
                 </div>
-                <div className="w-full bg-[#E5E7EB] rounded-full h-1.5">
-                  <m.div className="bg-[#111827] h-full rounded-full"
+                <div className="w-full bg-border rounded-full h-1.5">
+                  <m.div className="bg-text-primary h-full rounded-full"
                     animate={{ width: `${resolveProgress.total > 0 ? (resolveProgress.current / resolveProgress.total) * 100 : 0}%` }} />
                 </div>
               </m.div>
@@ -333,16 +333,16 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
                   <div className="w-14 h-14 rounded-full bg-emerald-500/10 flex items-center justify-center">
                     <span className="material-symbols-outlined text-[28px] text-emerald-500">check_circle</span>
                   </div>
-                  <p className="font-sans text-[15px] font-semibold text-[#111827]">İçe Aktarma Tamamlandı</p>
+                  <p className="font-sans text-[15px] font-semibold text-text-primary">İçe Aktarma Tamamlandı</p>
                 </div>
                 <div className="grid grid-cols-3 gap-2 mb-4">
                   <div className="bg-emerald-50 rounded-xl p-3 text-center">
                     <p className="font-sans text-[18px] font-bold text-emerald-600">{importResult.added}</p>
                     <p className="font-sans text-[8px] text-emerald-500 uppercase tracking-wider">Eklendi</p>
                   </div>
-                  <div className="bg-[#F8F9FA] rounded-xl p-3 text-center">
-                    <p className="font-sans text-[18px] font-bold text-[#9CA3AF]">{importResult.skipped}</p>
-                    <p className="font-sans text-[8px] text-[#9CA3AF] uppercase tracking-wider">Zaten Var</p>
+                  <div className="bg-bg rounded-xl p-3 text-center">
+                    <p className="font-sans text-[18px] font-bold text-text-tertiary">{importResult.skipped}</p>
+                    <p className="font-sans text-[8px] text-text-tertiary uppercase tracking-wider">Zaten Var</p>
                   </div>
                   <div className="bg-rose-50 rounded-xl p-3 text-center">
                     <p className="font-sans text-[18px] font-bold text-rose-400">{importResult.failed}</p>
@@ -358,12 +358,12 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
                   </button>
                 )}
                 {analyzingDNA && (
-                  <div className="mb-3 p-3 bg-[#F8F9FA] rounded-xl">
+                  <div className="mb-3 p-3 bg-bg rounded-xl">
                     <div className="flex items-center justify-between mb-2">
-                      <p className="font-sans text-[11px] text-[#374151]">DNA analiz ediliyor...</p>
-                      <p className="font-sans text-[10px] text-[#9CA3AF]">{dnaProgress.current}/{dnaProgress.total}</p>
+                      <p className="font-sans text-[11px] text-text-primary">DNA analiz ediliyor...</p>
+                      <p className="font-sans text-[10px] text-text-tertiary">{dnaProgress.current}/{dnaProgress.total}</p>
                     </div>
-                    <div className="w-full bg-[#E5E7EB] rounded-full h-1.5">
+                    <div className="w-full bg-border rounded-full h-1.5">
                       <m.div className="bg-gradient-to-r from-violet-500 to-indigo-500 h-full rounded-full"
                         animate={{ width: `${dnaProgress.total > 0 ? (dnaProgress.current / dnaProgress.total) * 100 : 0}%` }} />
                     </div>
@@ -383,7 +383,7 @@ export default function SeriesImportModal({ onClose }: { onClose: () => void }) 
                 )}
 
                 <button onClick={onClose}
-                  className="w-full py-3 border border-[#E5E7EB] text-[#374151] rounded-xl text-[12px] font-sans font-medium hover:bg-[#F8F9FA] transition-colors"
+                  className="w-full py-3 border border-border text-text-primary rounded-xl text-[12px] font-sans font-medium hover:bg-bg transition-colors"
                 >
                   Kapat
                 </button>

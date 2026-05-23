@@ -54,13 +54,18 @@ export default function BottomNav() {
 
   return (
     <m.nav
-      className="md:hidden absolute bottom-0 left-0 w-full z-50 backdrop-blur-xl"
+      className="md:hidden fixed left-3 right-3 z-50 backdrop-blur-2xl rounded-[28px] overflow-hidden"
       style={{
+        bottom: "max(env(safe-area-inset-bottom, 0px), 12px)",
         backgroundColor: "var(--header-bg)",
-        borderTop: "1px solid var(--border-subtle)",
+        border: "1px solid var(--border-subtle)",
+        boxShadow: "var(--shadow-float)",
       }}
+      initial={{ y: 24, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 320, damping: 28 }}
     >
-      <div className="flex items-end justify-around px-2 pb-7 pt-3">
+      <div className="flex items-end justify-around px-2 pt-3 pb-3">
 
         {/* İlk iki sekme */}
         {moduleConfig.slice(0, 2).map((mod) => {

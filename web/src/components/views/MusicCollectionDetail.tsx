@@ -129,23 +129,23 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
   const dnaAnalyzedCount = tracks.filter((t) => t.dna).length;
 
   return (
-    <div className="flex flex-col min-h-full bg-[#F8F9FA] pb-32">
+    <div className="flex flex-col min-h-full bg-bg pb-32">
       {/* Header */}
-      <div className="sticky top-0 bg-[#F8F9FA]/95 backdrop-blur-xl z-20 border-b border-[#E5E7EB]">
+      <div className="sticky top-0 bg-bg/95 backdrop-blur-xl z-20 border-b border-border">
         <div className="flex items-center gap-3 px-5 pt-6 pb-4">
           <button
             onClick={() => setActiveCollectionId(null)}
-            className="w-9 h-9 flex items-center justify-center rounded-xl border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827] transition-colors"
+            className="w-9 h-9 flex items-center justify-center rounded-xl border border-border text-text-secondary hover:text-text-primary transition-colors"
           >
             <span className="material-symbols-outlined text-[20px]">arrow_back</span>
           </button>
           <div className="flex-1 min-w-0">
-            <h2 className="font-sans text-[22px] text-[#111827] truncate">{collection.name}</h2>
-            <p className="font-sans text-[10px] tracking-widest uppercase text-[#6B7280]">
+            <h2 className="font-sans text-[22px] text-text-primary truncate">{collection.name}</h2>
+            <p className="font-sans text-[10px] tracking-widest uppercase text-text-secondary">
               {tracks.length} parça · {dnaAnalyzedCount} DNA analiz edildi
             </p>
           </div>
-          <button onClick={() => setShowDelete(true)} className="text-[#6B7280] hover:text-rose-500/70 transition-colors">
+          <button onClick={() => setShowDelete(true)} className="text-text-secondary hover:text-rose-500/70 transition-colors">
             <span className="material-symbols-outlined text-[20px]">delete_outline</span>
           </button>
         </div>
@@ -158,8 +158,8 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
               onClick={() => setActiveTab(tab)}
               className={`flex-1 py-2.5 rounded-t-xl font-sans text-[10px] tracking-[0.15em] uppercase transition-all ${
                 activeTab === tab
-                  ? "text-[#111827] bg-[#F1F5F9] border-t border-x border-[#E5E7EB]"
-                  : "text-[#6B7280] hover:text-[#111827]"
+                  ? "text-text-primary bg-surface-raised border-t border-x border-border"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
               {tab === "tracks" ? "Parçalar" : "DNA ile Bul"}
@@ -180,19 +180,19 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
           >
             {/* DNA Radar */}
             {collection.dna && (
-              <div className="bg-[#F1F5F9] border border-[#E5E7EB] rounded-2xl p-5 flex flex-col items-center gap-4">
-                <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#6B7280] self-start">
+              <div className="bg-surface-raised border border-border rounded-2xl p-5 flex flex-col items-center gap-4">
+                <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary self-start">
                   Koleksiyon DNA Parmak İzi
                 </p>
                 <DnaRadarChart dna={collection.dna} size={220} showLabels animated />
                 <div className="flex flex-wrap gap-1.5 justify-center">
                   {collection.dna.atmosphere.map((tag) => (
-                    <span key={tag} className="px-2 py-1 rounded-lg bg-[#111827]/10 border border-[#111827]/15 font-sans text-[10px] text-[#111827]">
+                    <span key={tag} className="px-2 py-1 rounded-lg bg-text-primary/10 border border-text-primary/15 font-sans text-[10px] text-text-primary">
                       {tag}
                     </span>
                   ))}
                   {collection.dna.instruments.map((tag) => (
-                    <span key={tag} className="px-2 py-1 rounded-lg bg-[#F1F5F9] border border-[#D1D5DB] font-sans text-[10px] text-[#6B7280]">
+                    <span key={tag} className="px-2 py-1 rounded-lg bg-surface-raised border border-[#D1D5DB] font-sans text-[10px] text-text-secondary">
                       {tag}
                     </span>
                   ))}
@@ -202,16 +202,16 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
 
             {/* Parça Arama & Ekle */}
             <div className="relative">
-              <div className="flex items-center gap-3 bg-[#F1F5F9] border border-[#E5E7EB] rounded-xl px-4 py-3 focus-within:border-[#111827]/30 transition-colors">
-                <span className="material-symbols-outlined text-[#6B7280] text-[18px]">search</span>
+              <div className="flex items-center gap-3 bg-surface-raised border border-border rounded-xl px-4 py-3 focus-within:border-text-primary/30 transition-colors">
+                <span className="material-symbols-outlined text-text-secondary text-[18px]">search</span>
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => handleSearch(e.target.value)}
                   placeholder="Şarkı ekle... (örn: Chet Baker - Almost Blue)"
-                  className="flex-1 bg-transparent font-sans text-[13px] text-[#111827] placeholder:text-[#6B7280]/50 focus:outline-none"
+                  className="flex-1 bg-transparent font-sans text-[13px] text-text-primary placeholder:text-text-secondary/50 focus:outline-none"
                 />
-                {isSearching && <span className="material-symbols-outlined text-[#6B7280] text-[16px] animate-spin">progress_activity</span>}
+                {isSearching && <span className="material-symbols-outlined text-text-secondary text-[16px] animate-spin">progress_activity</span>}
               </div>
 
               <AnimatePresence>
@@ -220,7 +220,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
-                    className="absolute top-full left-0 right-0 mt-1 bg-[#F1F5F9] border border-[#E5E7EB] rounded-xl overflow-hidden z-30 shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
+                    className="absolute top-full left-0 right-0 mt-1 bg-surface-raised border border-border rounded-xl overflow-hidden z-30 shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
                   >
                     {searchResults.map((track) => {
                       const alreadyIn = collection.trackIds.includes(track.id);
@@ -229,19 +229,19 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                           key={track.id}
                           onClick={() => !alreadyIn && handleAddTrack(track)}
                           disabled={alreadyIn}
-                          className={`w-full flex items-center gap-3 px-4 py-3 border-b border-[#E5E7EB] last:border-0 text-left transition-colors ${alreadyIn ? "opacity-40 cursor-not-allowed" : "hover:bg-[#F1F5F9]"}`}
+                          className={`w-full flex items-center gap-3 px-4 py-3 border-b border-border last:border-0 text-left transition-colors ${alreadyIn ? "opacity-40 cursor-not-allowed" : "hover:bg-surface-raised"}`}
                         >
-                          <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 bg-[#F1F5F9]">
+                          <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 bg-surface-raised">
                             {track.albumArtUrl
                               ? <img src={track.albumArtUrl} alt={track.title} className="w-full h-full object-cover" />
-                              : <span className="w-full h-full flex items-center justify-center material-symbols-outlined text-[#6B7280] text-[16px]">music_note</span>
+                              : <span className="w-full h-full flex items-center justify-center material-symbols-outlined text-text-secondary text-[16px]">music_note</span>
                             }
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="font-sans text-[13px] text-[#111827] truncate">{track.title}</p>
-                            <p className="font-sans text-[11px] text-[#6B7280] truncate">{track.artist}</p>
+                            <p className="font-sans text-[13px] text-text-primary truncate">{track.title}</p>
+                            <p className="font-sans text-[11px] text-text-secondary truncate">{track.artist}</p>
                           </div>
-                          <span className="material-symbols-outlined text-[18px] text-[#111827] opacity-60">
+                          <span className="material-symbols-outlined text-[18px] text-text-primary opacity-60">
                             {alreadyIn ? "check" : "add_circle"}
                           </span>
                         </button>
@@ -259,15 +259,15 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  className="bg-[#F1F5F9] border border-[#111827]/20 rounded-2xl px-5 py-4 flex flex-col items-center gap-3"
+                  className="bg-surface-raised border border-text-primary/20 rounded-2xl px-5 py-4 flex flex-col items-center gap-3"
                 >
                   <m.div
-                    className="w-12 h-12 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
+                    className="w-12 h-12 rounded-full bg-text-primary/10 border border-text-primary/20 flex items-center justify-center"
                     animate={{ scale: [1, 1.07, 1], opacity: [0.7, 1, 0.7] }}
                     transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut" }}
                   >
                     <m.span
-                      className="material-symbols-outlined text-[#111827] text-[22px] icon-filled"
+                      className="material-symbols-outlined text-text-primary text-[22px] icon-filled"
                       animate={{ rotate: 360 }}
                       transition={{ repeat: Infinity, duration: 2.5, ease: "linear" }}
                     >
@@ -275,9 +275,9 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                     </m.span>
                   </m.div>
                   <div className="text-center">
-                    <p className="font-sans text-[15px] text-[#111827]">DNA analiz ediliyor…</p>
+                    <p className="font-sans text-[15px] text-text-primary">DNA analiz ediliyor…</p>
                     <m.p
-                      className="font-sans text-[10px] text-[#6B7280] mt-1"
+                      className="font-sans text-[10px] text-text-secondary mt-1"
                       animate={{ opacity: [0.5, 1, 0.5] }}
                       transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
                     >
@@ -288,10 +288,10 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                   <div className="w-full flex flex-col gap-2 mt-1">
                     {[1, 2, 3].map((i) => (
                       <div key={i} className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] animate-pulse flex-shrink-0" />
+                        <div className="w-10 h-10 rounded-lg bg-surface-raised animate-pulse flex-shrink-0" />
                         <div className="flex flex-col gap-1.5 flex-1">
-                          <div className="h-3 bg-[#F1F5F9] rounded animate-pulse" style={{ width: `${65 + i * 8}%` }} />
-                          <div className="h-2 bg-[#F1F5F9] rounded animate-pulse w-2/5" />
+                          <div className="h-3 bg-surface-raised rounded animate-pulse" style={{ width: `${65 + i * 8}%` }} />
+                          <div className="h-2 bg-surface-raised rounded animate-pulse w-2/5" />
                         </div>
                       </div>
                     ))}
@@ -310,40 +310,40 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
             {/* Parça Listesi */}
             {tracks.length === 0 ? (
               <div className="py-10 text-center">
-                <span className="material-symbols-outlined text-[#D1D5DB] text-[40px] block mb-3">queue_music</span>
-                <p className="font-sans text-[13px] text-[#6B7280]">Henüz parça eklenmedi.</p>
-                <p className="font-sans text-[11px] text-[#D1D5DB] mt-1">Yukarıdan şarkı arayıp ekleyebilirsin.</p>
+                <span className="material-symbols-outlined text-text-tertiary text-[40px] block mb-3">queue_music</span>
+                <p className="font-sans text-[13px] text-text-secondary">Henüz parça eklenmedi.</p>
+                <p className="font-sans text-[11px] text-text-tertiary mt-1">Yukarıdan şarkı arayıp ekleyebilirsin.</p>
               </div>
             ) : (
               <div className="flex flex-col">
                 {tracks.map((track) => (
-                  <m.div key={track.id} layout className="flex items-center gap-3 py-3.5 border-b border-[#E5E7EB]">
-                    <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 bg-[#F1F5F9] border border-[#E5E7EB]">
+                  <m.div key={track.id} layout className="flex items-center gap-3 py-3.5 border-b border-border">
+                    <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 bg-surface-raised border border-border">
                       {track.albumArtUrl
                         ? <img src={track.albumArtUrl} alt={track.title} className="w-full h-full object-cover" />
-                        : <span className="w-full h-full flex items-center justify-center material-symbols-outlined text-[#6B7280] text-[16px]">music_note</span>
+                        : <span className="w-full h-full flex items-center justify-center material-symbols-outlined text-text-secondary text-[16px]">music_note</span>
                       }
                     </div>
                     <div className="flex flex-col flex-1 min-w-0">
-                      <span className="font-sans text-[14px] text-[#111827] truncate">{track.title}</span>
-                      <span className="font-sans text-[11px] text-[#6B7280] truncate">{track.artist}</span>
+                      <span className="font-sans text-[14px] text-text-primary truncate">{track.title}</span>
+                      <span className="font-sans text-[11px] text-text-secondary truncate">{track.artist}</span>
                       {track.dna ? (
-                        <span className="font-sans text-[9px] text-[#D1D5DB] tracking-wide mt-0.5">
+                        <span className="font-sans text-[9px] text-text-tertiary tracking-wide mt-0.5">
                           DNA · {track.dna.atmosphere.slice(0, 2).join(" · ")}
                         </span>
                       ) : analyzingId === track.id ? (
                         <span className="flex items-center gap-1 mt-0.5">
                           <m.span
-                            className="material-symbols-outlined text-[11px] text-[#111827]/60"
+                            className="material-symbols-outlined text-[11px] text-text-primary/60"
                             animate={{ rotate: 360 }}
                             transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                           >refresh</m.span>
-                          <span className="font-sans text-[9px] text-[#111827]/60">DNA analiz ediliyor…</span>
+                          <span className="font-sans text-[9px] text-text-primary/60">DNA analiz ediliyor…</span>
                         </span>
                       ) : (
                         <button
                           onClick={() => analyzeDNA(track)}
-                          className="text-left font-sans text-[9px] text-[#111827]/50 hover:text-[#111827] mt-0.5 transition-colors"
+                          className="text-left font-sans text-[9px] text-text-primary/50 hover:text-text-primary mt-0.5 transition-colors"
                         >
                           DNA analiz et
                         </button>
@@ -353,14 +353,14 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                       {track.previewUrl && (
                         <button
                           onClick={() => setActiveTrack(track)}
-                          className="w-8 h-8 flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#111827] transition-colors"
+                          className="w-8 h-8 flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary transition-colors"
                         >
                           <span className="material-symbols-outlined text-[18px] icon-filled">play_arrow</span>
                         </button>
                       )}
                       <button
                         onClick={() => removeTrackFromCollection(collectionId, track.id)}
-                        className="w-8 h-8 flex items-center justify-center rounded-lg text-[#6B7280] hover:text-rose-500/70 transition-colors"
+                        className="w-8 h-8 flex items-center justify-center rounded-lg text-text-secondary hover:text-rose-500/70 transition-colors"
                       >
                         <span className="material-symbols-outlined text-[16px]">remove_circle_outline</span>
                       </button>
@@ -383,19 +383,19 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
           >
             {!collection.dna ? (
               <div className="py-10 text-center flex flex-col items-center gap-3">
-                <span className="material-symbols-outlined text-[#D1D5DB] text-[40px]">radar</span>
-                <p className="font-sans text-[18px] text-[#111827]">DNA henüz hazır değil</p>
-                <p className="font-sans text-[12px] text-[#6B7280] max-w-[220px] leading-relaxed">
+                <span className="material-symbols-outlined text-text-tertiary text-[40px]">radar</span>
+                <p className="font-sans text-[18px] text-text-primary">DNA henüz hazır değil</p>
+                <p className="font-sans text-[12px] text-text-secondary max-w-[220px] leading-relaxed">
                   Koleksiyona en az 1 şarkı ekle ve DNA analizini tamamla.
                 </p>
               </div>
             ) : (
               <>
-                <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl p-4 flex items-center gap-4">
+                <div className="bg-surface-raised border border-text-primary/15 rounded-2xl p-4 flex items-center gap-4">
                   <DnaRadarChart dna={collection.dna} size={80} showLabels={false} animated={false} />
                   <div>
-                    <p className="font-sans text-[10px] tracking-widest uppercase text-[#6B7280] mb-1">Koleksiyon DNA</p>
-                    <p className="font-sans text-[12px] text-[#111827]/80 leading-relaxed">
+                    <p className="font-sans text-[10px] tracking-widest uppercase text-text-secondary mb-1">Koleksiyon DNA</p>
+                    <p className="font-sans text-[12px] text-text-primary/80 leading-relaxed">
                       Bu DNA profiline benzer şarkılar aranacak.
                     </p>
                   </div>
@@ -404,7 +404,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                 <button
                   onClick={handleMatchDNA}
                   disabled={isMatching || matchCountdown !== null}
-                  className="flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#111827]/10 border border-[#111827]/20 text-[#111827] font-sans text-[12px] tracking-widest uppercase hover:bg-[#111827]/15 transition-colors disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 py-3.5 rounded-xl bg-text-primary/10 border border-text-primary/20 text-text-primary font-sans text-[12px] tracking-widest uppercase hover:bg-text-primary/15 transition-colors disabled:opacity-50"
                 >
                   <m.span
                     className="material-symbols-outlined text-[18px] icon-filled"
@@ -424,9 +424,9 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                 )}
                 
                 {matchCountdown !== null && (
-                  <div className="px-4 py-3 bg-[#111827]/10 border border-[#111827]/20 rounded-xl flex items-center justify-between">
-                    <p className="font-sans text-[11px] tracking-wide text-[#111827]/80">Yapay zeka analiz için dinleniyor. Süre bitince otomatik denenecek.</p>
-                    <span className="font-sans text-[18px] text-[#111827]">{matchCountdown}</span>
+                  <div className="px-4 py-3 bg-text-primary/10 border border-text-primary/20 rounded-xl flex items-center justify-between">
+                    <p className="font-sans text-[11px] tracking-wide text-text-primary/80">Yapay zeka analiz için dinleniyor. Süre bitince otomatik denenecek.</p>
+                    <span className="font-sans text-[18px] text-text-primary">{matchCountdown}</span>
                   </div>
                 )}
 
@@ -440,14 +440,14 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                       className="flex flex-col gap-5"
                     >
                       {/* AI Status Kartı */}
-                      <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-5 py-5 flex flex-col items-center gap-4">
+                      <div className="bg-surface-raised border border-text-primary/15 rounded-2xl px-5 py-5 flex flex-col items-center gap-4">
                         <m.div
-                          className="w-14 h-14 rounded-full bg-[#111827]/10 border border-[#111827]/20 flex items-center justify-center"
+                          className="w-14 h-14 rounded-full bg-text-primary/10 border border-text-primary/20 flex items-center justify-center"
                           animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
                           transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
                         >
                           <m.span
-                            className="material-symbols-outlined text-[#111827] text-[24px] icon-filled"
+                            className="material-symbols-outlined text-text-primary text-[24px] icon-filled"
                             animate={{ rotate: 360 }}
                             transition={{ repeat: Infinity, duration: 3, ease: "linear" }}
                           >
@@ -455,9 +455,9 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                           </m.span>
                         </m.div>
                         <div className="text-center">
-                          <p className="font-sans text-[16px] text-[#111827] mb-1">DNA eşleştiriliyor…</p>
+                          <p className="font-sans text-[16px] text-text-primary mb-1">DNA eşleştiriliyor…</p>
                           <m.p
-                            className="font-sans text-[11px] text-[#6B7280] leading-relaxed"
+                            className="font-sans text-[11px] text-text-secondary leading-relaxed"
                             animate={{ opacity: [0.5, 1, 0.5] }}
                             transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut" }}
                           >
@@ -474,14 +474,14 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                             initial={{ opacity: 0, y: 12 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: i * 0.1 }}
-                            className="rounded-2xl overflow-hidden bg-[#F1F5F9] border border-[#E5E7EB]"
+                            className="rounded-2xl overflow-hidden bg-surface-raised border border-border"
                           >
-                            <div className="aspect-square bg-[#F1F5F9] animate-pulse" />
+                            <div className="aspect-square bg-surface-raised animate-pulse" />
                             <div className="p-3 flex flex-col gap-2">
-                              <div className="h-3 bg-[#F1F5F9] rounded animate-pulse w-4/5" />
-                              <div className="h-2.5 bg-[#F1F5F9] rounded animate-pulse w-3/5" />
+                              <div className="h-3 bg-surface-raised rounded animate-pulse w-4/5" />
+                              <div className="h-2.5 bg-surface-raised rounded animate-pulse w-3/5" />
                             </div>
-                            <div className="h-10 border-t border-[#E5E7EB] bg-[#F1F5F9]/50 animate-pulse" />
+                            <div className="h-10 border-t border-border bg-surface-raised/50 animate-pulse" />
                           </m.div>
                         ))}
                       </div>
@@ -490,25 +490,25 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                 </AnimatePresence>
 
                 {matchResults.length > 0 && (
-                  <div className="bg-[#F1F5F9] border border-[#111827]/15 rounded-2xl px-4 py-4 flex flex-col gap-3">
+                  <div className="bg-surface-raised border border-text-primary/15 rounded-2xl px-4 py-4 flex flex-col gap-3">
                     {/* AI Gerekçesi */}
                     <div className="flex items-start gap-2">
-                      <span className="material-symbols-outlined text-[#111827] text-[14px] mt-0.5 icon-filled flex-shrink-0">auto_awesome</span>
-                      <p className="font-sans text-[11px] text-[#111827]/80 leading-relaxed">
+                      <span className="material-symbols-outlined text-text-primary text-[14px] mt-0.5 icon-filled flex-shrink-0">auto_awesome</span>
+                      <p className="font-sans text-[11px] text-text-primary/80 leading-relaxed">
                         {matchReason || "DNA profiline göre seçildi."}
                       </p>
                     </div>
                     {/* Gemini'nin önerdiği sanatçılar */}
                     {matchArtists.length > 0 && (
                       <div className="flex flex-col gap-1.5">
-                        <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-[#6B7280]">
+                        <p className="font-sans text-[9px] tracking-[0.15em] uppercase text-text-secondary">
                           Yapay zekanın önerdiği sanatçılar
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {matchArtists.map((artist) => (
                             <span
                               key={artist}
-                              className="px-2 py-0.5 rounded-lg bg-[#111827]/8 border border-[#111827]/15 font-sans text-[10px] text-[#111827]/70"
+                              className="px-2 py-0.5 rounded-lg bg-text-primary/8 border border-text-primary/15 font-sans text-[10px] text-text-primary/70"
                             >
                               {artist}
                             </span>
@@ -538,7 +538,7 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
                         {!collection.trackIds.includes(track.id) && (
                           <button
                             onClick={() => handleAddTrack(track)}
-                            className="mt-2 w-full py-2 rounded-xl bg-[#F1F5F9] border border-[#E5E7EB] font-sans text-[10px] tracking-widest uppercase text-[#6B7280] hover:text-[#111827] hover:border-[#111827]/30 transition-all"
+                            className="mt-2 w-full py-2 rounded-xl bg-surface-raised border border-border font-sans text-[10px] tracking-widest uppercase text-text-secondary hover:text-text-primary hover:border-text-primary/30 transition-all"
                           >
                             Koleksiyona Ekle
                           </button>
@@ -558,20 +558,20 @@ export default function MusicCollectionDetail({ collectionId }: Props) {
         {showDelete && (
           <>
             <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowDelete(false)} className="fixed inset-0 bg-[#F8F9FA]/70 z-40" />
+              onClick={() => setShowDelete(false)} className="fixed inset-0 bg-bg/70 z-40" />
             <m.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[414px] z-50 bg-[#F1F5F9] border-t border-[#E5E7EB] rounded-t-3xl px-5 pt-6 pb-10"
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[414px] z-50 bg-surface-raised border-t border-border rounded-t-3xl px-5 pt-6 pb-10"
             >
-              <div className="w-10 h-1 bg-[#F1F5F9] rounded-full mx-auto mb-6" />
-              <p className="font-sans text-[20px] text-[#111827] text-center mb-2">Koleksiyonu Sil</p>
-              <p className="font-sans text-[13px] text-[#6B7280] text-center mb-6">
+              <div className="w-10 h-1 bg-surface-raised rounded-full mx-auto mb-6" />
+              <p className="font-sans text-[20px] text-text-primary text-center mb-2">Koleksiyonu Sil</p>
+              <p className="font-sans text-[13px] text-text-secondary text-center mb-6">
                 "{collection.name}" silinecek. Bu işlem geri alınamaz.
               </p>
               <div className="flex gap-3">
                 <button onClick={() => setShowDelete(false)}
-                  className="flex-1 py-3.5 rounded-xl bg-[#F1F5F9] text-[#111827] font-sans text-[12px] tracking-widest uppercase">
+                  className="flex-1 py-3.5 rounded-xl bg-surface-raised text-text-primary font-sans text-[12px] tracking-widest uppercase">
                   Vazgeç
                 </button>
                 <button onClick={handleDelete}
