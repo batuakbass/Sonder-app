@@ -167,6 +167,7 @@ export default function MusicTrackCard({
 
   // ── Full variant — keşif kartı (compact square + slide-up expand) ──
   return (
+    <div className="flex flex-col gap-2 group/card">
     <div
       className="relative w-full aspect-square rounded-2xl overflow-hidden bg-surface cursor-pointer group"
       style={{ boxShadow: "0 4px 20px -4px rgba(0,0,0,0.18)" }}
@@ -323,6 +324,23 @@ export default function MusicTrackCard({
           trackLabel={`${track.title} — ${track.artist}`}
         />
       )}
+    </div>
+
+      {/* Poster altı: şarkı + sanatçı */}
+      <div className="flex flex-col px-0.5 min-w-0">
+        <p
+          className="font-sans text-[12.5px] font-semibold text-text-primary tracking-tight leading-tight truncate"
+          title={track.title}
+        >
+          {track.title}
+        </p>
+        <p
+          className="font-sans text-[10.5px] text-text-secondary tracking-[0.02em] leading-tight truncate mt-0.5"
+          title={track.artist}
+        >
+          {track.artist}
+        </p>
+      </div>
     </div>
   );
 }

@@ -51,8 +51,12 @@ export default function TopPersonsList({ title, persons, type, scope }: Props) {
               p.overlap === "both"
                 ? "bg-emerald-50 border-emerald-200"
                 : "bg-transparent border-transparent";
+            const affinity = Math.round(p.affinityScore);
             return (
               <li key={p.extId} className="flex items-center gap-3">
+                <span className="text-[11px] tabular-nums text-[#9CA3AF] w-5 text-right shrink-0">
+                  {idx + 1}
+                </span>
                 <a
                   href={`/people/${type}/${p.extId}`}
                   className={`flex items-center gap-3 flex-1 hover:bg-[#F8F9FA] rounded-lg p-1 -m-1 transition border ${overlapBg}`}
@@ -95,12 +99,17 @@ export default function TopPersonsList({ title, persons, type, scope }: Props) {
                       />
                     </div>
                   </div>
-                  <span
-                    className="text-xs text-[#9CA3AF] tabular-nums whitespace-nowrap"
-                    title={`Affinity: ${p.affinityScore.toFixed(0)} · ${p.workCount} eser`}
+                  <div
+                    className="flex flex-col items-end justify-center shrink-0 leading-tight"
+                    title={`Affinity ${affinity} puan · ${p.workCount} eser`}
                   >
-                    {p.workCount}×
-                  </span>
+                    <span className="text-sm font-semibold text-[#111827] tabular-nums">
+                      {affinity}
+                    </span>
+                    <span className="text-[10px] text-[#9CA3AF] tabular-nums">
+                      {p.workCount} eser
+                    </span>
+                  </div>
                 </a>
               </li>
             );

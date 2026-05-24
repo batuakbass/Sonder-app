@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import { useMovieStore, type MovieDNA } from "@/store/useMovieStore";
 import { useSeriesStore, type SeriesDNA } from "@/store/useSeriesStore";
+import {
+  movieDnaToUniversal,
+  seriesDnaToUniversal,
+  type UniversalDna,
+} from "@/lib/recommender/universalDna";
 import Link from "next/link";
 
 /**
@@ -11,10 +16,12 @@ import Link from "next/link";
  * Strateji:
  *   1. useMovieStore/useSeriesStore'dan bu item'ın kütüphane DNA'sını al
  *   2. /api/profile/aggregate'den user aggregate DNA centroid'ini al
- *   3. Client-side cosine similarity hesapla
- *   4. 0-100 uyum yüzdesi + en uyumlu / divergent 3 eksen göster
- *
- * Kütüphanede yoksa nazikçe CTA göster.
+ *      (UniversalDna formatında: 6 eksen)
+ *   3. Item DNA'yı (MovieDNA/SeriesDNA, 4 zorunlu + 4 opsiyonel eksen) da
+ *      UniversalDna'ya normalize et — böylece eski eserlerde opsiyonel
+ *      eksenler yokken null vektör değil, fallback'lerle vektör elde edilir.
+ *   4. 6-eksen cosine similarity hesapla → 0-100 uyum
+ *   5. Eksenleri TR etiketlerle göster
  */
 
 interface Props {
@@ -22,33 +29,31 @@ interface Props {
   scope: "movies" | "series";
 }
 
-const AXIS_LABELS: Record<string, string> = {
+// UniversalDna eksenleri → TR label (radar etiketleriyle hizalı, kullanıcıya tanıdık)
+const AXIS_LABELS: Record<keyof Omit<UniversalDna, "tags">, string> = {
   pacing: "Tempo",
   mood: "Atmosfer",
   complexity: "Karmaşıklık",
-  visuality: "Görsel Dil",
-  dialogueDensity: "Diyalog Yoğunluğu",
-  narrativeLinearity: "Anlatı Düzeni",
-  emotionalIntensity: "Duygusal Yoğunluk",
-  realismLevel: "Gerçekçilik",
+  intensity: "Duygusal Yoğunluk",
+  realism: "Gerçekçilik",
+  narrativeDensity: "Anlatı Yoğunluğu",
 };
 
-const AXIS_KEYS: (keyof MovieDNA | keyof SeriesDNA)[] = [
+const AXIS_KEYS: (keyof Omit<UniversalDna, "tags">)[] = [
   "pacing",
   "mood",
   "complexity",
-  "visuality",
-  "dialogueDensity",
-  "narrativeLinearity",
-  "emotionalIntensity",
-  "realismLevel",
+  "intensity",
+  "realism",
+  "narrativeDensity",
 ];
 
-function dnaToVector(dna: Record<string, unknown> | null | undefined): number[] | null {
+/** UniversalDna'nın 6 sayısal eksenini sırayla [pacing, mood, ...] vektörüne çevirir. */
+function universalToVector(dna: UniversalDna | null | undefined): number[] | null {
   if (!dna) return null;
   const vec: number[] = [];
   for (const key of AXIS_KEYS) {
-    const v = dna[key as string];
+    const v = dna[key];
     if (typeof v !== "number" || !Number.isFinite(v)) return null;
     vec.push(v);
   }
@@ -71,7 +76,7 @@ function cosineSimilarity(a: number[], b: number[]): number {
 }
 
 interface AxisDiff {
-  key: string;
+  key: keyof Omit<UniversalDna, "tags">;
   label: string;
   itemVal: number;
   userVal: number;
@@ -82,7 +87,7 @@ export default function DnaCompatibilityCard({ tmdbId, scope }: Props) {
   const movieLibrary = useMovieStore((s) => s.movieLibrary);
   const seriesLibrary = useSeriesStore((s) => s.seriesLibrary);
 
-  const [userDna, setUserDna] = useState<Record<string, unknown> | null>(null);
+  const [userDna, setUserDna] = useState<UniversalDna | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Library item lookup
@@ -91,14 +96,21 @@ export default function DnaCompatibilityCard({ tmdbId, scope }: Props) {
       ? movieLibrary.find((m) => m.tmdbId === tmdbId)
       : seriesLibrary.find((s) => s.tmdbId === tmdbId);
 
-  const itemDna = (libItem?.dna ?? null) as Record<string, unknown> | null;
+  // Item DNA → UniversalDna (opsiyonel eksenler için fallback'ler movieDnaToUniversal
+  // içinde uygulanır; eski eserlerin DNA'sında dialogueDensity/realismLevel olmasa
+  // bile null değil makul bir vektör çıkar)
+  const itemDna: UniversalDna | null = libItem?.dna
+    ? scope === "movies"
+      ? movieDnaToUniversal(libItem.dna as MovieDNA)
+      : seriesDnaToUniversal(libItem.dna as SeriesDNA)
+    : null;
 
-  // Fetch user aggregate DNA
+  // Fetch user aggregate DNA (UniversalDna)
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/profile/aggregate?scope=${scope}`, { method: "POST" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { aggregateDna?: Record<string, unknown> } | null) => {
+      .then((data: { aggregateDna?: UniversalDna | null } | null) => {
         if (cancelled) return;
         setUserDna(data?.aggregateDna ?? null);
       })
@@ -115,8 +127,8 @@ export default function DnaCompatibilityCard({ tmdbId, scope }: Props) {
   }, [scope]);
 
   // ── Calculate ──
-  const itemVec = dnaToVector(itemDna);
-  const userVec = dnaToVector(userDna);
+  const itemVec = universalToVector(itemDna);
+  const userVec = universalToVector(userDna);
 
   if (loading) {
     return (
@@ -160,8 +172,8 @@ export default function DnaCompatibilityCard({ tmdbId, scope }: Props) {
 
   // Axis-level diffs (closest = aligned, biggest gap = divergent)
   const diffs: AxisDiff[] = AXIS_KEYS.map((key, i) => ({
-    key: key as string,
-    label: AXIS_LABELS[key as string] || (key as string),
+    key,
+    label: AXIS_LABELS[key] ?? key,
     itemVal: itemVec[i],
     userVal: userVec[i],
     diff: Math.abs(itemVec[i] - userVec[i]),

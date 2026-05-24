@@ -56,6 +56,8 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
   const [tab, setTab] = useState<Scope>(initialTab);
   const [data, setData] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [recomputing, setRecomputing] = useState(false);
+  const [recomputeMsg, setRecomputeMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -71,6 +73,64 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
     const params = new URLSearchParams(sp?.toString() ?? "");
     params.set("tab", next);
     router.replace(`/profile?${params.toString()}`);
+  }
+
+  /**
+   * Yönetmen + Oyuncu affinity tablosunu (user_person_affinity) Inngest üzerinden
+   * yeniden hesaplar. Affinity formülü güncellendiğinde (ör. rating-weighted scale)
+   * DB'deki eski skorlar yenilenmek zorunda — bu düğme onu tetikler.
+   *
+   * Cross-domain tab'inde her iki scope (movies+series) için de kuyruğa atar.
+   * Music tab'inde artist için.
+   */
+  async function recompute() {
+    if (recomputing) return;
+    setRecomputing(true);
+    setRecomputeMsg("Hesaplama kuyruğa alındı…");
+
+    const targetScopes: Array<"movies" | "series" | "music"> =
+      tab === "cross-domain"
+        ? ["movies", "series"]
+        : tab === "music"
+          ? ["music"]
+          : [tab];
+
+    const jobs: Array<{ personType: "director" | "actor" | "artist"; scope: "movies" | "series" | "music" }> = [];
+    for (const s of targetScopes) {
+      if (s === "music") {
+        jobs.push({ personType: "artist", scope: "music" });
+      } else {
+        jobs.push({ personType: "director", scope: s });
+        jobs.push({ personType: "actor", scope: s });
+      }
+    }
+
+    try {
+      await Promise.all(
+        jobs.map((j) =>
+          fetch("/api/people/recompute", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(j),
+          }),
+        ),
+      );
+
+      // Aggregate cache'i de zorla yenile — yeni affinity skorları profile'a yansısın
+      const aggRes = await fetch(`/api/profile/aggregate?scope=${tab}&forceRefresh=true`, {
+        method: "POST",
+      });
+      if (aggRes.ok) {
+        const d = (await aggRes.json()) as ProfileData;
+        setData(d);
+      }
+      setRecomputeMsg("Hesaplama tamamlandı. Yönetmen/oyuncu sıralaması güncellendi.");
+    } catch {
+      setRecomputeMsg("Hesaplama başlatılamadı — bir sorun oldu, tekrar dene.");
+    } finally {
+      setRecomputing(false);
+      setTimeout(() => setRecomputeMsg(null), 5000);
+    }
   }
 
   return (
@@ -96,11 +156,26 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
         <div className="text-[#6B7280]">Yükleniyor…</div>
       ) : data ? (
         <div className="space-y-6">
-          {data.cached && data.cachedAt && (
-            <p className="text-xs text-[#9CA3AF]">
-              Önbellekten — {new Date(data.cachedAt).toLocaleString("tr-TR")}
-            </p>
-          )}
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex flex-col gap-0.5">
+              {data.cached && data.cachedAt && (
+                <p className="text-xs text-[#9CA3AF]">
+                  Önbellekten — {new Date(data.cachedAt).toLocaleString("tr-TR")}
+                </p>
+              )}
+              {recomputeMsg && (
+                <p className="text-xs text-[#111827]">{recomputeMsg}</p>
+              )}
+            </div>
+            <button
+              onClick={recompute}
+              disabled={recomputing}
+              className="text-xs px-3 py-1.5 rounded-full border border-[#E5E7EB] text-[#111827] hover:bg-[#F8F9FA] disabled:opacity-50 disabled:cursor-not-allowed transition"
+              title="Yönetmen/oyuncu affinity skorlarını rating-ağırlıklı formülle yeniden hesaplar"
+            >
+              {recomputing ? "Hesaplanıyor…" : "↻ Yeniden Hesapla"}
+            </button>
+          </div>
           {data.partial && (
             <p className="text-xs text-[#92400E]">
               Bazı bilgiler şu an mevcut değil — tekrar deneyin.
