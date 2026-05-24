@@ -64,14 +64,15 @@ const ANCHORS: AnchorEntry[] = [
   },
 ];
 
+// 2026-05 yeniden adlandırma — radar chart label'ları ile sync
 const AXIS_LABELS: Record<AxisKey, string> = {
   pacing: "Tempo",
-  mood: "Ruh Hali",
+  mood: "Atmosfer",
   complexity: "Karmaşıklık",
-  visuality: "Görsellik",
-  dialogueDensity: "Diyalog",
-  narrativeLinearity: "Anlatı",
-  emotionalIntensity: "Duygu",
+  visuality: "Görsel Dil",
+  dialogueDensity: "Diyalog Yoğunluğu",
+  narrativeLinearity: "Anlatı Düzeni",
+  emotionalIntensity: "Duygusal Yoğunluk",
   realismLevel: "Gerçekçilik",
 };
 
@@ -154,7 +155,9 @@ export default function DnaInsightCard({
 }: DnaInsightCardProps) {
   if (!dna) return null;
 
-  const radarSize = compact ? 200 : 300;
+  // 2026-05 responsive fix: küçük ekranlarda 300px taşmasın
+  // compact=true → 200, non-compact → 260 (eskiden 300 idi, modal sığmıyordu)
+  const radarSize = compact ? 200 : 260;
 
   const atmosphere = dna.atmosphere || [];
   const themes = dna.themes || [];
@@ -162,31 +165,29 @@ export default function DnaInsightCard({
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-xl border p-3 ${
+      className={`flex flex-col gap-3 rounded-xl border p-3 max-w-full overflow-hidden ${
         theme === "dark"
-          ? "bg-white/5 border-white/10 text-white/90"
+          ? "bg-surface-raised border-border text-text-primary"
           : "border-border bg-bg"
       }`}
     >
       {/* Header */}
       <div className="flex items-center gap-1.5">
         <span
-          className={`font-sans text-[9px] tracking-[0.14em] uppercase flex-1 ${
-            theme === "dark" ? "text-white/60" : "text-text-tertiary"
-          }`}
+          className="font-sans text-[9px] tracking-[0.14em] uppercase flex-1 text-text-tertiary"
         >
           {title || "DNA Analizi"}
         </span>
         <span
-          className={`material-symbols-outlined ${theme === "dark" ? "text-white/60" : "text-text-tertiary"}`}
+          className="material-symbols-outlined text-text-tertiary"
           style={{ fontSize: 14 }}
         >
           info
         </span>
       </div>
 
-      {/* Radar */}
-      <div className="flex justify-center">
+      {/* Radar — center-aligned, container'a sığsın */}
+      <div className="flex justify-center max-w-full overflow-hidden">
         {type === "movie" ? (
           <MovieDnaRadarChart
             dna={dna as MovieDNA}
@@ -208,28 +209,18 @@ export default function DnaInsightCard({
       {!compact && (
         <details className="group">
           <summary
-            className={`cursor-pointer list-none flex items-center gap-1.5 transition-colors select-none ${
-              theme === "dark"
-                ? "text-white/60 hover:text-white/90"
-                : "text-text-secondary hover:text-text-primary"
-            }`}
+            className="cursor-pointer list-none flex items-center gap-1.5 transition-colors select-none text-text-secondary hover:text-text-primary"
           >
             <span className="material-symbols-outlined text-[14px] transition-transform group-open:rotate-90">
               chevron_right
             </span>
             <span className="font-sans text-[10px] tracking-wide">Anchor&apos;larla karşılaştır</span>
           </summary>
-          <div
-            className={`mt-2 flex flex-col gap-1 pl-1 rounded-lg p-2 ${
-              theme === "dark" ? "bg-black/30" : ""
-            }`}
-          >
+          <div className="mt-2 flex flex-col gap-1 pl-1 rounded-lg p-2 bg-surface">
             {ALL_AXES.map((axis) => (
               <p
                 key={axis}
-                className={`font-sans text-[8px] leading-relaxed ${
-                  theme === "dark" ? "text-white/75" : "text-text-primary"
-                }`}
+                className="font-sans text-[9px] leading-relaxed text-text-secondary"
               >
                 {buildComparisonLine(dna, axis)}
               </p>
@@ -240,11 +231,7 @@ export default function DnaInsightCard({
 
       {/* Tag clouds */}
       {(atmosphere.length > 0 || themes.length > 0 || cinematography.length > 0) && (
-        <div
-          className={`flex flex-col gap-2 border-t pt-2 ${
-            theme === "dark" ? "border-white/15" : "border-border"
-          }`}
-        >
+        <div className="flex flex-col gap-2 border-t border-border pt-2">
           <TagCloud type="atmosphere" tags={atmosphere} />
           <TagCloud type="themes" tags={themes} />
           <TagCloud type="cinematography" tags={cinematography} />

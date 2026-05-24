@@ -165,169 +165,148 @@ export default function MusicTrackCard({
     );
   }
 
-  // ── Full variant — keşif kartı ──
+  // ── Full variant — keşif kartı (compact square + slide-up expand) ──
   return (
     <div
-      className="relative h-full w-full rounded-[24px] overflow-hidden bg-[#f5f5f7] cursor-pointer group isolation-auto"
-      style={{ boxShadow: "0 8px 30px -8px rgba(0,0,0,0.12)" }}
-      onClick={() => !showActions && setShowActions(true)}
+      className="relative w-full aspect-square rounded-2xl overflow-hidden bg-surface cursor-pointer group"
+      style={{ boxShadow: "0 4px 20px -4px rgba(0,0,0,0.18)" }}
+      onClick={() => setShowActions((prev) => !prev)}
     >
-      {/* Background Image */}
+      {/* Album Art (full bleed) */}
       <div className="absolute inset-0 bg-surface-raised">
         {track.albumArtUrl ? (
           <img
             src={track.albumArtUrl}
             alt={track.album || track.title}
-            className="w-full h-full object-cover transition-transform duration-[1.2s] cubic-bezier(0.16, 1, 0.3, 1) group-hover:scale-[1.03]"
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-surface-raised">
-            <span className="material-symbols-outlined text-black/10 text-[80px]">album</span>
+            <span className="material-symbols-outlined text-text-tertiary text-[48px]">album</span>
           </div>
         )}
       </div>
 
-      {/* Koleksiyonda rozeti */}
+      {/* Dim overlay when not expanded — subtle gradient at bottom */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
+
+      {/* Koleksiyonda rozeti — top-right */}
       <AnimatePresence>
-        {inCollection && (
+        {inCollection && !showActions && (
           <m.div
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
-            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/70 backdrop-blur-2xl saturate-150 flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.08)] border border-white/40 z-10 pointer-events-none"
+            className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-surface/70 backdrop-blur-xl flex items-center justify-center border border-border z-10 pointer-events-none"
           >
-            <span className="material-symbols-outlined icon-filled text-text-primary text-[18px]">favorite</span>
+            <span className="material-symbols-outlined icon-filled text-text-primary text-[14px]">favorite</span>
           </m.div>
         )}
       </AnimatePresence>
 
-      {/* Default Content (Not expanded) */}
+      {/* Default: center play icon on hover */}
       <AnimatePresence>
         {!showActions && (
-          <m.div 
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            className="absolute bottom-0 left-0 w-full p-3.5 flex flex-col justify-end z-10"
+          <m.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none"
           >
-            <div className="bg-white/70 backdrop-blur-[32px] saturate-200 border border-white/50 shadow-[0_8px_30px_rgb(0,0,0,0.08)] rounded-[20px] p-4 flex flex-col pointer-events-auto relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-b from-white/40 to-transparent pointer-events-none" />
-              <div className="relative z-10">
-                <p className="font-sans text-[16px] font-semibold text-text-primary tracking-tight leading-tight line-clamp-1">
-                  {track.title}
-                </p>
-                <p className="font-sans text-[13px] text-text-tertiary mt-1 font-medium truncate tracking-tight">
-                  {track.artist}
-                  {track.album && <span className="opacity-70"> · {track.album}</span>}
-                </p>
-                {showReason && (
-                  <p className="font-sans text-[12px] text-text-tertiary mt-2.5 leading-relaxed line-clamp-2">
-                    {showReason}
-                  </p>
-                )}
-                <div className="mt-3.5" onClick={(e) => e.stopPropagation()}>
-                  <MiniAudioPlayer track={track} />
-                </div>
-              </div>
+            <div className="w-10 h-10 rounded-full bg-surface/60 backdrop-blur-md border border-border/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+              <span className="material-symbols-outlined icon-filled text-text-primary text-[20px]">play_arrow</span>
             </div>
           </m.div>
         )}
       </AnimatePresence>
 
-      {/* Expanded Actions Overlay */}
+      {/* Expanded: slide-up info + actions panel */}
       <AnimatePresence>
         {showActions && (
           <m.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 400, damping: 30 }}
-            className="absolute inset-0 bg-white/75 backdrop-blur-[40px] saturate-200 p-6 flex flex-col z-20 overflow-y-auto no-scrollbar"
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ type: "spring", stiffness: 400, damping: 36 }}
+            className="absolute inset-x-0 bottom-0 bg-surface/90 backdrop-blur-2xl border-t border-border z-20 flex flex-col p-3 gap-2.5"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Close Button */}
-            <button
-               onClick={(e) => { e.stopPropagation(); setShowActions(false); }}
-               className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-text-primary transition-colors"
-            >
-                <span className="material-symbols-outlined text-[14px]">close</span>
-            </button>
-
-            <div className="pt-2 pr-10">
-              <p className="font-sans text-[20px] font-bold text-text-primary tracking-tight leading-tight line-clamp-2">
+            {/* Track info */}
+            <div className="pr-7">
+              <p className="font-sans text-[13px] font-semibold text-text-primary tracking-tight leading-tight line-clamp-1">
                 {track.title}
               </p>
-              <p className="font-sans text-[15px] text-text-tertiary mt-1.5 font-medium truncate tracking-tight">
+              <p className="font-sans text-[11px] text-text-secondary mt-0.5 truncate tracking-tight">
                 {track.artist}
               </p>
-              <div className="mt-6 pointer-events-auto">
-                <MiniAudioPlayer track={track} />
-              </div>
             </div>
 
-            <div className="flex flex-col gap-3 mt-auto pt-6 border-t border-black/5">
-              {(resolvedSpotifyUrl || track.spotifyUrl || track.title) && (
-                <a
-                  href={
-                    resolvedSpotifyId
-                      ? `https://open.spotify.com/track/${resolvedSpotifyId}`
-                      : track.spotifyUrl ||
-                        `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => addListenEvent({ trackId: track.id, reaction: "saved", context })}
-                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#1DB954]/10 hover:bg-[#1DB954]/20 text-text-primary rounded-2xl transition-colors font-semibold text-[14px] tracking-tight"
-                >
-                  <SpotifyIcon className="w-5 h-5 text-[#1DB954]" />
-                  Spotify'da Aç
-                </a>
-              )}
+            {/* Close button */}
+            <button
+              onClick={(e) => { e.stopPropagation(); setShowActions(false); }}
+              className="absolute top-2.5 right-2.5 w-6 h-6 flex items-center justify-center rounded-full bg-surface-raised border border-border text-text-secondary hover:text-text-primary transition-colors"
+            >
+              <span className="material-symbols-outlined text-[13px]">close</span>
+            </button>
 
-              <div className="flex gap-2.5">
-                <button
-                  onClick={handleDislike}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-text-tertiary hover:text-text-primary shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
-                >
-                  <span className={`material-symbols-outlined text-[18px] ${reaction === "disliked" ? "icon-filled text-rose-500" : ""}`}>thumb_down</span>
-                  Geç
-                </button>
+            {/* Audio preview */}
+            <div onClick={(e) => e.stopPropagation()}>
+              <MiniAudioPlayer track={track} />
+            </div>
 
-                <button
-                  onClick={handleLove}
-                  className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl transition-all text-[13px] tracking-tight font-bold shadow-[0_2px_8px_rgba(0,0,0,0.08)] ${
-                    inCollection
-                      ? "bg-text-primary text-white"
-                      : "bg-text-primary hover:bg-black text-white"
-                  }`}
-                >
-                  <span className={`material-symbols-outlined text-[18px] ${inCollection ? "icon-filled text-white" : ""}`}>favorite</span>
-                  {inCollection ? "Kayıtlı" : "Beğen"}
-                </button>
-              </div>
+            {/* Action row */}
+            <div className="flex gap-1.5">
+              <button
+                onClick={handleDislike}
+                className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-xl bg-surface-raised border border-border text-text-secondary hover:text-text-primary transition-colors text-[11px] font-semibold ${
+                  reaction === "disliked" ? "border-rose-500/30 text-rose-500" : ""
+                }`}
+              >
+                <span className={`material-symbols-outlined text-[15px] ${reaction === "disliked" ? "icon-filled" : ""}`}>thumb_down</span>
+                Geç
+              </button>
+
+              <button
+                onClick={handleLove}
+                className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-xl transition-all text-[11px] font-bold ${
+                  inCollection
+                    ? "bg-text-primary text-white border border-transparent"
+                    : "bg-text-primary text-white border border-transparent hover:opacity-90"
+                }`}
+              >
+                <span className={`material-symbols-outlined text-[15px] ${inCollection ? "icon-filled" : ""}`}>favorite</span>
+                {inCollection ? "Kayıtlı" : "Beğen"}
+              </button>
 
               {showPlaylistAction && (
                 <button
                   onClick={(e) => { e.stopPropagation(); setShowPlaylistSheet(true); }}
-                  className="w-full flex items-center justify-center gap-2 py-3 bg-white hover:bg-black/[0.02] border border-black/5 text-text-primary shadow-[0_2px_8px_rgba(0,0,0,0.04)] rounded-2xl transition-colors text-[13px] tracking-tight font-semibold"
+                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-surface-raised border border-border text-text-secondary hover:text-text-primary transition-colors flex-shrink-0"
+                  title="Koleksiyona Ekle"
                 >
-                  <span className="material-symbols-outlined text-[18px] text-[#1DB954]">playlist_add</span>
-                  {spotifyConnected ? "Playlist / Koleksiyona Ekle" : "Koleksiyona Ekle"}
-                </button>
-              )}
-
-              {spotifyConnected && (resolvedSpotifyId || track.spotifyId) && (
-                <button
-                  onClick={handleSaveToSpotifyLikes}
-                  disabled={savedToSpotify}
-                  className={`w-full py-2.5 flex justify-center items-center gap-1.5 mt-2 text-[12px] font-medium tracking-wide transition-colors ${
-                    savedToSpotify ? "text-[#1DB954]" : "text-text-tertiary hover:text-text-primary"
-                  }`}
-                >
-                  {savedToSpotify ? "Spotify Beğenilerine Eklendi" : "+ Spotify Kitaplığına Kaydet"}
+                  <span className="material-symbols-outlined text-[16px]">playlist_add</span>
                 </button>
               )}
             </div>
+
+            {/* Spotify open link */}
+            {(resolvedSpotifyUrl || track.spotifyUrl || track.title) && (
+              <a
+                href={
+                  resolvedSpotifyId
+                    ? `https://open.spotify.com/track/${resolvedSpotifyId}`
+                    : track.spotifyUrl ||
+                      `https://open.spotify.com/search/${encodeURIComponent(`${track.artist} ${track.title}`)}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => addListenEvent({ trackId: track.id, reaction: "saved", context })}
+                className="w-full flex items-center justify-center gap-1.5 py-2 bg-surface-raised border border-border rounded-xl transition-colors text-[11px] font-semibold text-text-secondary hover:text-text-primary"
+              >
+                <SpotifyIcon className="w-4 h-4 text-[#1DB954]" />
+                Spotify'da Aç
+              </a>
+            )}
           </m.div>
         )}
       </AnimatePresence>

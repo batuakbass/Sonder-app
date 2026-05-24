@@ -183,7 +183,7 @@ export default function MusicPromptView() {
               <div className="flex-1 h-10 bg-surface-raised rounded-xl animate-pulse" />
             </div>
             {/* Kart grid skeleton */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
               {[1,2,3,4,5,6].map((i) => (
                 <div key={i} className="rounded-2xl overflow-hidden bg-surface-raised border border-border"
                   style={{ animationDelay: `${i * 0.08}s` }}>
@@ -279,7 +279,7 @@ export default function MusicPromptView() {
             </div>
 
             {/* Track Listesi */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
               <AnimatePresence>
                 {result.tracks.map((track, i) => (
                   <m.div
@@ -288,9 +288,7 @@ export default function MusicPromptView() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05, type: "spring", stiffness: 260, damping: 24 }}
                   >
-                    <div className="aspect-square w-full">
-                      <MusicTrackCard track={track} context="discovery" />
-                    </div>
+                    <MusicTrackCard track={track} context="discovery" />
                   </m.div>
                 ))}
               </AnimatePresence>

@@ -1,0 +1,238 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useMovieStore, type MovieDNA } from "@/store/useMovieStore";
+import { useSeriesStore, type SeriesDNA } from "@/store/useSeriesStore";
+import Link from "next/link";
+
+/**
+ * DNA Uyumu Kartı — film/dizi detay sayfasında DNA Uyumu bölümünü doldurur.
+ *
+ * Strateji:
+ *   1. useMovieStore/useSeriesStore'dan bu item'ın kütüphane DNA'sını al
+ *   2. /api/profile/aggregate'den user aggregate DNA centroid'ini al
+ *   3. Client-side cosine similarity hesapla
+ *   4. 0-100 uyum yüzdesi + en uyumlu / divergent 3 eksen göster
+ *
+ * Kütüphanede yoksa nazikçe CTA göster.
+ */
+
+interface Props {
+  tmdbId: number;
+  scope: "movies" | "series";
+}
+
+const AXIS_LABELS: Record<string, string> = {
+  pacing: "Tempo",
+  mood: "Atmosfer",
+  complexity: "Karmaşıklık",
+  visuality: "Görsel Dil",
+  dialogueDensity: "Diyalog Yoğunluğu",
+  narrativeLinearity: "Anlatı Düzeni",
+  emotionalIntensity: "Duygusal Yoğunluk",
+  realismLevel: "Gerçekçilik",
+};
+
+const AXIS_KEYS: (keyof MovieDNA | keyof SeriesDNA)[] = [
+  "pacing",
+  "mood",
+  "complexity",
+  "visuality",
+  "dialogueDensity",
+  "narrativeLinearity",
+  "emotionalIntensity",
+  "realismLevel",
+];
+
+function dnaToVector(dna: Record<string, unknown> | null | undefined): number[] | null {
+  if (!dna) return null;
+  const vec: number[] = [];
+  for (const key of AXIS_KEYS) {
+    const v = dna[key as string];
+    if (typeof v !== "number" || !Number.isFinite(v)) return null;
+    vec.push(v);
+  }
+  return vec;
+}
+
+/** Cosine similarity, 0-1 → 0-100. */
+function cosineSimilarity(a: number[], b: number[]): number {
+  if (a.length !== b.length) return 0;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  if (normA === 0 || normB === 0) return 0;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+interface AxisDiff {
+  key: string;
+  label: string;
+  itemVal: number;
+  userVal: number;
+  diff: number;
+}
+
+export default function DnaCompatibilityCard({ tmdbId, scope }: Props) {
+  const movieLibrary = useMovieStore((s) => s.movieLibrary);
+  const seriesLibrary = useSeriesStore((s) => s.seriesLibrary);
+
+  const [userDna, setUserDna] = useState<Record<string, unknown> | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Library item lookup
+  const libItem =
+    scope === "movies"
+      ? movieLibrary.find((m) => m.tmdbId === tmdbId)
+      : seriesLibrary.find((s) => s.tmdbId === tmdbId);
+
+  const itemDna = (libItem?.dna ?? null) as Record<string, unknown> | null;
+
+  // Fetch user aggregate DNA
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/profile/aggregate?scope=${scope}`, { method: "POST" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { aggregateDna?: Record<string, unknown> } | null) => {
+        if (cancelled) return;
+        setUserDna(data?.aggregateDna ?? null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setUserDna(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope]);
+
+  // ── Calculate ──
+  const itemVec = dnaToVector(itemDna);
+  const userVec = dnaToVector(userDna);
+
+  if (loading) {
+    return (
+      <div className="rounded-xl border border-border bg-surface px-4 py-3">
+        <div className="h-2 bg-surface-raised rounded animate-pulse w-32" />
+      </div>
+    );
+  }
+
+  // No DNA available for this item in user's library
+  if (!itemVec) {
+    return (
+      <div className="rounded-xl border border-border bg-surface px-4 py-4">
+        <p className="text-xs text-text-secondary leading-relaxed mb-3">
+          DNA Uyumu için bu {scope === "movies" ? "filmin" : "dizinin"} senin
+          kütüphanende olması ve DNA analizinin tamamlanmış olması gerekir.
+        </p>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1 text-xs text-accent-blue hover:underline"
+        >
+          <span className="material-symbols-outlined text-[14px]">add_circle</span>
+          Kütüphane&apos;ye ekle
+        </Link>
+      </div>
+    );
+  }
+
+  if (!userVec) {
+    return (
+      <div className="rounded-xl border border-border bg-surface px-4 py-3">
+        <p className="text-xs text-text-secondary leading-relaxed">
+          Henüz kendi seyir DNA&apos;n yok. En az 5-6 izlediğin filme/diziye 7+ puan ver ve DNA
+          analizi başlat.
+        </p>
+      </div>
+    );
+  }
+
+  const score = Math.round(cosineSimilarity(itemVec, userVec) * 100);
+
+  // Axis-level diffs (closest = aligned, biggest gap = divergent)
+  const diffs: AxisDiff[] = AXIS_KEYS.map((key, i) => ({
+    key: key as string,
+    label: AXIS_LABELS[key as string] || (key as string),
+    itemVal: itemVec[i],
+    userVal: userVec[i],
+    diff: Math.abs(itemVec[i] - userVec[i]),
+  }));
+  const aligned = [...diffs].sort((a, b) => a.diff - b.diff).slice(0, 3);
+  const divergent = [...diffs].sort((a, b) => b.diff - a.diff).slice(0, 2);
+
+  const scoreColor =
+    score >= 75
+      ? "text-accent-green"
+      : score >= 55
+        ? "text-accent-yellow"
+        : "text-text-tertiary";
+  const scoreLabel =
+    score >= 80
+      ? "Zevkine birebir oturuyor"
+      : score >= 65
+        ? "Güçlü uyum"
+        : score >= 50
+          ? "Orta düzeyde uyum"
+          : "Düşük uyum — yine de denemeye değer";
+
+  return (
+    <div className="rounded-xl border border-border bg-surface px-4 py-4 space-y-3">
+      {/* Score header */}
+      <div className="flex items-baseline gap-3">
+        <span className={`text-3xl font-semibold ${scoreColor}`}>%{score}</span>
+        <span className="text-xs text-text-secondary">{scoreLabel}</span>
+      </div>
+
+      {/* Aligned axes */}
+      <div>
+        <p className="text-[10px] tracking-widest uppercase text-text-tertiary mb-1.5">
+          En uyumlu eksenler
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {aligned.map((a) => (
+            <span
+              key={a.key}
+              className="text-[11px] px-2 py-0.5 rounded-full bg-accent-green/15 text-accent-green"
+              title={`Sen: ${a.userVal.toFixed(1)} · Film: ${a.itemVal.toFixed(1)}`}
+            >
+              {a.label}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Divergent axes (only if score < 90) */}
+      {score < 90 && divergent.length > 0 && (
+        <div>
+          <p className="text-[10px] tracking-widest uppercase text-text-tertiary mb-1.5">
+            En farklı eksen
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {divergent.map((d) => (
+              <span
+                key={d.key}
+                className="text-[11px] px-2 py-0.5 rounded-full bg-surface-hover text-text-secondary"
+                title={`Sen: ${d.userVal.toFixed(1)} · Film: ${d.itemVal.toFixed(1)} · Fark: ${d.diff.toFixed(1)}`}
+              >
+                {d.label}{" "}
+                <span className="text-text-tertiary">
+                  ({d.diff > 0 ? "Δ" : ""}
+                  {d.diff.toFixed(1)})
+                </span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
-import { useMusicStore, MusicMood, MusicTrack } from "@/store/useMusicStore";
+import { useMusicStore, MusicMood } from "@/store/useMusicStore";
 import MusicTrackCard from "@/components/MusicTrackCard";
-import MasonryGallery from "@/components/MasonryGallery";
 
 // ─── Mood Config ──────────────────────────────────────────────────────────────
 
@@ -292,22 +291,17 @@ export default function MusicDiscoveryView() {
                 <span className="material-symbols-outlined text-text-primary text-[15px] icon-filled mt-0.5 flex-shrink-0">auto_awesome</span>
                 <p className="font-sans text-[11px] text-text-secondary leading-relaxed">{currentRecommendations.reason}</p>
               </div>
-              <div className="w-full">
-                <MasonryGallery
-                  items={currentRecommendations.tracks.map((track, index) => ({
-                    id: track.id,
-                    img: track.albumArtUrl || "",
-                    height: index % 3 === 0 ? 320 : index % 2 === 0 ? 280 : 340,
-                    title: track.title,
-                    originalItem: track,
-                  }))}
-                  animateFrom="bottom"
-                  blurToFocus={true}
-                  stagger={0.08}
-                  scaleOnHover={false}
-                  colorShiftOnHover={false}
-                  renderItem={(mItem) => <MusicTrackCard track={mItem.originalItem as MusicTrack} context="discovery" />}
-                />
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                {currentRecommendations.tracks.map((track, i) => (
+                  <m.div
+                    key={track.id}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.05, type: "spring", stiffness: 260, damping: 24 }}
+                  >
+                    <MusicTrackCard track={track} context="discovery" />
+                  </m.div>
+                ))}
               </div>
             </m.div>
           )}

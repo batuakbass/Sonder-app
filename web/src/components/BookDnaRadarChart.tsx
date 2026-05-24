@@ -11,9 +11,10 @@ interface BookDnaRadarChartProps {
   animated?: boolean;
 }
 
+// 2026-05 yeniden adlandırma — "Ruh Hali" → "Duygu Tonu" (atmosphere axis ile çakışmasın)
 const AXES = [
   { key: "pacing",     label: "Tempo",        getValue: (d: BookDNA) => (Number(d.pacing) || 0) / 10 },
-  { key: "mood",       label: "Ruh Hali",     getValue: (d: BookDNA) => (Number(d.mood) || 0) / 10 },
+  { key: "mood",       label: "Duygu Tonu",   getValue: (d: BookDNA) => (Number(d.mood) || 0) / 10 },
   { key: "complexity", label: "Karmaşıklık",  getValue: (d: BookDNA) => (Number(d.complexity) || 0) / 10 },
   { key: "prose",      label: "Nesir Stili",  getValue: (d: BookDNA) => (Number(d.prose) || 0) / 10 },
   { key: "themes",     label: "Temalar",      getValue: (d: BookDNA) => Math.min((d.themes?.length ?? 0) / 3, 1) },

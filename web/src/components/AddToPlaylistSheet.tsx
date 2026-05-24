@@ -141,7 +141,7 @@ export default function AddToPlaylistSheet({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 400, damping: 40 }}
-            className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl shadow-2xl max-h-[78vh] flex flex-col"
+            className="fixed bottom-0 left-0 right-0 z-50 bg-surface rounded-t-3xl shadow-2xl max-h-[78vh] flex flex-col border-t border-border"
           >
             {/* Handle */}
             <div className="flex justify-center pt-3 pb-1">
@@ -152,7 +152,7 @@ export default function AddToPlaylistSheet({
             <div className="px-5 pt-3 pb-4 flex items-start justify-between gap-3 border-b border-border-subtle">
               <div className="min-w-0 flex-1">
                 <p className="font-sans text-[10px] tracking-[0.18em] uppercase text-text-secondary mb-1">
-                  Playlist'e Ekle
+                  Koleksiyona Ekle
                 </p>
                 {trackLabel && (
                   <p className="font-sans text-[13px] text-text-primary truncate">{trackLabel}</p>
@@ -238,7 +238,7 @@ export default function AddToPlaylistSheet({
                             value={newName}
                             onChange={(e) => setNewName(e.target.value)}
                             placeholder="Yeni playlist adı"
-                            className="w-full px-3 py-2.5 rounded-xl bg-white border border-border font-sans text-[13px] text-text-primary focus:outline-none focus:border-text-primary/40"
+                            className="w-full px-3 py-2.5 rounded-xl bg-surface-raised border border-border font-sans text-[13px] text-text-primary focus:outline-none focus:border-text-primary/40"
                             onKeyDown={(e) => {
                               if (e.key === "Enter") handleCreateNew();
                               if (e.key === "Escape") setCreatingNew(false);

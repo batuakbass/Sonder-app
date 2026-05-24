@@ -13,6 +13,7 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import DnaCompatibilityCard from "@/components/DnaCompatibilityCard";
 
 const TMDB_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -84,17 +85,53 @@ async function fetchSeriesDetail(tmdbId: number): Promise<TmdbSeriesDetail | nul
   }
 }
 
-async function fetchSimilar(tmdbId: number, baseUrl: string): Promise<SimilarSeries[]> {
+async function fetchSimilar(tmdbId: number): Promise<SimilarSeries[]> {
+  if (!TMDB_KEY) return [];
   try {
-    const res = await fetch(`${baseUrl}/api/series/similar`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tmdbIds: [tmdbId], limit: 10 }),
-      next: { revalidate: 3600 },
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return (data.items || []) as SimilarSeries[];
+    const [recRes, simRes] = await Promise.all([
+      fetch(
+        `${TMDB_BASE}/tv/${tmdbId}/recommendations?api_key=${TMDB_KEY}&language=tr-TR&page=1`,
+        { next: { revalidate: 86400 } }
+      ),
+      fetch(
+        `${TMDB_BASE}/tv/${tmdbId}/similar?api_key=${TMDB_KEY}&language=tr-TR&page=1`,
+        { next: { revalidate: 86400 } }
+      ),
+    ]);
+
+    const [recData, simData] = await Promise.all([
+      recRes.ok ? recRes.json() : { results: [] },
+      simRes.ok ? simRes.json() : { results: [] },
+    ]);
+
+    type TmdbRec = {
+      id: number;
+      name: string;
+      original_name?: string;
+      poster_path: string | null;
+      first_air_date?: string;
+      vote_average: number;
+      vote_count: number;
+      popularity: number;
+    };
+
+    const seen = new Set<number>([tmdbId]);
+    const merged = [...(recData.results || []), ...(simData.results || [])]
+      .filter((s: TmdbRec) => {
+        if (seen.has(s.id) || !s.poster_path || (s.vote_count || 0) < 50) return false;
+        seen.add(s.id);
+        return true;
+      })
+      .sort((a: TmdbRec, b: TmdbRec) => (b.popularity || 0) - (a.popularity || 0))
+      .slice(0, 10);
+
+    return merged.map((s: TmdbRec) => ({
+      tmdbId: s.id,
+      title: s.name || s.original_name || "",
+      posterUrl: `${TMDB_IMG}${s.poster_path}`,
+      year: (s.first_air_date || "").split("-")[0] || "",
+      vote_average: s.vote_average,
+    }));
   } catch {
     return [];
   }
@@ -109,11 +146,9 @@ export default async function SeriesDetailPage({ params }: PageProps) {
   const tmdbId = parseInt(tmdbIdStr, 10);
   if (isNaN(tmdbId) || tmdbId <= 0) notFound();
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-
   const [series, similar] = await Promise.all([
     fetchSeriesDetail(tmdbId),
-    fetchSimilar(tmdbId, baseUrl),
+    fetchSimilar(tmdbId),
   ]);
 
   if (!series) notFound();
@@ -344,12 +379,7 @@ export default async function SeriesDetailPage({ params }: PageProps) {
           <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
             DNA Uyumu
           </h2>
-          <div className="rounded-xl border border-border bg-surface px-4 py-3">
-            <p className="text-xs text-text-secondary leading-relaxed">
-              DNA&apos;n henüz bu dizi için analiz edilmedi. Dizi kütüphanene ekle ve DNA analizini
-              başlat.
-            </p>
-          </div>
+          <DnaCompatibilityCard tmdbId={tmdbId} scope="series" />
         </div>
       </div>
     </div>
