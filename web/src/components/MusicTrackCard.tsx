@@ -213,7 +213,7 @@ export default function MusicTrackCard({
 
   // ── Full variant — keşif kartı (compact square + slide-up expand) ──
   return (
-    <div className="flex flex-col gap-2 group/card">
+    <div className="flex flex-col w-full">
     <div
       className="relative w-full aspect-square rounded-2xl overflow-hidden bg-surface cursor-pointer group"
       style={{ boxShadow: "0 4px 20px -4px rgba(0,0,0,0.18)" }}
@@ -323,8 +323,10 @@ export default function MusicTrackCard({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 400, damping: 36 }}
-            className="absolute inset-x-0 bottom-0 bg-surface/90 backdrop-blur-2xl border-t border-border z-20 flex flex-col p-3 gap-2.5"
+            className="absolute inset-0 bg-surface/95 backdrop-blur-2xl z-20 flex flex-col p-3 gap-2.5 overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
           >
             {/* Track info */}
             <div className="pr-7">
@@ -420,20 +422,20 @@ export default function MusicTrackCard({
       )}
     </div>
 
-      {/* Poster altı: şarkı + sanatçı */}
-      <div className="flex flex-col px-0.5 min-w-0">
-        <p
-          className="font-sans text-[12.5px] font-semibold text-text-primary tracking-tight leading-tight truncate"
+      {/* Poster altı: şarkı + sanatçı — beğenmeden önce okunabilirlik için */}
+      <div className="w-full min-w-0 pt-2 px-0.5">
+        <div
+          className="font-sans text-[12.5px] font-semibold text-text-primary tracking-tight leading-snug whitespace-nowrap overflow-hidden text-ellipsis"
           title={track.title}
         >
           {track.title}
-        </p>
-        <p
-          className="font-sans text-[10.5px] text-text-secondary tracking-[0.02em] leading-tight truncate mt-0.5"
+        </div>
+        <div
+          className="font-sans text-[10.5px] text-text-secondary tracking-[0.02em] leading-snug whitespace-nowrap overflow-hidden text-ellipsis mt-[3px]"
           title={track.artist}
         >
           {track.artist}
-        </p>
+        </div>
       </div>
     </div>
   );
