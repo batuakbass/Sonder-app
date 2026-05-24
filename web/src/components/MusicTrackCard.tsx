@@ -1,11 +1,39 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { useMusicStore, MusicTrack } from "@/store/useMusicStore";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import MiniAudioPlayer from "@/components/MiniAudioPlayer";
 import AddToPlaylistSheet from "@/components/AddToPlaylistSheet";
+// Lightweight invisible audio element that plays the preview when this track
+// is the globally active one. Used by the in-card quick play button so the
+// 30-second preview starts without opening the actions panel.
+function TrackPreviewAudio({ src }: { src: string }) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const { isPlaying, setIsPlaying } = useMusicStore();
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (isPlaying) {
+      audio.play().catch(() => setIsPlaying(false));
+    } else {
+      audio.pause();
+    }
+  }, [isPlaying, setIsPlaying]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onEnded = () => setIsPlaying(false);
+    audio.addEventListener("ended", onEnded);
+    return () => audio.removeEventListener("ended", onEnded);
+  }, [setIsPlaying]);
+
+  return <audio ref={audioRef} src={src} preload="auto" />;
+}
+
 function SpotifyIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -32,7 +60,25 @@ export default function MusicTrackCard({
     removeFromCollection,
     isInCollection,
     addListenEvent,
+    activeTrack,
+    setActiveTrack,
+    isPlaying,
+    setIsPlaying,
   } = useMusicStore();
+
+  const isThisTrackActive = activeTrack?.id === track.id;
+  const isThisTrackPlaying = isThisTrackActive && isPlaying;
+
+  const handleQuickPlay = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!track.previewUrl) return;
+    if (!isThisTrackActive) {
+      setActiveTrack(track);
+      setIsPlaying(true);
+    } else {
+      setIsPlaying(!isPlaying);
+    }
+  };
 
   const { spotifyConnected } = useSpotifySession();
   const [reaction, setReaction] = useState<"loved" | "disliked" | null>(null);
@@ -205,7 +251,7 @@ export default function MusicTrackCard({
         )}
       </AnimatePresence>
 
-      {/* Default: center play icon on hover */}
+      {/* Default: center play/pause button — direct 30s preview */}
       <AnimatePresence>
         {!showActions && (
           <m.div
@@ -214,12 +260,60 @@ export default function MusicTrackCard({
             exit={{ opacity: 0 }}
             className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none"
           >
-            <div className="w-10 h-10 rounded-full bg-surface/60 backdrop-blur-md border border-border/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-              <span className="material-symbols-outlined icon-filled text-text-primary text-[20px]">play_arrow</span>
-            </div>
+            <button
+              onClick={handleQuickPlay}
+              disabled={!track.previewUrl}
+              title={
+                !track.previewUrl
+                  ? "Önizleme yok"
+                  : isThisTrackPlaying
+                    ? "Duraklat"
+                    : "30s önizleme"
+              }
+              className={`pointer-events-auto w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-200 active:scale-95
+                ${isThisTrackPlaying
+                  ? "bg-text-primary/95 border-text-primary text-white opacity-100 shadow-[0_4px_18px_rgba(0,0,0,0.35)]"
+                  : "bg-surface/70 border-border/60 text-text-primary opacity-0 group-hover:opacity-100"
+                }
+                ${!track.previewUrl ? "cursor-not-allowed" : ""}
+              `}
+            >
+              {isThisTrackPlaying ? (
+                <m.div
+                  key="pause"
+                  initial={{ scale: 0.7, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className="flex items-center gap-[3px]"
+                >
+                  {[0, 1, 2].map((i) => (
+                    <m.div
+                      key={i}
+                      className="w-[2.5px] bg-white rounded-full"
+                      animate={{ height: ["6px", "14px", "6px"] }}
+                      transition={{
+                        duration: 0.6,
+                        repeat: Infinity,
+                        delay: i * 0.15,
+                        ease: "easeInOut",
+                      }}
+                    />
+                  ))}
+                </m.div>
+              ) : (
+                <span className="material-symbols-outlined icon-filled text-[22px]">
+                  play_arrow
+                </span>
+              )}
+            </button>
           </m.div>
         )}
       </AnimatePresence>
+
+      {/* Hidden audio element — drives playback when this track is active
+          and the expanded actions panel (which has its own player) isn't open */}
+      {isThisTrackActive && !showActions && track.previewUrl && (
+        <TrackPreviewAudio src={track.previewUrl} />
+      )}
 
       {/* Expanded: slide-up info + actions panel */}
       <AnimatePresence>
