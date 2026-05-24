@@ -247,8 +247,11 @@ function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: Movi
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="absolute inset-0 bg-black/60 backdrop-blur-xl p-4 flex flex-col justify-start gap-3 z-10 overflow-y-auto [&::-webkit-scrollbar]:hidden border-t border-white/20"
+            className="absolute inset-0 bg-black/90 backdrop-blur-md p-4 flex flex-col justify-start gap-3 z-10 overflow-y-auto [&::-webkit-scrollbar]:hidden border-t border-white/20"
+            style={{ overscrollBehavior: "contain", touchAction: "pan-y" }}
             onClick={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
           >
             {/* Close button */}
             <button
@@ -267,7 +270,7 @@ function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: Movi
               {/* DNA mini radar + insight card */}
               {item.dna && (
                 <div className="mt-2">
-                  <DnaInsightCard dna={item.dna} type="movie" title="DNA Detay" compact={true} />
+                  <DnaInsightCard dna={item.dna} type="movie" title="DNA Detay" compact={true} animated={false} />
                 </div>
               )}
 

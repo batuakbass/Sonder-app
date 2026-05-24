@@ -143,6 +143,7 @@ export interface DnaInsightCardProps {
   title?: string;
   compact?: boolean;
   theme?: "light" | "dark"; // default "light" (curator default)
+  animated?: boolean; // 2026-05 perf: grid overlay'lerde false geç, spring animasyonu kasıyor
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -152,6 +153,7 @@ export default function DnaInsightCard({
   title,
   compact = false,
   theme = "light",
+  animated = true,
 }: DnaInsightCardProps) {
   if (!dna) return null;
 
@@ -193,14 +195,14 @@ export default function DnaInsightCard({
             dna={dna as MovieDNA}
             size={radarSize}
             showLabels={true}
-            animated={true}
+            animated={animated}
           />
         ) : (
           <SeriesDnaRadarChart
             dna={dna as SeriesDNA}
             size={radarSize}
             showLabels={true}
-            animated={true}
+            animated={animated}
           />
         )}
       </div>
