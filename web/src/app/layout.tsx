@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Noto_Serif } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
 import BottomNav from "@/components/BottomNav";
 import TopNavBar from "@/components/TopNavBar";
@@ -78,7 +79,9 @@ export default function RootLayout({
               className="relative flex flex-col min-h-dvh bg-transparent"
             >
               {/* ── Üst nav (PC + mobil) ───────────────────── */}
-              <TopNavBar />
+              <Suspense fallback={<div className="h-14" />}>
+                <TopNavBar />
+              </Suspense>
 
               {/* ── Enrichment progress banner ─────────────── */}
               <EnrichmentStatusBanner />
