@@ -11,6 +11,7 @@ import Link from "next/link";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import FlushDnaCacheButton from "./FlushDnaCacheButton";
 
 // ─── Auth & admin guard ────────────────────────────────────────────────────────
 
@@ -282,6 +283,14 @@ export default async function AdminPage() {
             headers={["Variant", "Dönüşüm Oranı", "Gösterim"]}
             rows={convRows}
           />
+        </section>
+
+        {/* DNA Cache Yönetimi */}
+        <section>
+          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-zinc-500">
+            DNA Cache Yönetimi
+          </h2>
+          <FlushDnaCacheButton />
         </section>
 
         {/* Alt Linkler */}
