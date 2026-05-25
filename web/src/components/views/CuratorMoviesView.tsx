@@ -5,6 +5,7 @@ import { m, AnimatePresence, useMotionValue, useTransform, PanInfo } from "frame
 import { useMovieStore, MovieItem, DiscoverMovieItem } from "@/store/useMovieStore";
 import MovieDnaRadarChart from "@/components/MovieDnaRadarChart";
 import DnaInsightCard from "@/components/DnaInsightCard";
+import CardActionSheet from "@/components/CardActionSheet";
 import MasonryGallery from "@/components/MasonryGallery";
 import LetterboxdImportModal from "@/components/LetterboxdImportModal";
 import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
@@ -170,6 +171,7 @@ function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: Movi
   };
 
   return (
+    <>
     <m.div
       whileHover={{ scale: 1.02, y: -2 }}
       whileTap={{ scale: 0.98 }}
@@ -201,21 +203,11 @@ function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: Movi
         </div>
       )}
 
-      {/* DNA badge */}
-      {item.dna && !expanded && (
-        <m.div
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3 }}
-          className="absolute top-2 left-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[9px] text-white/90 border border-white/10 font-medium tracking-widest"
-        >
-          <m.span
-            animate={{ opacity: [0.7, 1, 0.7] }}
-            transition={{ repeat: Infinity, duration: 2.6, ease: "easeInOut" }}
-          >
-            DNA
-          </m.span>
-        </m.div>
+      {/* DNA badge — perf: sonsuz pulse kaldırıldı (grid'de 50+ kart × sürekli RAF = scroll donması) */}
+      {item.dna && (
+        <div className="absolute top-2 left-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[9px] text-white/90 border border-white/10 font-medium tracking-widest">
+          DNA
+        </div>
       )}
 
       {/* Film Detayı button — daima görünür (mobilde hover yok), rating badge ile çakışmaması için BOTTOM-RIGHT'a alındı */}
@@ -240,105 +232,92 @@ function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: Movi
         </div>
       )}
 
-      {/* Action overlay / Expanded state (Glassmorphism Statistics) */}
-      <AnimatePresence>
-        {expanded && (
-          <m.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            className="absolute inset-0 bg-black/90 backdrop-blur-md p-4 flex flex-col justify-start gap-3 z-10 overflow-y-auto [&::-webkit-scrollbar]:hidden border-t border-white/20"
-            style={{ overscrollBehavior: "contain", touchAction: "pan-y" }}
-            onClick={(e) => e.stopPropagation()}
-            onWheel={(e) => e.stopPropagation()}
-            onTouchMove={(e) => e.stopPropagation()}
-          >
-            {/* Close button */}
-            <button
-              onClick={(e) => { e.stopPropagation(); setExpanded(false); }}
-              className="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/20 flex items-center justify-center z-20"
-              aria-label="Kapat"
-            >
-              <span className="material-symbols-outlined text-white text-[16px]">close</span>
-            </button>
-            <div className="flex flex-col gap-1">
-              <span className="font-sans text-[14px] font-bold text-white leading-tight line-clamp-2">
-                {item.title}
-              </span>
-              <span className="font-sans text-[10px] text-white/70">{item.year}</span>
-
-              {/* DNA mini radar + insight card */}
-              {item.dna && (
-                <div className="mt-2">
-                  <DnaInsightCard dna={item.dna} type="movie" title="DNA Detay" compact={true} animated={false} />
-                </div>
-              )}
-
-              {analyzeError && (
-                <span className="text-[9px] text-rose-400 mt-1">{analyzeError}</span>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-2 mt-auto pt-4 border-t border-white/10">
-              {!item.dna && (
-                <button
-                  onClick={handleAnalyze}
-                  disabled={analyzing}
-                  className="w-full py-2 border border-white/30 hover:bg-white/10 transition-colors rounded-xl text-[10px] text-white uppercase tracking-wider disabled:opacity-50 font-medium"
-                >
-                  {analyzing ? "Analiz ediliyor..." : "DNA Çıkar"}
-                </button>
-              )}
-
-              {item.status === "backlog" && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); updateMovieStatus(item.id, "in_progress"); setExpanded(false); }}
-                  className="w-full py-2 bg-white/20 hover:bg-white/30 transition-colors rounded-xl text-[10px] text-white uppercase tracking-wider font-medium"
-                >
-                  İzleniyor
-                </button>
-              )}
-              {item.status !== "completed" && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); updateMovieStatus(item.id, "completed"); setExpanded(false); }}
-                  className="w-full py-2 bg-white hover:bg-white/90 transition-colors text-black rounded-xl text-[10px] uppercase tracking-wider font-bold shadow-lg"
-                >
-                  İzlendi
-                </button>
-              )}
-
-              {item.status === "completed" && (
-                <div className="bg-black/40 border border-white/10 p-2 rounded-xl mt-1">
-                  <p className="text-[8px] text-white/40 text-center mb-1.5 uppercase tracking-wider">Puan Ver</p>
-                  <div className="flex justify-between items-center gap-0.5">
-                    {[1,2,3,4,5,6,7,8,9,10].map((n) => (
-                      <button
-                        key={n}
-                        onClick={(e) => { e.stopPropagation(); rateMovie(item.id, n); setExpanded(false); }}
-                        className={`flex-1 py-1 rounded text-[9px] font-medium transition-all ${
-                          (item.rating || 0) >= n
-                            ? n >= 8 ? "bg-emerald-500 text-white" : n >= 5 ? "bg-amber-400 text-white" : "bg-rose-400 text-white"
-                            : "text-white/30 hover:text-white/60"
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <button
-                onClick={(e) => { e.stopPropagation(); removeMovie(item.id); }}
-                className="w-full py-2 text-rose-400/80 hover:text-rose-400 text-[10px] uppercase mt-1 transition-colors font-medium"
-              >
-                Kaldır
-              </button>
-            </div>
-          </m.div>
+    {/* Action sheet — portal'lı, kart grid'inin dışında full-screen */}
+    <CardActionSheet
+      open={expanded}
+      onClose={() => setExpanded(false)}
+      title={item.title}
+      subtitle={item.year}
+      posterUrl={item.posterUrl}
+    >
+      <div className="flex flex-col gap-5">
+        {/* DNA paneli — tam genişlik, radar 260px */}
+        {item.dna && (
+          <DnaInsightCard
+            dna={item.dna}
+            type="movie"
+            title="DNA Detay"
+            compact={false}
+            theme="dark"
+            animated={false}
+          />
         )}
-      </AnimatePresence>
+
+        {analyzeError && (
+          <span className="text-[11px] text-rose-400">{analyzeError}</span>
+        )}
+
+        {/* Aksiyon butonları */}
+        <div className="flex flex-col gap-2">
+          {!item.dna && (
+            <button
+              onClick={handleAnalyze}
+              disabled={analyzing}
+              className="w-full py-2.5 border border-border hover:bg-surface-raised transition-colors rounded-xl text-[11px] text-text-primary uppercase tracking-wider disabled:opacity-50 font-medium"
+            >
+              {analyzing ? "Analiz ediliyor..." : "DNA Çıkar"}
+            </button>
+          )}
+
+          {item.status === "backlog" && (
+            <button
+              onClick={() => { updateMovieStatus(item.id, "in_progress"); setExpanded(false); }}
+              className="w-full py-2.5 bg-surface-raised hover:bg-surface-hover transition-colors rounded-xl text-[11px] text-text-primary uppercase tracking-wider font-medium"
+            >
+              İzleniyor
+            </button>
+          )}
+          {item.status !== "completed" && (
+            <button
+              onClick={() => { updateMovieStatus(item.id, "completed"); setExpanded(false); }}
+              className="w-full py-2.5 bg-text-primary hover:opacity-90 transition-opacity text-bg rounded-xl text-[11px] uppercase tracking-wider font-bold"
+            >
+              İzlendi
+            </button>
+          )}
+
+          {item.status === "completed" && (
+            <div className="bg-surface-raised border border-border p-3 rounded-xl">
+              <p className="text-[9px] text-text-tertiary text-center mb-2 uppercase tracking-wider">Puan Ver</p>
+              <div className="flex justify-between items-center gap-1">
+                {[1,2,3,4,5,6,7,8,9,10].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => { rateMovie(item.id, n); setExpanded(false); }}
+                    className={`flex-1 py-1.5 rounded text-[11px] font-medium transition-all ${
+                      (item.rating || 0) >= n
+                        ? n >= 8 ? "bg-emerald-500 text-white" : n >= 5 ? "bg-amber-400 text-white" : "bg-rose-400 text-white"
+                        : "text-text-tertiary hover:text-text-secondary bg-bg"
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button
+            onClick={() => { removeMovie(item.id); setExpanded(false); }}
+            className="w-full py-2 text-rose-400/80 hover:text-rose-400 text-[11px] uppercase mt-1 transition-colors font-medium"
+          >
+            Kaldır
+          </button>
+        </div>
+      </div>
+    </CardActionSheet>
     </m.div>
+    </>
   );
 }
 
