@@ -204,6 +204,8 @@ function coerceMovieDNA(raw: unknown): MovieDNA | null {
   const r = raw as Record<string, unknown>;
   const num = (v: unknown, fallback: number): number =>
     typeof v === "number" && Number.isFinite(v) ? v : fallback;
+  const optNum = (v: unknown): number | undefined =>
+    typeof v === "number" && Number.isFinite(v) ? v : undefined;
   const arr = (v: unknown): string[] =>
     Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   return {
@@ -214,6 +216,10 @@ function coerceMovieDNA(raw: unknown): MovieDNA | null {
     atmosphere: arr(r.atmosphere),
     themes: arr(r.themes),
     cinematography: arr(r.cinematography),
+    dialogueDensity: optNum(r.dialogueDensity),
+    narrativeLinearity: optNum(r.narrativeLinearity),
+    emotionalIntensity: optNum(r.emotionalIntensity),
+    realismLevel: optNum(r.realismLevel),
   };
 }
 
@@ -516,6 +522,12 @@ export const useMovieStore = create<MovieState>()(
     }
     const dnas = rated.map((m) => m.dna!);
     const weights = rated.map((m) => ratingWeight(m.rating));
+
+    const validDialogue = dnas.map((d) => d.dialogueDensity).filter((v): v is number => typeof v === "number" && !isNaN(v));
+    const validNarrative = dnas.map((d) => d.narrativeLinearity).filter((v): v is number => typeof v === "number" && !isNaN(v));
+    const validEmotional = dnas.map((d) => d.emotionalIntensity).filter((v): v is number => typeof v === "number" && !isNaN(v));
+    const validRealism = dnas.map((d) => d.realismLevel).filter((v): v is number => typeof v === "number" && !isNaN(v));
+
     const dna: MovieDNA = {
       pacing: weightedAverageNumbers(dnas.map((d) => d.pacing), weights),
       mood: weightedAverageNumbers(dnas.map((d) => d.mood), weights),
@@ -524,6 +536,18 @@ export const useMovieStore = create<MovieState>()(
       atmosphere: weightedMostFrequent(dnas.map((d) => d.atmosphere), weights),
       themes: weightedMostFrequent(dnas.map((d) => d.themes), weights),
       cinematography: weightedMostFrequent(dnas.map((d) => d.cinematography), weights),
+      dialogueDensity: validDialogue.length > 0
+        ? weightedAverageNumbers(dnas.map((d) => d.dialogueDensity ?? 5), weights)
+        : undefined,
+      narrativeLinearity: validNarrative.length > 0
+        ? weightedAverageNumbers(dnas.map((d) => d.narrativeLinearity ?? 5), weights)
+        : undefined,
+      emotionalIntensity: validEmotional.length > 0
+        ? weightedAverageNumbers(dnas.map((d) => d.emotionalIntensity ?? 5), weights)
+        : undefined,
+      realismLevel: validRealism.length > 0
+        ? weightedAverageNumbers(dnas.map((d) => d.realismLevel ?? 5), weights)
+        : undefined,
     };
     set({ userMovieDNA: dna });
   },
