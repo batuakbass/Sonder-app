@@ -9,6 +9,9 @@
  * FAZ 6.5 — Telemetri + A/B
  */
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
