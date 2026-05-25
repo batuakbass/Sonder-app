@@ -12,17 +12,18 @@ interface MovieDnaRadarChartProps {
   animated?: boolean;
 }
 
-// Yeniden adlandırma (2026-05): "Ruh Hali" → "Atmosfer" (mutluluk değil duygusal doku),
-// "Görsellik" → "Görsel Dil", "Anlatı" → "Anlatı Düzeni", "Duygu" → "Duygusal Yoğunluk"
+// Yeniden adlandırma (2026-05-26): "Atmosfer" → "Duygusal Pozitiflik" (mood = karanlık→aydınlık
+// valence; atmosphere alanıyla karışıyordu), "Anlatı Düzeni" → "Kronoloji" (narrativeLinearity =
+// kronolojik mi yoksa parçalı zaman mı — "düzen" bulanıktı). Diğer 6 etiket tutarlı bırakıldı.
 const AXES_FULL = [
-  { key: "pacing",             label: "Tempo",              short: "Tempo",   getValue: (d: MovieDNA) => (Number(d.pacing)             || 0) / 10, getRaw: (d: MovieDNA) => Number(d.pacing)             || 0 },
-  { key: "mood",               label: "Atmosfer",           short: "Atm",     getValue: (d: MovieDNA) => (Number(d.mood)               || 0) / 10, getRaw: (d: MovieDNA) => Number(d.mood)               || 0 },
-  { key: "complexity",         label: "Karmaşıklık",        short: "Krmş",    getValue: (d: MovieDNA) => (Number(d.complexity)         || 0) / 10, getRaw: (d: MovieDNA) => Number(d.complexity)         || 0 },
-  { key: "visuality",          label: "Görsel Dil",         short: "Görsel",  getValue: (d: MovieDNA) => (Number(d.visuality)          || 0) / 10, getRaw: (d: MovieDNA) => Number(d.visuality)          || 0 },
-  { key: "dialogueDensity",    label: "Diyalog Yoğunluğu",  short: "Diyalog", getValue: (d: MovieDNA) => (Number(d.dialogueDensity   ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.dialogueDensity   ?? 5) },
-  { key: "narrativeLinearity", label: "Anlatı Düzeni",      short: "Anlatı",  getValue: (d: MovieDNA) => (Number(d.narrativeLinearity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.narrativeLinearity ?? 5) },
-  { key: "emotionalIntensity", label: "Duygusal Yoğunluk",  short: "Duygu",   getValue: (d: MovieDNA) => (Number(d.emotionalIntensity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.emotionalIntensity ?? 5) },
-  { key: "realismLevel",       label: "Gerçekçilik",        short: "Gerçek",  getValue: (d: MovieDNA) => (Number(d.realismLevel      ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.realismLevel      ?? 5) },
+  { key: "pacing",             label: "Tempo",                short: "Tempo",      getValue: (d: MovieDNA) => (Number(d.pacing)             || 0) / 10, getRaw: (d: MovieDNA) => Number(d.pacing)             || 0 },
+  { key: "mood",               label: "Duygusal Pozitiflik",  short: "Pozitiflik", getValue: (d: MovieDNA) => (Number(d.mood)               || 0) / 10, getRaw: (d: MovieDNA) => Number(d.mood)               || 0 },
+  { key: "complexity",         label: "Karmaşıklık",          short: "Krmş",       getValue: (d: MovieDNA) => (Number(d.complexity)         || 0) / 10, getRaw: (d: MovieDNA) => Number(d.complexity)         || 0 },
+  { key: "visuality",          label: "Görsellik",            short: "Görsel",     getValue: (d: MovieDNA) => (Number(d.visuality)          || 0) / 10, getRaw: (d: MovieDNA) => Number(d.visuality)          || 0 },
+  { key: "dialogueDensity",    label: "Diyalog Yoğunluğu",    short: "Diyalog",    getValue: (d: MovieDNA) => (Number(d.dialogueDensity   ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.dialogueDensity   ?? 5) },
+  { key: "narrativeLinearity", label: "Kronoloji",            short: "Kronoloji",  getValue: (d: MovieDNA) => (Number(d.narrativeLinearity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.narrativeLinearity ?? 5) },
+  { key: "emotionalIntensity", label: "Duygusal Yoğunluk",    short: "Duygu",      getValue: (d: MovieDNA) => (Number(d.emotionalIntensity ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.emotionalIntensity ?? 5) },
+  { key: "realismLevel",       label: "Gerçekçilik",          short: "Gerçek",     getValue: (d: MovieDNA) => (Number(d.realismLevel      ?? 5)) / 10, getRaw: (d: MovieDNA) => Number(d.realismLevel      ?? 5) },
 ] as const;
 
 function polarToCartesian(cx: number, cy: number, r: number, angleRad: number) {

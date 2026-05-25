@@ -99,7 +99,9 @@ interface SeriesState {
   analyzeSeriesDNA: (
     id: string,
     tmdbId: number,
-    title: string
+    title: string,
+    /** force=true → dna_profiles cache'ini bypass et, taze AI analizi yap */
+    force?: boolean
   ) => Promise<{ success: boolean; error?: string }>;
   /**
    * FAZ 2.async: Toplu dizi DNA analizi (Inngest job queue üzerinden).
@@ -156,6 +158,23 @@ function ratingWeight(rating?: number): number {
   if (rating >= 7) return 2;
   if (rating >= 6) return 1.5;
   return 1;
+}
+
+/**
+ * Bozuk/eksik kaydedilmiş eski cache DNA'larını tespit eder.
+ * İlk versiyonlarda Gemini cevabı kısmi parse edilip 0/default-5 değerlerle kaydedildi
+ * (örn. The Mentalist: pacing=0, mood=0, complexity=0, visuality=0, geri kalan=5).
+ * Bu satırları cache hit olarak kabul etmek yerine yeniden analiz tetikleriz.
+ */
+function isPartialBrokenSeriesDna(dna: SeriesDNA): boolean {
+  const axes = [dna.pacing, dna.mood, dna.complexity, dna.visuality];
+  const zeroCount = axes.filter((v) => v === 0 || v === undefined || v === null).length;
+  const noTags =
+    (!dna.atmosphere || dna.atmosphere.length === 0) &&
+    (!dna.themes || dna.themes.length === 0) &&
+    (!dna.cinematography || dna.cinematography.length === 0);
+  // 4 ana eksenden 2+ tanesi 0 ise veya hiç tag yoksa bozuk say
+  return zeroCount >= 2 || noTags;
 }
 
 function mostFrequent(arrays: string[][]): string[] {
@@ -394,7 +413,7 @@ export const useSeriesStore = create<SeriesState>()(
       .then(undefined, () => console.error("[useSeriesStore] rateSeries sync hatası:"));
   },
 
-  analyzeSeriesDNA: async (id, tmdbId, title) => {
+  analyzeSeriesDNA: async (id, tmdbId, title, force = false) => {
     const supabase = getSupabaseClient();
     const item = get().seriesLibrary.find((m) => m.id === id);
 
@@ -410,7 +429,9 @@ export const useSeriesStore = create<SeriesState>()(
       (userMeta.customLists && userMeta.customLists.length > 0)
     );
 
-    if (!hasUserSignal) {
+    // force=true: dna_profiles cache'ini tamamen bypass et — kullanıcı "Yeniden Analiz Et"
+    // butonuna basmışsa o anki AI cevabını kullanmak ister, eski (muhtemelen bozuk) cache değil.
+    if (!hasUserSignal && !force) {
       const { data: cached } = await supabase
         .from("dna_profiles")
         .select("dna")
@@ -418,7 +439,10 @@ export const useSeriesStore = create<SeriesState>()(
         .eq("external_id", String(tmdbId))
         .maybeSingle();
 
-      if (cached?.dna) {
+      // Cache'i kabul et ama BOZUKSA atla (varsayılan-5 + 0 placeholder'lar).
+      // İlk versiyonun kaydettiği eksik DNA'lar yüzünden The Mentalist gibi
+      // satırlar takılıydı → otomatik fresh fetch.
+      if (cached?.dna && !isPartialBrokenSeriesDna(cached.dna as SeriesDNA)) {
         const dna = cached.dna as SeriesDNA;
         set((state) => ({
           seriesLibrary: state.seriesLibrary.map((m) => (m.id === id ? { ...m, dna } : m)),

@@ -160,11 +160,11 @@ function SeriesCard({ item, onDetail }: { item: SeriesItem; onDetail?: (item: Se
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
 
-  const handleAnalyze = async (e: React.MouseEvent) => {
+  const handleAnalyze = async (e: React.MouseEvent, force = false) => {
     e.stopPropagation();
     setAnalyzing(true);
     setAnalyzeError(null);
-    const result = await analyzeSeriesDNA(item.id, item.tmdbId, item.title);
+    const result = await analyzeSeriesDNA(item.id, item.tmdbId, item.title, force);
     setAnalyzing(false);
     if (!result.success) setAnalyzeError(result.error || "Hata");
   };
@@ -258,13 +258,23 @@ function SeriesCard({ item, onDetail }: { item: SeriesItem; onDetail?: (item: Se
         )}
 
         <div className="flex flex-col gap-2">
-          {!item.dna && (
+          {!item.dna ? (
             <button
-              onClick={handleAnalyze}
+              onClick={(e) => handleAnalyze(e, false)}
               disabled={analyzing}
               className="w-full py-2.5 border border-border hover:bg-surface-raised transition-colors rounded-xl text-[11px] text-text-primary uppercase tracking-wider disabled:opacity-50 font-medium"
             >
               {analyzing ? "Analiz ediliyor..." : "DNA Çıkar"}
+            </button>
+          ) : (
+            <button
+              onClick={(e) => handleAnalyze(e, true)}
+              disabled={analyzing}
+              className="w-full py-2 border border-border hover:bg-surface-raised transition-colors rounded-xl text-[10px] text-text-secondary uppercase tracking-wider disabled:opacity-50 font-medium flex items-center justify-center gap-1.5"
+              title="Eski/eksik DNA'yı silip taze AI analizi yapar"
+            >
+              <span className="material-symbols-outlined text-[13px]">refresh</span>
+              {analyzing ? "Yeniden analiz ediliyor..." : "DNA'yı Yeniden Analiz Et"}
             </button>
           )}
 

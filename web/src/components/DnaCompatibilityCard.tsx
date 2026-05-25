@@ -32,7 +32,7 @@ interface Props {
 // UniversalDna eksenleri → TR label (radar etiketleriyle hizalı, kullanıcıya tanıdık)
 const AXIS_LABELS: Record<keyof Omit<UniversalDna, "tags">, string> = {
   pacing: "Tempo",
-  mood: "Atmosfer",
+  mood: "Duygusal Pozitiflik",
   complexity: "Karmaşıklık",
   intensity: "Duygusal Yoğunluk",
   realism: "Gerçekçilik",

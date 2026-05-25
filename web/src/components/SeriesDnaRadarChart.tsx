@@ -11,16 +11,17 @@ interface SeriesDnaRadarChartProps {
   animated?: boolean;
 }
 
-// 2026-05 yeniden adlandırma: profesyonel + tonal-net etiketler (Movie ile aynı)
+// 2026-05-26 yeniden adlandırma: "Atmosfer" → "Duygusal Pozitiflik" (mood = valence; atmosphere
+// alanıyla karışıyordu), "Anlatı Düzeni" → "Kronoloji". Movie radar ile birebir hizalı.
 const AXES_FULL = [
-  { key: "pacing",             label: "Tempo",              short: "Tempo",   getValue: (d: SeriesDNA) => (Number(d.pacing)             || 0) / 10, getRaw: (d: SeriesDNA) => Number(d.pacing)             || 0 },
-  { key: "mood",               label: "Atmosfer",           short: "Atm",     getValue: (d: SeriesDNA) => (Number(d.mood)               || 0) / 10, getRaw: (d: SeriesDNA) => Number(d.mood)               || 0 },
-  { key: "complexity",         label: "Karmaşıklık",        short: "Krmş",    getValue: (d: SeriesDNA) => (Number(d.complexity)         || 0) / 10, getRaw: (d: SeriesDNA) => Number(d.complexity)         || 0 },
-  { key: "visuality",          label: "Görsel Dil",         short: "Görsel",  getValue: (d: SeriesDNA) => (Number(d.visuality)          || 0) / 10, getRaw: (d: SeriesDNA) => Number(d.visuality)          || 0 },
-  { key: "dialogueDensity",    label: "Diyalog Yoğunluğu",  short: "Diyalog", getValue: (d: SeriesDNA) => (Number(d.dialogueDensity   ?? 5)) / 10, getRaw: (d: SeriesDNA) => Number(d.dialogueDensity   ?? 5) },
-  { key: "narrativeLinearity", label: "Anlatı Düzeni",      short: "Anlatı",  getValue: (d: SeriesDNA) => (Number(d.narrativeLinearity ?? 5)) / 10, getRaw: (d: SeriesDNA) => Number(d.narrativeLinearity ?? 5) },
-  { key: "emotionalIntensity", label: "Duygusal Yoğunluk",  short: "Duygu",   getValue: (d: SeriesDNA) => (Number(d.emotionalIntensity ?? 5)) / 10, getRaw: (d: SeriesDNA) => Number(d.emotionalIntensity ?? 5) },
-  { key: "realismLevel",       label: "Gerçekçilik",        short: "Gerçek",  getValue: (d: SeriesDNA) => (Number(d.realismLevel      ?? 5)) / 10, getRaw: (d: SeriesDNA) => Number(d.realismLevel      ?? 5) },
+  { key: "pacing",             label: "Tempo",                short: "Tempo",      getValue: (d: SeriesDNA) => (Number(d.pacing)             || 0) / 10, getRaw: (d: SeriesDNA) => Number(d.pacing)             || 0 },
+  { key: "mood",               label: "Duygusal Pozitiflik",  short: "Pozitiflik", getValue: (d: SeriesDNA) => (Number(d.mood)               || 0) / 10, getRaw: (d: SeriesDNA) => Number(d.mood)               || 0 },
+  { key: "complexity",         label: "Karmaşıklık",          short: "Krmş",       getValue: (d: SeriesDNA) => (Number(d.complexity)         || 0) / 10, getRaw: (d: SeriesDNA) => Number(d.complexity)         || 0 },
+  { key: "visuality",          label: "Görsellik",            short: "Görsel",     getValue: (d: SeriesDNA) => (Number(d.visuality)          || 0) / 10, getRaw: (d: SeriesDNA) => Number(d.visuality)          || 0 },
+  { key: "dialogueDensity",    label: "Diyalog Yoğunluğu",    short: "Diyalog",    getValue: (d: SeriesDNA) => (Number(d.dialogueDensity   ?? 5)) / 10, getRaw: (d: SeriesDNA) => Number(d.dialogueDensity   ?? 5) },
+  { key: "narrativeLinearity", label: "Kronoloji",            short: "Kronoloji",  getValue: (d: SeriesDNA) => (Number(d.narrativeLinearity ?? 5)) / 10, getRaw: (d: SeriesDNA) => Number(d.narrativeLinearity ?? 5) },
+  { key: "emotionalIntensity", label: "Duygusal Yoğunluk",    short: "Duygu",      getValue: (d: SeriesDNA) => (Number(d.emotionalIntensity ?? 5)) / 10, getRaw: (d: SeriesDNA) => Number(d.emotionalIntensity ?? 5) },
+  { key: "realismLevel",       label: "Gerçekçilik",          short: "Gerçek",     getValue: (d: SeriesDNA) => (Number(d.realismLevel      ?? 5)) / 10, getRaw: (d: SeriesDNA) => Number(d.realismLevel      ?? 5) },
 ] as const;
 
 function polarToCartesian(cx: number, cy: number, r: number, angleRad: number) {

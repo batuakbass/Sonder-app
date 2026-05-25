@@ -50,10 +50,10 @@ export default async function PersonPage({ params }: PageProps) {
   } = signature;
 
   const numericFields: Array<{ label: string; value: number | undefined }> = [
-    { label: "Pacing", value: pacing },
-    { label: "Mood", value: mood },
-    { label: "Complexity", value: complexity },
-    { label: "Visuality", value: visuality },
+    { label: "Tempo", value: pacing },
+    { label: "Duygusal Pozitiflik", value: mood },
+    { label: "Karmaşıklık", value: complexity },
+    { label: "Görsellik", value: visuality },
   ];
 
   return (

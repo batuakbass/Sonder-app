@@ -14,11 +14,11 @@ interface Props {
 // Kategori → görsel: Material Symbol icon adı + barın hex renk başlangıcı
 const AXIS_VISUALS: Record<string, { icon: string; from: string; to: string; label: string }> = {
   pacing: { icon: "speed", from: "#D4B886", to: "#F4D9A5", label: "Tempo" },
-  mood: { icon: "mood", from: "#A78BFA", to: "#C4B5FD", label: "Mood" },
+  mood: { icon: "mood", from: "#A78BFA", to: "#C4B5FD", label: "Pozitiflik" },
   complexity: { icon: "psychology", from: "#60A5FA", to: "#93C5FD", label: "Karmaşıklık" },
   visuality: { icon: "visibility", from: "#F472B6", to: "#FBCFE8", label: "Görsellik" },
   dialogueDensity: { icon: "forum", from: "#34D399", to: "#86EFAC", label: "Diyalog" },
-  narrativeLinearity: { icon: "timeline", from: "#FB923C", to: "#FED7AA", label: "Anlatım" },
+  narrativeLinearity: { icon: "timeline", from: "#FB923C", to: "#FED7AA", label: "Kronoloji" },
   emotionalIntensity: { icon: "favorite", from: "#F87171", to: "#FCA5A5", label: "Duygu" },
   realismLevel: { icon: "auto_awesome_motion", from: "#22D3EE", to: "#A5F3FC", label: "Gerçekçilik" },
 };

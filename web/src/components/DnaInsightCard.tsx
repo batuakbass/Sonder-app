@@ -64,14 +64,14 @@ const ANCHORS: AnchorEntry[] = [
   },
 ];
 
-// 2026-05 yeniden adlandırma — radar chart label'ları ile sync
+// 2026-05-26 yeniden adlandırma — radar chart label'ları ile sync
 const AXIS_LABELS: Record<AxisKey, string> = {
   pacing: "Tempo",
-  mood: "Atmosfer",
+  mood: "Duygusal Pozitiflik",
   complexity: "Karmaşıklık",
-  visuality: "Görsel Dil",
+  visuality: "Görsellik",
   dialogueDensity: "Diyalog Yoğunluğu",
-  narrativeLinearity: "Anlatı Düzeni",
+  narrativeLinearity: "Kronoloji",
   emotionalIntensity: "Duygusal Yoğunluk",
   realismLevel: "Gerçekçilik",
 };

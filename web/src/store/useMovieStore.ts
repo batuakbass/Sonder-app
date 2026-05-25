@@ -85,7 +85,9 @@ interface MovieState {
   analyzeMovieDNA: (
     id: string,
     tmdbId: number,
-    title: string
+    title: string,
+    /** force=true → dna_profiles cache'ini bypass et, taze AI analizi yap */
+    force?: boolean
   ) => Promise<{ success: boolean; error?: string }>;
   /**
    * FAZ 2.async: Toplu DNA analizi (Inngest job queue üzerinden).
@@ -147,6 +149,20 @@ function ratingWeight(rating?: number): number {
   if (rating >= 7) return 2;
   if (rating >= 6) return 1.5;
   return 1;
+}
+
+/**
+ * İlk versiyonlarda Gemini parse hatası yüzünden eksik kaydedilmiş DNA'ları
+ * tespit eder. Bu satırları cache hit kabul etmek yerine yeniden analiz tetikler.
+ */
+function isPartialBrokenMovieDna(dna: MovieDNA): boolean {
+  const axes = [dna.pacing, dna.mood, dna.complexity, dna.visuality];
+  const zeroCount = axes.filter((v) => v === 0 || v === undefined || v === null).length;
+  const noTags =
+    (!dna.atmosphere || dna.atmosphere.length === 0) &&
+    (!dna.themes || dna.themes.length === 0) &&
+    (!dna.cinematography || dna.cinematography.length === 0);
+  return zeroCount >= 2 || noTags;
 }
 
 function mostFrequent(arrays: string[][]): string[] {
@@ -402,7 +418,7 @@ export const useMovieStore = create<MovieState>()(
 
   // ── DNA Analizi (Supabase önbelleği ile) ──────────────────────────────────
 
-  analyzeMovieDNA: async (id, tmdbId, title) => {
+  analyzeMovieDNA: async (id, tmdbId, title, force = false) => {
     const supabase = getSupabaseClient();
     const item = get().movieLibrary.find((m) => m.id === id);
 
@@ -420,8 +436,8 @@ export const useMovieStore = create<MovieState>()(
       (userMeta.customLists && userMeta.customLists.length > 0)
     );
 
-    // 1. Önbellekte DNA var mı? (yalnızca kullanıcı sinyali yoksa kullan)
-    if (!hasUserSignal) {
+    // 1. Önbellekte DNA var mı? (yalnızca kullanıcı sinyali yoksa VE force=false ise kullan)
+    if (!hasUserSignal && !force) {
       const { data: cached } = await supabase
         .from("dna_profiles")
         .select("dna")
@@ -429,7 +445,7 @@ export const useMovieStore = create<MovieState>()(
         .eq("external_id", String(tmdbId))
         .maybeSingle();
 
-      if (cached?.dna) {
+      if (cached?.dna && !isPartialBrokenMovieDna(cached.dna as MovieDNA)) {
         const dna = cached.dna as MovieDNA;
         set((state) => ({
           movieLibrary: state.movieLibrary.map((m) => (m.id === id ? { ...m, dna } : m)),

@@ -11,6 +11,7 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import BackButton from "./BackButton";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import {
@@ -219,13 +220,7 @@ export default async function PersonTmdbPage({ params }: PageProps) {
       <div className="max-w-3xl mx-auto px-4 py-6">
         {/* Back */}
         <div className="pb-4">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-xs text-text-tertiary hover:text-text-primary transition-colors"
-          >
-            <span className="material-symbols-outlined text-[16px]">arrow_back</span>
-            Geri
-          </Link>
+          <BackButton />
         </div>
 
         {/* Hero */}

@@ -31,9 +31,9 @@ function buildDefaultPrompt(
   const dnaBlock = dna
     ? `KULLANICININ DNA PROFİLİ (0-10 ölçek, yüksek = daha baskın):
 - Tempo: ${dna.pacing}/10
-- Atmosfer: ${dna.mood}/10
+- Duygusal Pozitiflik: ${dna.mood}/10
 - Karmaşıklık: ${dna.complexity}/10
-- Görsel Dil: ${dna.visuality}/10${dna.dialogueDensity != null ? "\n- Diyalog Yoğunluğu: " + dna.dialogueDensity + "/10" : ""}${dna.narrativeLinearity != null ? "\n- Anlatı Düzeni: " + dna.narrativeLinearity + "/10 (yüksek = doğrusal, düşük = kırık/zıplamalı)" : ""}${dna.emotionalIntensity != null ? "\n- Duygusal Yoğunluk: " + dna.emotionalIntensity + "/10" : ""}${dna.realismLevel != null ? "\n- Gerçekçilik: " + dna.realismLevel + "/10" : ""}`
+- Görsellik: ${dna.visuality}/10${dna.dialogueDensity != null ? "\n- Diyalog Yoğunluğu: " + dna.dialogueDensity + "/10" : ""}${dna.narrativeLinearity != null ? "\n- Kronoloji: " + dna.narrativeLinearity + "/10 (yüksek = doğrusal, düşük = kırık/zıplamalı)" : ""}${dna.emotionalIntensity != null ? "\n- Duygusal Yoğunluk: " + dna.emotionalIntensity + "/10" : ""}${dna.realismLevel != null ? "\n- Gerçekçilik: " + dna.realismLevel + "/10" : ""}`
     : "KULLANICININ DNA PROFİLİ:\n(Henüz yeterli veri yok — genel atmosfer tercihlerine göre öner)";
 
   const topTags = topCanonicalTags(profile, 15);
