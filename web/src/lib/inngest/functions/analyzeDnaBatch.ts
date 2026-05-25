@@ -38,6 +38,10 @@ interface Dna {
   atmosphere: string[];
   themes: string[];
   cinematography: string[];
+  dialogueDensity?: number;
+  narrativeLinearity?: number;
+  emotionalIntensity?: number;
+  realismLevel?: number;
 }
 
 function clampDna(d: Partial<Dna>): Dna {
@@ -49,6 +53,10 @@ function clampDna(d: Partial<Dna>): Dna {
     atmosphere: Array.isArray(d.atmosphere) ? d.atmosphere.slice(0, 3) : [],
     themes: Array.isArray(d.themes) ? d.themes.slice(0, 3) : [],
     cinematography: Array.isArray(d.cinematography) ? d.cinematography.slice(0, 3) : [],
+    dialogueDensity: typeof d.dialogueDensity === "number" ? Math.max(0, Math.min(10, d.dialogueDensity)) : undefined,
+    narrativeLinearity: typeof d.narrativeLinearity === "number" ? Math.max(0, Math.min(10, d.narrativeLinearity)) : undefined,
+    emotionalIntensity: typeof d.emotionalIntensity === "number" ? Math.max(0, Math.min(10, d.emotionalIntensity)) : undefined,
+    realismLevel: typeof d.realismLevel === "number" ? Math.max(0, Math.min(10, d.realismLevel)) : undefined,
   };
 }
 

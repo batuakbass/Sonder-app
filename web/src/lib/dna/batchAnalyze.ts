@@ -38,6 +38,10 @@ export interface DnaResult {
   atmosphere: string[];
   themes: string[];
   cinematography: string[];
+  dialogueDensity?: number;
+  narrativeLinearity?: number;
+  emotionalIntensity?: number;
+  realismLevel?: number;
 }
 
 export interface BatchAnalyzeResult {
@@ -56,6 +60,10 @@ function clampDna(d: Partial<DnaResult>): DnaResult {
     atmosphere: Array.isArray(d.atmosphere) ? d.atmosphere.slice(0, 3) : [],
     themes: Array.isArray(d.themes) ? d.themes.slice(0, 3) : [],
     cinematography: Array.isArray(d.cinematography) ? d.cinematography.slice(0, 3) : [],
+    dialogueDensity: typeof d.dialogueDensity === "number" ? Math.max(0, Math.min(10, d.dialogueDensity)) : undefined,
+    narrativeLinearity: typeof d.narrativeLinearity === "number" ? Math.max(0, Math.min(10, d.narrativeLinearity)) : undefined,
+    emotionalIntensity: typeof d.emotionalIntensity === "number" ? Math.max(0, Math.min(10, d.emotionalIntensity)) : undefined,
+    realismLevel: typeof d.realismLevel === "number" ? Math.max(0, Math.min(10, d.realismLevel)) : undefined,
   };
 }
 
@@ -181,7 +189,7 @@ ${fewShot}
 ${itemsBlock}
 
 ÇIKTI FORMATI — sadece tek satır geçerli JSON, başka açıklama yok:
-{"results":[{"tmdbId":<id1>,"dna":{"pacing":<0-10>,"mood":<0-10>,"complexity":<0-10>,"visuality":<0-10>,"atmosphere":[<0-3 etiket>],"themes":[<0-3 etiket>],"cinematography":[<0-3 etiket>]}},...]}
+{"results":[{"tmdbId":<id1>,"dna":{"pacing":<0-10>,"mood":<0-10>,"complexity":<0-10>,"visuality":<0-10>,"atmosphere":[<0-3 etiket>],"themes":[<0-3 etiket>],"cinematography":[<0-3 etiket>],"dialogueDensity":<0-10, opsiyonel>,"narrativeLinearity":<0-10, opsiyonel>,"emotionalIntensity":<0-10, opsiyonel>,"realismLevel":<0-10, opsiyonel>}},...]}
 
 KURALLAR:
 - TAM olarak ${itemContexts.length} eleman olmalı.
