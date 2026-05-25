@@ -80,7 +80,8 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           const isEmpty =
             (d.topDirectors?.length ?? 0) === 0 && (d.topActors?.length ?? 0) === 0;
           const isStale = maxAffinity > 0 && maxAffinity < 110;
-          const flagKey = `autoRecompute:${tab}`;
+          // 2026-05-26 v2: limit 100→500, DNA filtresi düşürüldü; yeni flag
+          const flagKey = `autoRecompute:v2:${tab}`;
           if ((isEmpty || isStale) && typeof window !== "undefined" && !sessionStorage.getItem(flagKey)) {
             sessionStorage.setItem(flagKey, "1");
             setRecomputeMsg("Yeni puanlama formülü uygulanıyor…");

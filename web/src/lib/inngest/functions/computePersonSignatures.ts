@@ -63,8 +63,8 @@ interface SpotifyTopArtist {
   name: string;
 }
 
-const MAX_DIRECTOR_FETCH = 100;     // En fazla kaç filmin credits'ini çekeriz
-const MAX_DIRECTORS_TO_PROCESS = 30; // En fazla kaç director için imza üretiriz
+const MAX_DIRECTOR_FETCH = 500;     // Kullanıcının tüm kütüphanesini tarar (~500 eser yeterli)
+const MAX_DIRECTORS_TO_PROCESS = 50; // En fazla kaç person için imza üretiriz
 const MAX_TOP_ARTISTS = 30;          // Spotify'dan kaç artist çekeceğiz
 
 /**
@@ -206,17 +206,19 @@ export const computePersonSignaturesFn = inngest.createFunction(
     if (personType === "director" || personType === "actor") {
       const sourceTable = targetScope === "series" ? "series" : "movies";
 
-      // 1. Kullanıcının izlediği rating ≥ 6 + dna != null eserleri çek
+      // 1. Kullanıcının izlediği rating ≥ 6 eserleri çek.
+      //    DNA != null filtresi YOK (affinity için DNA gerekmez, signature DNA olmayanları skip eder)
+      //    Sıralama rating desc: limit'e takılırsa en sevilen eserler garantili dahil
       const items = await step.run(`fetch-user-${sourceTable}`, async () => {
         const { data, error } = await sb
           .from(sourceTable)
           .select("tmdb_id, title, rating, dna")
           .eq("user_id", userId)
           .gte("rating", 6)
-          .not("dna", "is", null)
+          .order("rating", { ascending: false })
           .limit(MAX_DIRECTOR_FETCH);
         if (error || !data) return [];
-        return (data as MovieRow[]).filter((m) => m.tmdb_id && m.dna);
+        return (data as MovieRow[]).filter((m) => m.tmdb_id);
       });
 
       if (items.length === 0) {
@@ -236,10 +238,11 @@ export const computePersonSignaturesFn = inngest.createFunction(
       // 2. Her eser için TMDB credits → person map
       //    movies → getMovieCredits   (director or top cast)
       //    series → getSeriesCredits  (creator or top cast)
+      //    DNA opsiyonel; signature builder DNA'sızları skip eder
       const personMap = await step.run("fetch-credits", async () => {
+        const emptyDna = {} as NonNullable<MovieRow["dna"]>;
         const map = new Map<number, DirectorAggregate>();
         for (const item of items) {
-          if (!item.dna) continue;
           const credits =
             targetScope === "series"
               ? await getSeriesCredits(item.tmdb_id)
@@ -268,7 +271,7 @@ export const computePersonSignaturesFn = inngest.createFunction(
               title: item.title,
               rating: item.rating,
               castIndex: person.castIndex,
-              dna: item.dna,
+              dna: item.dna ?? emptyDna,
             };
             if (existing) {
               // Aynı kişi birden çok eser → her eseri ekle (her eserin kendi castIndex'i olur)
@@ -296,20 +299,10 @@ export const computePersonSignaturesFn = inngest.createFunction(
           .slice(0, MAX_DIRECTORS_TO_PROCESS);
       });
 
-      // 3. Her person için signature hesapla + kaydet + affinity update
+      // 3. Her person için affinity update (her zaman) + signature kaydet (DNA varsa)
       const persisted = await step.run("compute-and-save", async () => {
         const results: Array<{ extId: string; name: string; works: number; affinity: number }> = [];
         for (const dir of personMap) {
-          const record: PersonSignatureRecord = computePersonSignature(
-            personType,
-            String(dir.personId),
-            dir.name,
-            dir.works,
-          );
-          if (record.sourceCount === 0) continue;
-
-          await savePersonSignature(record);
-
           // 2026-05-25 — Rating × Role weighted affinity:
           //   rating_weight(r=10) = 100, r=9 = 60, r=8 = 32, r=7 = 16, r=6 = 8
           //   role_weight(director) = 1.0
@@ -327,14 +320,27 @@ export const computePersonSignaturesFn = inngest.createFunction(
                 roleWeight(personType as "director" | "actor", w.castIndex),
             0,
           );
-          await updateUserPersonAffinity(
-            userId,
+          if (affinity > 0) {
+            await updateUserPersonAffinity(
+              userId,
+              personType,
+              String(dir.personId),
+              affinity,
+              dir.works.length,
+              targetScope === "music" ? "music" : targetScope,
+            );
+          }
+
+          // Signature — sadece DNA olan eserlerden hesaplanır; yoksa skip
+          const record: PersonSignatureRecord = computePersonSignature(
             personType,
             String(dir.personId),
-            affinity,
-            dir.works.length,
-            targetScope === "music" ? "music" : targetScope,
+            dir.name,
+            dir.works,
           );
+          if (record.sourceCount > 0) {
+            await savePersonSignature(record);
+          }
 
           results.push({
             extId: String(dir.personId),
@@ -487,25 +493,28 @@ export async function runPersonSignaturesRecomputeSync(
 
   const sourceTable = scope === "series" ? "series" : "movies";
 
-  // 1. İlgili eserleri çek (rating ≥ 6 + DNA != null)
+  // 1. İlgili eserleri çek — DNA filtresi YOK (affinity için DNA gerekmez).
+  //    Signature kısmı DNA'sı olmayanları sessizce skip eder.
+  //    Sıralama rating-desc + 500 üst limit: en sevilen filmler garantili dahil.
   const { data, error } = await sb
     .from(sourceTable)
     .select("tmdb_id, title, rating, dna")
     .eq("user_id", userId)
     .gte("rating", 6)
-    .not("dna", "is", null)
+    .order("rating", { ascending: false })
     .limit(MAX_DIRECTOR_FETCH);
   if (error || !data) return { ok: false, processed: 0, itemsScanned: 0, reason: "fetch-failed" };
 
-  const items = (data as MovieRow[]).filter((m) => m.tmdb_id && m.dna);
+  const items = (data as MovieRow[]).filter((m) => m.tmdb_id);
   if (items.length === 0) {
     return { ok: true, processed: 0, itemsScanned: 0, reason: "no-eligible-items" };
   }
 
-  // 2. Credits çek → person aggregate
+  // 2. Credits çek → person aggregate (DNA opsiyonel — affinity için gerekmez)
+  // Boş DNA placeholder'ı, signature builder DNA olmayanları zaten validWorks filtresinde atıyor
+  const emptyDna = {} as NonNullable<MovieRow["dna"]>;
   const map = new Map<number, DirectorAggregate>();
   for (const item of items) {
-    if (!item.dna) continue;
     const credits =
       scope === "series"
         ? await getSeriesCredits(item.tmdb_id)
@@ -528,7 +537,7 @@ export async function runPersonSignaturesRecomputeSync(
         title: item.title,
         rating: item.rating,
         castIndex: person.castIndex,
-        dna: item.dna,
+        dna: item.dna ?? emptyDna,
       };
       const existing = map.get(person.id);
       if (existing) existing.works.push(work);
@@ -545,18 +554,14 @@ export async function runPersonSignaturesRecomputeSync(
     .sort((a, b) => computeScore(b) - computeScore(a))
     .slice(0, MAX_DIRECTORS_TO_PROCESS);
 
-  // 3. Signature kaydet + affinity güncelle
+  // 3. Affinity her zaman güncellenir (DNA gerekmez); signature ancak DNA varsa
   let processed = 0;
   for (const dir of topPersons) {
-    const record: PersonSignatureRecord = computePersonSignature(
-      personType,
-      String(dir.personId),
-      dir.name,
-      dir.works,
-    );
-    if (record.sourceCount === 0) continue;
-    await savePersonSignature(record);
     const affinity = computeScore(dir);
+    // Affinity = 0 ise yazma (5 altı puanlar kalmış olamaz çünkü ≥6 filtresi var,
+    // ama yine de güvenlik için)
+    if (affinity <= 0) continue;
+
     await updateUserPersonAffinity(
       userId,
       personType,
@@ -565,6 +570,17 @@ export async function runPersonSignaturesRecomputeSync(
       dir.works.length,
       scope,
     );
+
+    // Signature — sadece DNA olan eserlerden hesaplanır; yoksa skip
+    const record: PersonSignatureRecord = computePersonSignature(
+      personType,
+      String(dir.personId),
+      dir.name,
+      dir.works,
+    );
+    if (record.sourceCount > 0) {
+      await savePersonSignature(record);
+    }
     processed++;
   }
 
