@@ -2,19 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { m } from "framer-motion";
+import { useDiscoverCacheStore, type AIResultItem } from "@/store/useDiscoverCacheStore";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface ResultItem {
-  tmdbId: number;
-  title: string;
-  posterUrl: string;
-  year: string;
-  overview: string;
-  reason: string;
-  vote_average: number;
-  vote_count: number;
-}
+// Type alias kept for backwards compat — actual type lives in useDiscoverCacheStore
+type ResultItem = AIResultItem;
 
 interface ProfileSummary {
   totalRated: number;
@@ -130,34 +123,50 @@ interface Props {
 }
 
 export default function AIDirectTab({ scope, onDetail }: Props) {
-  const [prompt, setPrompt] = useState("");
-  const [defaultPrompt, setDefaultPrompt] = useState("");
-  const [deepMode, setDeepMode] = useState(false);
+  // Tab dışı persist — prompt, results, deepMode kaybolmasın
+  const cached = useDiscoverCacheStore((s) => s.ai[scope]);
+  const setAICache = useDiscoverCacheStore((s) => s.setAI);
+
+  const prompt = cached.prompt;
+  const defaultPrompt = cached.defaultPrompt;
+  const deepMode = cached.deepMode;
+  const results = cached.results;
+  const error = cached.error;
+  const promptDirty = cached.promptDirty;
+
+  const setPrompt = (p: string) => setAICache(scope, { prompt: p });
+  const setDefaultPrompt = (p: string) => setAICache(scope, { defaultPrompt: p });
+  const setDeepMode = (next: boolean | ((prev: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(cached.deepMode) : next;
+    setAICache(scope, { deepMode: value });
+  };
+  const setResults = (items: ResultItem[]) => setAICache(scope, { results: items });
+  const setError = (e: string | null) => setAICache(scope, { error: e });
+  const setPromptDirty = (d: boolean) => setAICache(scope, { promptDirty: d });
+
+  // UI-only state (component lifecycle ile ölçeklenir)
   const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<ResultItem[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(null);
-  const [promptDirty, setPromptDirty] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
 
-  // Load profile prompt on mount (or scope change)
+  // Profil prompt'unu mount/scope değişiminde yükle — ama kullanıcının düzenlediği
+  // (promptDirty) ya da daha önce yüklenmiş prompt'u EZME
   useEffect(() => {
     let cancelled = false;
     setProfileLoading(true);
-    setPrompt("");
-    setDefaultPrompt("");
     setProfileSummary(null);
-    setResults([]);
-    setError(null);
-    setPromptDirty(false);
 
     fetch(`/api/ai-direct/profile-prompt?scope=${scope}`)
       .then((r) => r.json())
       .then((data: { prompt?: string; profileSummary?: ProfileSummary }) => {
         if (cancelled) return;
         const p = data.prompt ?? "";
-        setPrompt(p);
+        // defaultPrompt her zaman güncellensin (Varsayılana dön butonu için)
         setDefaultPrompt(p);
+        // Kullanıcı dokunmadıysa VE cache'te prompt yoksa default'u koy
+        if (!cached.promptDirty && !cached.prompt) {
+          setPrompt(p);
+        }
         if (data.profileSummary) setProfileSummary(data.profileSummary);
       })
       .catch((err: unknown) => {
@@ -173,6 +182,7 @@ export default function AIDirectTab({ scope, onDetail }: Props) {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
 
   // Send to AI

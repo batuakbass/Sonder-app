@@ -14,6 +14,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import DnaCompatibilityCard from "@/components/DnaCompatibilityCard";
+import LibraryAddButton from "@/components/LibraryAddButton";
 
 const TMDB_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -259,6 +260,17 @@ export default async function MovieDetailPage({ params }: PageProps) {
                 ))}
               </div>
             )}
+            <div className="mt-3">
+              <LibraryAddButton
+                scope="movies"
+                tmdbId={tmdbId}
+                title={movie.title}
+                posterUrl={posterUrl || ""}
+                year={year}
+                overview={movie.overview || ""}
+                variant="lg"
+              />
+            </div>
           </div>
         </div>
 
@@ -351,25 +363,31 @@ export default async function MovieDetailPage({ params }: PageProps) {
             </h2>
             <div className="flex gap-3 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden">
               {similar.map((film) => (
-                <Link
-                  key={film.tmdbId}
-                  href={`/movies/${film.tmdbId}`}
-                  className="flex-shrink-0 w-24 group"
-                >
-                  <div className="relative w-24 h-36 rounded-lg overflow-hidden bg-surface-raised">
-                    {film.posterUrl && (
-                      <Image
-                        src={film.posterUrl}
-                        alt={film.title}
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform duration-200"
-                      />
-                    )}
-                  </div>
-                  <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">
-                    {film.title}
-                  </p>
-                </Link>
+                <div key={film.tmdbId} className="flex-shrink-0 w-24 group relative">
+                  <Link href={`/movies/${film.tmdbId}`} className="block">
+                    <div className="relative w-24 h-36 rounded-lg overflow-hidden bg-surface-raised">
+                      {film.posterUrl && (
+                        <Image
+                          src={film.posterUrl}
+                          alt={film.title}
+                          fill
+                          className="object-cover group-hover:scale-105 transition-transform duration-200"
+                        />
+                      )}
+                    </div>
+                    <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">
+                      {film.title}
+                    </p>
+                  </Link>
+                  <LibraryAddButton
+                    scope="movies"
+                    tmdbId={film.tmdbId}
+                    title={film.title}
+                    posterUrl={film.posterUrl}
+                    year={film.year}
+                    variant="sm"
+                  />
+                </div>
               ))}
             </div>
           </div>

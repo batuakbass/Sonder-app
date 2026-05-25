@@ -136,48 +136,61 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
   return (
     <div>
       {/* Tab bar */}
-      <div className="flex gap-1 mb-6 border-b border-[#E5E7EB] overflow-x-auto">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => changeTab(t.id)}
-            className={`px-4 py-2 text-sm transition whitespace-nowrap ${
-              tab === t.id
-                ? "text-[#111827] border-b-2 border-[#111827]"
-                : "text-[#6B7280] hover:text-[#111827]"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div
+        className="flex gap-1 mb-6 overflow-x-auto"
+        style={{ borderBottom: "1px solid var(--border)" }}
+      >
+        {TABS.map((t) => {
+          const isActive = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => changeTab(t.id)}
+              className="px-4 py-2 text-sm transition whitespace-nowrap relative"
+              style={{
+                color: isActive ? "var(--text-primary)" : "var(--text-secondary)",
+                borderBottom: isActive ? "2px solid var(--text-primary)" : "2px solid transparent",
+                marginBottom: "-1px",
+              }}
+            >
+              {t.label}
+            </button>
+          );
+        })}
       </div>
 
       {loading ? (
-        <div className="text-[#6B7280]">Yükleniyor…</div>
+        <div style={{ color: "var(--text-secondary)" }}>Yükleniyor…</div>
       ) : data ? (
         <div className="space-y-6">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex flex-col gap-0.5">
               {data.cached && data.cachedAt && (
-                <p className="text-xs text-[#9CA3AF]">
+                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
                   Önbellekten — {new Date(data.cachedAt).toLocaleString("tr-TR")}
                 </p>
               )}
               {recomputeMsg && (
-                <p className="text-xs text-[#111827]">{recomputeMsg}</p>
+                <p className="text-xs" style={{ color: "var(--text-primary)" }}>
+                  {recomputeMsg}
+                </p>
               )}
             </div>
             <button
               onClick={recompute}
               disabled={recomputing}
-              className="text-xs px-3 py-1.5 rounded-full border border-[#E5E7EB] text-[#111827] hover:bg-[#F8F9FA] disabled:opacity-50 disabled:cursor-not-allowed transition"
+              className="text-xs px-3 py-1.5 rounded-full transition disabled:opacity-50 disabled:cursor-not-allowed hover:bg-surface-raised"
+              style={{
+                border: "1px solid var(--border)",
+                color: "var(--text-primary)",
+              }}
               title="Yönetmen/oyuncu affinity skorlarını rating-ağırlıklı formülle yeniden hesaplar"
             >
               {recomputing ? "Hesaplanıyor…" : "↻ Yeniden Hesapla"}
             </button>
           </div>
           {data.partial && (
-            <p className="text-xs text-[#92400E]">
+            <p className="text-xs" style={{ color: "var(--accent-orange)" }}>
               Bazı bilgiler şu an mevcut değil — tekrar deneyin.
             </p>
           )}
@@ -217,9 +230,18 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           </div>
           {/* Cross-domain tab → örtüşme açıklayıcısı */}
           {tab === "cross-domain" && (
-            <p className="text-[10px] text-[#6B7280] leading-relaxed bg-emerald-50/50 border border-emerald-200/60 rounded-xl px-3 py-2">
-              <span className="font-medium text-emerald-700">Yeşil rozetli</span> kişiler hem film hem dizi izlemelerinde geçiyor — onlar
-              senin cross-domain favori isimlerin. Yandaki rakam toplam eser sayısıdır.
+            <p
+              className="text-[10px] leading-relaxed rounded-xl px-3 py-2"
+              style={{
+                color: "var(--text-secondary)",
+                backgroundColor: "rgba(0,192,48,0.06)",
+                border: "1px solid rgba(0,192,48,0.20)",
+              }}
+            >
+              <span className="font-medium" style={{ color: "var(--accent-green)" }}>
+                Yeşil rozetli
+              </span>{" "}
+              kişiler hem film hem dizi izlemelerinde geçiyor — onlar senin cross-domain favori isimlerin. Yandaki rakam toplam eser sayısıdır.
             </p>
           )}
           {(tab === "movies" || tab === "series") && (
@@ -233,7 +255,10 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           )}
           {data.dominantTags && (
             <div className="space-y-4">
-              <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-[#9CA3AF]">
+              <h3
+                className="font-sans text-[10px] tracking-[0.15em] uppercase"
+                style={{ color: "var(--text-tertiary)" }}
+              >
                 Dominant Tag'ler
               </h3>
               <TagCloud type="atmosphere" tags={data.dominantTags.atmosphere ?? []} />
@@ -247,7 +272,7 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           <StreamingPreferencesCard />
         </div>
       ) : (
-        <div className="text-[#6B7280]">Profil verisi yüklenemedi.</div>
+        <div style={{ color: "var(--text-secondary)" }}>Profil verisi yüklenemedi.</div>
       )}
     </div>
   );

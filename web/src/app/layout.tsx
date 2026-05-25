@@ -2,12 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Noto_Serif } from "next/font/google";
 import "./globals.css";
 import BottomNav from "@/components/BottomNav";
-import TopHeader from "@/components/TopHeader";
-import DesktopSidebar from "@/components/DesktopSidebar";
-import GlobalDock from "@/components/GlobalDock";
-import EntryModal from "@/components/EntryModal";
-import AddGoalModal from "@/components/AddGoalModal";
-import AddInvestmentModal from "@/components/AddInvestmentModal";
+import TopNavBar from "@/components/TopNavBar";
 import AuthProvider from "@/components/AuthProvider";
 import MotionProvider from "@/components/MotionProvider";
 import { AutoOnboardingWrapper } from "@/components/AutoOnboardingWrapper";
@@ -24,8 +19,8 @@ const notoSerif = Noto_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "Sondera | LifeOS",
-  description: "Sondera — premium life and finance management OS.",
+  title: "Sondera | Küratör",
+  description: "Sondera — kişisel kültür küratörün.",
 };
 
 export default function RootLayout({
@@ -74,43 +69,32 @@ export default function RootLayout({
           <div className="mesh-blob-3" />
         </div>
 
-        {/* ── Auth bootstrap (Supabase session + data sync) ─── */}
         <MotionProvider>
-        <AuthProvider>
-        <AutoOnboardingWrapper />
+          <AuthProvider>
+            <AutoOnboardingWrapper />
 
-        {/* ── Desktop sidebar (fixed, hidden on mobile) ──────── */}
-        <DesktopSidebar />
+            <div
+              id="app-shell"
+              className="relative flex flex-col min-h-dvh bg-transparent"
+            >
+              {/* ── Üst nav (PC + mobil) ───────────────────── */}
+              <TopNavBar />
 
-        {/* App shell: full-column on mobile, offset right of sidebar on desktop */}
-        <div
-          id="app-shell"
-          className="relative flex flex-col min-h-dvh bg-transparent md:ml-[252px] md:min-h-screen"
-        >
-          {/* Wave 16 — Enrichment progress banner (sticky, client-side poll) */}
-          <EnrichmentStatusBanner />
+              {/* ── Enrichment progress banner ─────────────── */}
+              <EnrichmentStatusBanner />
 
-          {/* Mobile-only header — sidebar replaces this on desktop */}
-          <TopHeader />
+              {/* ── Ana içerik ─────────────────────────────── */}
+              <main
+                id="app-main"
+                className="flex-1 overflow-y-auto no-scrollbar pb-[calc(env(safe-area-inset-bottom,0px)+96px)] md:pb-12"
+              >
+                {children}
+              </main>
 
-          {/* ── Scroll container ─────────────────────────────── */}
-          <main
-            id="app-main"
-            className="flex-1 overflow-y-auto no-scrollbar pb-[calc(env(safe-area-inset-bottom,0px)+112px)] md:pb-0"
-          >
-            {children}
-          </main>
-
-          {/* Mobile-only bottom nav — sidebar replaces this on desktop */}
-          <BottomNav />
-
-          {/* Modals — accessible from both layouts */}
-          {/* Modals — accessible from both layouts */}
-          <EntryModal />
-          <AddGoalModal />
-          <AddInvestmentModal />
-        </div>
-        </AuthProvider>
+              {/* ── Mobil alt nav ──────────────────────────── */}
+              <BottomNav />
+            </div>
+          </AuthProvider>
         </MotionProvider>
       </body>
     </html>

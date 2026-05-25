@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useMovieStore, DiscoverMovieItem } from "@/store/useMovieStore";
 import { useSeriesStore, DiscoverSeriesItem } from "@/store/useSeriesStore";
+import { useDiscoverCacheStore } from "@/store/useDiscoverCacheStore";
 import MasonryGallery from "@/components/MasonryGallery";
 import KeywordAutocomplete from "@/components/KeywordAutocomplete";
 
@@ -80,12 +81,25 @@ export default function KeywordsTab({ scope }: Props) {
   const { movieLibrary, userMovieDNA, rejectedMovies } = useMovieStore();
   const { seriesLibrary, userSeriesDNA } = useSeriesStore();
 
-  const [selectedThemes, setSelectedThemes] = useState<string[]>([]);
+  // Tab dışı persist — selectedThemes, results, error küratör sekmesi değişince kaybolmasın
+  const cached = useDiscoverCacheStore((s) => s.keywords[scope]);
+  const setKeywordsCache = useDiscoverCacheStore((s) => s.setKeywords);
+
+  const selectedThemes = cached.selectedThemes;
+  const results = cached.results as DiscoverItem[];
+  const discoverError = cached.error;
+
+  const setSelectedThemes = (next: string[] | ((prev: string[]) => string[])) => {
+    const value = typeof next === "function" ? next(cached.selectedThemes) : next;
+    setKeywordsCache(scope, { selectedThemes: value });
+  };
+  const setResults = (items: DiscoverItem[]) => setKeywordsCache(scope, { results: items });
+  const setDiscoverError = (err: string | null) => setKeywordsCache(scope, { error: err });
+
+  // Bu state'ler local kalabilir (UI-only)
   const [userTags, setUserTags] = useState<UserTag[]>([]);
   const [tagsLoading, setTagsLoading] = useState(true);
-  const [results, setResults] = useState<DiscoverItem[]>([]);
   const [discovering, setDiscovering] = useState(false);
-  const [discoverError, setDiscoverError] = useState<string | null>(null);
 
   // Load user tags on mount
   useEffect(() => {

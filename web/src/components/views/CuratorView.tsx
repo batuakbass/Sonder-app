@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import HubTabs from "@/components/HubTabs";
-import { useStore } from "@/store/useStore";
+import { useStore, type CuratorTab } from "@/store/useStore";
 import CuratorMusicView from "./CuratorMusicView";
 
 const CuratorMoviesView = dynamic(() => import("./CuratorMoviesView"), { ssr: false });
@@ -20,12 +20,15 @@ export default function CuratorView() {
   ];
 
   return (
-    <div className="flex flex-col h-full bg-[#F8F9FA] page-enter pb-32">
-      <HubTabs
-        tabs={curatorTabs}
-        activeTab={activeCuratorTab}
-        onTabChange={(key) => setActiveCuratorTab(key as any)}
-      />
+    <div className="flex flex-col h-full page-enter pb-32" style={{ backgroundColor: "var(--bg)" }}>
+      {/* PC'de TopNavBar sekme barı görevini görüyor; mobilde burada gösterilir */}
+      <div className="md:hidden">
+        <HubTabs
+          tabs={curatorTabs}
+          activeTab={activeCuratorTab}
+          onTabChange={(key) => setActiveCuratorTab(key as CuratorTab)}
+        />
+      </div>
       <div className="flex-1" key={activeCuratorTab}>
         {activeCuratorTab === "movies" && <CuratorMoviesView />}
         {activeCuratorTab === "series" && <CuratorSeriesView />}

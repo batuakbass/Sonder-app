@@ -14,6 +14,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import DnaCompatibilityCard from "@/components/DnaCompatibilityCard";
+import LibraryAddButton from "@/components/LibraryAddButton";
 
 const TMDB_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -253,6 +254,17 @@ export default async function SeriesDetailPage({ params }: PageProps) {
                 ))}
               </div>
             )}
+            <div className="mt-3">
+              <LibraryAddButton
+                scope="series"
+                tmdbId={tmdbId}
+                title={series.name}
+                posterUrl={posterUrl || ""}
+                year={year}
+                overview={series.overview || ""}
+                variant="lg"
+              />
+            </div>
           </div>
         </div>
 
@@ -350,25 +362,31 @@ export default async function SeriesDetailPage({ params }: PageProps) {
             </h2>
             <div className="flex gap-3 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden">
               {similar.map((show) => (
-                <Link
-                  key={show.tmdbId}
-                  href={`/series/${show.tmdbId}`}
-                  className="flex-shrink-0 w-24 group"
-                >
-                  <div className="relative w-24 h-36 rounded-lg overflow-hidden bg-surface-raised">
-                    {show.posterUrl && (
-                      <Image
-                        src={show.posterUrl}
-                        alt={show.title}
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform duration-200"
-                      />
-                    )}
-                  </div>
-                  <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">
-                    {show.title}
-                  </p>
-                </Link>
+                <div key={show.tmdbId} className="flex-shrink-0 w-24 group relative">
+                  <Link href={`/series/${show.tmdbId}`} className="block">
+                    <div className="relative w-24 h-36 rounded-lg overflow-hidden bg-surface-raised">
+                      {show.posterUrl && (
+                        <Image
+                          src={show.posterUrl}
+                          alt={show.title}
+                          fill
+                          className="object-cover group-hover:scale-105 transition-transform duration-200"
+                        />
+                      )}
+                    </div>
+                    <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">
+                      {show.title}
+                    </p>
+                  </Link>
+                  <LibraryAddButton
+                    scope="series"
+                    tmdbId={show.tmdbId}
+                    title={show.title}
+                    posterUrl={show.posterUrl}
+                    year={show.year}
+                    variant="sm"
+                  />
+                </div>
               ))}
             </div>
           </div>
