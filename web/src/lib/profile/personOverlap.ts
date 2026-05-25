@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-// ── Shared server client (read-only, no cookie writes needed) ─────────────────
+// ── Shared server client (read-only) ─────────────────────────────────────────
 async function makeSupabase() {
   const cookieStore = await cookies();
   return createServerClient(
@@ -19,13 +19,24 @@ async function makeSupabase() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface PersonOverlap {
-  watchedMovies: Array<{ tmdbId: number; userRating: number | null }>;
-  watchedSeries: Array<{ tmdbId: number; userRating: number | null }>;
+  watchedMovies: Array<{ tmdbId: number; userRating: number | null; title: string | null }>;
+  watchedSeries: Array<{ tmdbId: number; userRating: number | null; title: string | null }>;
   watchedCount: number;
   avgUserRating: number | null;
-  topRatedWork: { tmdbId: number; scope: "movies" | "series"; rating: number } | null;
+  topRatedWork: {
+    tmdbId: number;
+    scope: "movies" | "series";
+    rating: number;
+    title: string | null;
+  } | null;
 }
 
+/**
+ * Kullanıcının `movies` + `series` tablolarındaki kişisel kütüphanesinde
+ * verilen TMDB ID listeleriyle örtüşen kayıtları çeker.
+ *
+ * "İzlenen" tanımı: status === 'completed' (backlog / in_progress sayılmaz).
+ */
 export async function getUserPersonOverlap(
   userId: string,
   movieTmdbIds: number[],
@@ -39,40 +50,59 @@ export async function getUserPersonOverlap(
     topRatedWork: null,
   };
 
-  const movies = movieTmdbIds.slice(0, 200);
-  const series = seriesTmdbIds.slice(0, 200);
+  const movies = dedupe(movieTmdbIds).slice(0, 300);
+  const series = dedupe(seriesTmdbIds).slice(0, 300);
   if (movies.length === 0 && series.length === 0) return empty;
 
   const supabase = await makeSupabase();
 
-  // Single query: OR across both scopes, only include present IDs
-  let query = supabase
-    .from("user_library")
-    .select("tmdb_id, scope, user_rating")
-    .eq("user_id", userId);
+  const [moviesRes, seriesRes] = await Promise.all([
+    movies.length > 0
+      ? supabase
+          .from("movies")
+          .select("tmdb_id, rating, status, title")
+          .eq("user_id", userId)
+          .eq("status", "completed")
+          .in("tmdb_id", movies)
+      : Promise.resolve({ data: [], error: null }),
+    series.length > 0
+      ? supabase
+          .from("series")
+          .select("tmdb_id, rating, status, title")
+          .eq("user_id", userId)
+          .eq("status", "completed")
+          .in("tmdb_id", series)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
 
-  if (movies.length > 0 && series.length > 0) {
-    query = query.or(
-      `and(scope.eq.movies,tmdb_id.in.(${movies.join(",")})),and(scope.eq.series,tmdb_id.in.(${series.join(",")}))`
-    );
-  } else if (movies.length > 0) {
-    query = query.eq("scope", "movies").in("tmdb_id", movies);
-  } else {
-    query = query.eq("scope", "series").in("tmdb_id", series);
-  }
+  if (moviesRes.error || seriesRes.error) return empty;
 
-  const { data, error } = await query;
-  if (error || !data) return empty;
+  const movieRows = (moviesRes.data ?? []) as Array<{
+    tmdb_id: number;
+    rating: number | null;
+    status: string;
+    title: string | null;
+  }>;
+  const seriesRows = (seriesRes.data ?? []) as Array<{
+    tmdb_id: number;
+    rating: number | null;
+    status: string;
+    title: string | null;
+  }>;
 
-  const watchedMovies = data
-    .filter((r) => r.scope === "movies")
-    .map((r) => ({ tmdbId: r.tmdb_id as number, userRating: r.user_rating as number | null }));
-  const watchedSeries = data
-    .filter((r) => r.scope === "series")
-    .map((r) => ({ tmdbId: r.tmdb_id as number, userRating: r.user_rating as number | null }));
+  const watchedMovies = movieRows.map((r) => ({
+    tmdbId: r.tmdb_id,
+    userRating: r.rating,
+    title: r.title,
+  }));
+  const watchedSeries = seriesRows.map((r) => ({
+    tmdbId: r.tmdb_id,
+    userRating: r.rating,
+    title: r.title,
+  }));
 
-  const ratings = data
-    .map((r) => r.user_rating as number | null)
+  const ratings = [...movieRows, ...seriesRows]
+    .map((r) => r.rating)
     .filter((v): v is number => v !== null);
 
   const avgUserRating =
@@ -80,22 +110,37 @@ export async function getUserPersonOverlap(
       ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10
       : null;
 
-  const topRatedWork = data.reduce<PersonOverlap["topRatedWork"]>((best, r) => {
-    const rating = r.user_rating as number | null;
-    if (rating === null) return best;
-    if (best === null || rating > best.rating) {
-      return { tmdbId: r.tmdb_id as number, scope: r.scope as "movies" | "series", rating };
+  let topRatedWork: PersonOverlap["topRatedWork"] = null;
+  for (const r of movieRows) {
+    if (r.rating !== null && (topRatedWork === null || r.rating > topRatedWork.rating)) {
+      topRatedWork = { tmdbId: r.tmdb_id, scope: "movies", rating: r.rating, title: r.title };
     }
-    return best;
-  }, null);
+  }
+  for (const r of seriesRows) {
+    if (r.rating !== null && (topRatedWork === null || r.rating > topRatedWork.rating)) {
+      topRatedWork = { tmdbId: r.tmdb_id, scope: "series", rating: r.rating, title: r.title };
+    }
+  }
 
   return {
     watchedMovies,
     watchedSeries,
-    watchedCount: data.length,
+    watchedCount: watchedMovies.length + watchedSeries.length,
     avgUserRating,
     topRatedWork,
   };
+}
+
+function dedupe(arr: number[]): number[] {
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const v of arr) {
+    if (!seen.has(v)) {
+      seen.add(v);
+      out.push(v);
+    }
+  }
+  return out;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -143,7 +188,7 @@ export async function getPersonDnaAffinity(
   const sig = sigResult.data.signature as Record<string, number>;
   const axes = dnaResult.data.axes as Record<string, number>;
   const sim = cosineSimilarity(sig, axes);
-  const matchPercent = Math.round(((sim + 1) / 2) * 1000) / 10; // [-1,1] → [0,100], 1 decimal
+  const matchPercent = Math.round(((sim + 1) / 2) * 1000) / 10; // [-1,1] → [0,100]
 
   return { hasSignature: true, matchPercent };
 }

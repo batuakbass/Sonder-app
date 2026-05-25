@@ -97,6 +97,35 @@ function dedupBySource<T extends { id: number; popularity?: number }>(items: T[]
     .sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
 }
 
+/**
+ * TMDB person credits filtreleme:
+ *  - cast (character != null) her zaman geçer (oyuncu rolleri)
+ *  - crew (job) ise sadece kişinin baskın departmanına uyan "anlamlı" işler:
+ *    Director / Writer / Producer rolleri kalır; Executive Producer, Thanks,
+ *    "In Memory Of" gibi yan kayıtlar filmografi listesinde gösterilmez.
+ *
+ * Aksi takdirde Christopher Nolan'ın "Sinners (2025)" gibi sadece Executive
+ * Producer / Thanks rolü olduğu filmler ana yönetmen filmografisinde çıkıyor.
+ */
+const CREATIVE_JOBS_BY_DEPT: Record<string, ReadonlyArray<string>> = {
+  Directing: ["Director", "Co-Director"],
+  Writing: ["Writer", "Screenplay", "Story", "Author", "Novel", "Original Story", "Original Film Writer"],
+  Production: ["Producer"],
+  Acting: [], // cast üzerinden zaten gelir; crew bypass edilir
+};
+
+function filterRelevantCredits(dept: string, credits: Credit[]): Credit[] {
+  const allowedJobs = new Set(CREATIVE_JOBS_BY_DEPT[dept] ?? ["Director", "Writer"]);
+  return credits.filter((c) => {
+    // cast item: character alanı dolu, job yok
+    const isCast = c.character !== undefined && c.character !== null;
+    if (isCast) return true;
+    // crew item: dept'e uygun yaratıcı rol mü?
+    if (!c.job) return false;
+    return allowedJobs.has(c.job);
+  });
+}
+
 interface PageProps {
   params: Promise<{ id: string }>;
 }
@@ -109,17 +138,19 @@ export default async function PersonTmdbPage({ params }: PageProps) {
   const person = await fetchPerson(personId);
   if (!person) notFound();
 
-  // Merge cast + crew for both movies and TV
-  const movieAll = [
+  // Merge cast + crew, sonra known_for_department'a göre crew'u daralt
+  // (Executive Producer / Thanks / yan kayıtlar filmografide gözükmesin)
+  const dept = person.known_for_department || "Acting";
+  const movieAllRaw = [
     ...(person.movie_credits?.cast || []),
     ...(person.movie_credits?.crew || []),
   ];
-  const tvAll = [
+  const tvAllRaw = [
     ...(person.tv_credits?.cast || []),
     ...(person.tv_credits?.crew || []),
   ];
-  const allMovies = dedupBySource(movieAll);
-  const allSeries = dedupBySource(tvAll);
+  const allMovies = dedupBySource(filterRelevantCredits(dept, movieAllRaw));
+  const allSeries = dedupBySource(filterRelevantCredits(dept, tvAllRaw));
   const topMovies = allMovies.slice(0, 12);
   const topSeries = allSeries.slice(0, 12);
 
@@ -323,21 +354,30 @@ export default async function PersonTmdbPage({ params }: PageProps) {
                 </p>
               </div>
             </div>
-            {overlap.topRatedWork && (
-              <p className="text-[11px] mt-4" style={{ color: "var(--text-tertiary)" }}>
-                En yüksek puan verdiğin:{" "}
-                <Link
-                  href={`/${overlap.topRatedWork.scope === "movies" ? "movies" : "series"}/${overlap.topRatedWork.tmdbId}`}
-                  className="underline hover:opacity-80 transition-opacity"
-                  style={{ color: "var(--accent-green)" }}
-                >
-                  {overlap.topRatedWork.scope === "movies" ? "Film" : "Dizi"} #{overlap.topRatedWork.tmdbId}
-                </Link>
-                <span className="ml-1" style={{ color: "var(--accent-orange)" }}>
-                  ★ {overlap.topRatedWork.rating}
-                </span>
-              </p>
-            )}
+            {overlap.topRatedWork && (() => {
+              // Başlığı önce DB title'dan, yoksa TMDB credits'inden çek
+              const work = overlap.topRatedWork;
+              const fallback =
+                work.scope === "movies"
+                  ? allMovies.find((m) => m.id === work.tmdbId)?.title
+                  : allSeries.find((s) => s.id === work.tmdbId)?.name;
+              const label = work.title || fallback || `${work.scope === "movies" ? "Film" : "Dizi"} #${work.tmdbId}`;
+              return (
+                <p className="text-[11px] mt-4" style={{ color: "var(--text-tertiary)" }}>
+                  En yüksek puan verdiğin:{" "}
+                  <Link
+                    href={`/${work.scope === "movies" ? "movies" : "series"}/${work.tmdbId}`}
+                    className="underline hover:opacity-80 transition-opacity"
+                    style={{ color: "var(--accent-green)" }}
+                  >
+                    {label}
+                  </Link>
+                  <span className="ml-1" style={{ color: "var(--accent-orange)" }}>
+                    ★ {work.rating}
+                  </span>
+                </p>
+              );
+            })()}
           </div>
         )}
 
