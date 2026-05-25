@@ -60,15 +60,17 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
   const [recomputeMsg, setRecomputeMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     fetch(`/api/profile/aggregate?scope=${tab}`, { method: "POST" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: ProfileData | null) => {
+      .then(async (d: ProfileData | null) => {
+        if (cancelled) return;
         setData(d);
-        // Auto-recompute trigger:
-        //   1. Dizi/film tab'i, top listesi boş VEYA
-        //   2. Top affinity skoru çok düşük (< 110) → eski formül ile yazılmış olabilir
-        // Her oturumda en fazla 1 kez tetiklenir (sessionStorage flag).
+        // Auto-recompute trigger (SENKRON):
+        //   - Top affinity < 110 (eski formülün ürünü) VEYA listeler boşsa
+        //   - Oturum başına 1 kez (sessionStorage flag)
+        //   - Sync endpoint'i kullanıyor → request bitince fresh data geliyor
         if (d && (tab === "movies" || tab === "series")) {
           const maxAffinity = Math.max(
             ...(d.topDirectors ?? []).map((x) => x.affinityScore),
@@ -77,33 +79,44 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           );
           const isEmpty =
             (d.topDirectors?.length ?? 0) === 0 && (d.topActors?.length ?? 0) === 0;
-          const isStale = maxAffinity > 0 && maxAffinity < 110; // yeni formülde 10 puanlık tek eser = 100
+          const isStale = maxAffinity > 0 && maxAffinity < 110;
           const flagKey = `autoRecompute:${tab}`;
           if ((isEmpty || isStale) && typeof window !== "undefined" && !sessionStorage.getItem(flagKey)) {
             sessionStorage.setItem(flagKey, "1");
-            // background trigger
-            Promise.all([
-              fetch("/api/people/recompute", {
+            setRecomputeMsg("Yeni puanlama formülü uygulanıyor…");
+            try {
+              const syncRes = await fetch("/api/people/recompute-sync", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ personType: "director", scope: tab }),
-              }),
-              fetch("/api/people/recompute", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ personType: "actor", scope: tab }),
-              }),
-            ]).then(() => {
-              setRecomputeMsg(
-                "Yönetmen/oyuncu sıralaması yeni puanlama formülüyle yeniden hesaplanıyor… Birkaç saniye sonra ↻ Yeniden Hesapla'ya basıp tazele.",
-              );
-              setTimeout(() => setRecomputeMsg(null), 12000);
-            }).catch(() => {});
+                body: JSON.stringify({ scope: tab }),
+              });
+              if (syncRes.ok && !cancelled) {
+                const aggRes = await fetch(
+                  `/api/profile/aggregate?scope=${tab}&forceRefresh=true`,
+                  { method: "POST" },
+                );
+                if (aggRes.ok && !cancelled) {
+                  const fresh = (await aggRes.json()) as ProfileData;
+                  setData(fresh);
+                  setRecomputeMsg("Sıralama güncellendi.");
+                  setTimeout(() => !cancelled && setRecomputeMsg(null), 4000);
+                }
+              }
+            } catch {
+              if (!cancelled) setRecomputeMsg(null);
+            }
           }
         }
       })
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!cancelled) setData(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [tab]);
 
   function changeTab(next: Scope) {
@@ -114,47 +127,54 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
   }
 
   /**
-   * Yönetmen + Oyuncu affinity tablosunu (user_person_affinity) Inngest üzerinden
-   * yeniden hesaplar. Affinity formülü güncellendiğinde (ör. rating-weighted scale)
-   * DB'deki eski skorlar yenilenmek zorunda — bu düğme onu tetikler.
+   * Yönetmen + Oyuncu affinity tablosunu (user_person_affinity) SENKRON
+   * olarak yeniden hesaplar. Eskiden Inngest kuyruğuna atıyordu ama job
+   * bitmeden cache tazeleniyordu → eski data dönüyordu. Yeni sync endpoint
+   * tek HTTP request içinde tamamlıyor.
    *
-   * Cross-domain tab'inde her iki scope (movies+series) için de kuyruğa atar.
-   * Music tab'inde artist için.
+   * Music ve cross-domain hâlâ Inngest path'i — onlar için Spotify token
+   * gerekiyor ve cross-domain merge ediyor.
    */
   async function recompute() {
     if (recomputing) return;
     setRecomputing(true);
-    setRecomputeMsg("Hesaplama kuyruğa alındı…");
-
-    const targetScopes: Array<"movies" | "series" | "music"> =
-      tab === "cross-domain"
-        ? ["movies", "series"]
-        : tab === "music"
-          ? ["music"]
-          : [tab];
-
-    const jobs: Array<{ personType: "director" | "actor" | "artist"; scope: "movies" | "series" | "music" }> = [];
-    for (const s of targetScopes) {
-      if (s === "music") {
-        jobs.push({ personType: "artist", scope: "music" });
-      } else {
-        jobs.push({ personType: "director", scope: s });
-        jobs.push({ personType: "actor", scope: s });
-      }
-    }
+    setRecomputeMsg("Affinity skorları yeniden hesaplanıyor…");
 
     try {
-      await Promise.all(
-        jobs.map((j) =>
-          fetch("/api/people/recompute", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(j),
-          }),
-        ),
-      );
+      if (tab === "movies" || tab === "series") {
+        // Senkron path — director + actor aynı request içinde
+        const res = await fetch("/api/people/recompute-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scope: tab }),
+        });
+        if (!res.ok) throw new Error("sync recompute failed");
+      } else {
+        // cross-domain & music için legacy Inngest path
+        const targetScopes: Array<"movies" | "series" | "music"> =
+          tab === "cross-domain" ? ["movies", "series"] : ["music"];
+        const jobs: Array<{ personType: "director" | "actor" | "artist"; scope: "movies" | "series" | "music" }> = [];
+        for (const s of targetScopes) {
+          if (s === "music") jobs.push({ personType: "artist", scope: "music" });
+          else {
+            jobs.push({ personType: "director", scope: s });
+            jobs.push({ personType: "actor", scope: s });
+          }
+        }
+        await Promise.all(
+          jobs.map((j) =>
+            fetch("/api/people/recompute", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(j),
+            }),
+          ),
+        );
+        // Cross-domain & music için Inngest async — kullanıcıya ipucu ver
+        setRecomputeMsg("Music/cross-domain işi kuyruğa atıldı. Sayfayı birkaç sn sonra yenile.");
+      }
 
-      // Aggregate cache'i de zorla yenile — yeni affinity skorları profile'a yansısın
+      // Aggregate cache'i bypass et — fresh data al
       const aggRes = await fetch(`/api/profile/aggregate?scope=${tab}&forceRefresh=true`, {
         method: "POST",
       });
@@ -162,12 +182,14 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
         const d = (await aggRes.json()) as ProfileData;
         setData(d);
       }
-      setRecomputeMsg("Hesaplama tamamlandı. Yönetmen/oyuncu sıralaması güncellendi.");
+      if (tab === "movies" || tab === "series") {
+        setRecomputeMsg("Hesaplama tamamlandı. Yeni puanlama sırasıyla görüyorsun.");
+      }
     } catch {
       setRecomputeMsg("Hesaplama başlatılamadı — bir sorun oldu, tekrar dene.");
     } finally {
       setRecomputing(false);
-      setTimeout(() => setRecomputeMsg(null), 5000);
+      setTimeout(() => setRecomputeMsg(null), 6000);
     }
   }
 

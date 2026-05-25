@@ -73,7 +73,11 @@ export interface ProfileAggregateResult {
   failures: string[];
 }
 
-// ── Helper: UniversalDna → RadarAxes ─────────────────────────────────────────
+// ── Helper: UniversalDna → RadarAxes (fallback) ──────────────────────────────
+// Bu mapping LOSSY: UniversalDna 5 boyuta sıkıştırılmış, orijinal 8 eksene
+// (visuality/dialogueDensity/narrativeLinearity ayrı) tam dönüş yok. Sadece
+// movies/series rows yokken (ör. music-only) fallback olarak kullanılır.
+// movies/series için aşağıdaki computeMovieDnaRadarAxes tercih edilir.
 
 function dnaToRadarAxes(dna: UniversalDna | null): RadarAxes | null {
   if (!dna) return null;
@@ -86,6 +90,99 @@ function dnaToRadarAxes(dna: UniversalDna | null): RadarAxes | null {
     narrativeLinearity: 10 - (dna.narrativeDensity ?? 5),
     emotionalIntensity: dna.intensity ?? 5,
     realismLevel: dna.realism ?? 5,
+  };
+}
+
+// ── Helper: orijinal MovieDNA/SeriesDNA centroid'i (8 eksen) ─────────────────
+// Profilde radar grafik 8 boyut gösteriyor. UniversalDna lossy olduğu için
+// visuality ve narrativeLinearity aynı değeri veriyordu. Bu helper DB'deki
+// orijinal JSON dna kolonundan 8 ekseni doğrudan ortalar.
+
+interface RawDnaRow {
+  rating: number;
+  dna: {
+    pacing?: number;
+    mood?: number;
+    complexity?: number;
+    visuality?: number;
+    dialogueDensity?: number;
+    narrativeLinearity?: number;
+    emotionalIntensity?: number;
+    realismLevel?: number;
+  } | null;
+}
+
+async function computeMovieDnaRadarAxes(
+  userId: string,
+  scope: ProfileScope,
+): Promise<RadarAxes | null> {
+  if (scope !== "movies" && scope !== "series" && scope !== "cross-domain") return null;
+  const sb = getSupabaseAdmin();
+  if (!sb) return null;
+
+  const tables: Array<"movies" | "series"> =
+    scope === "cross-domain" ? ["movies", "series"] : [scope];
+
+  const allRows: RawDnaRow[] = [];
+  for (const t of tables) {
+    const { data } = await sb
+      .from(t)
+      .select("rating, dna")
+      .eq("user_id", userId)
+      .gte("rating", 6)
+      .not("dna", "is", null)
+      .limit(500);
+    if (Array.isArray(data)) {
+      allRows.push(...(data as RawDnaRow[]));
+    }
+  }
+  if (allRows.length === 0) return null;
+
+  // Rating-ağırlıklı ortalama. 6+ minimum, 10 max ağırlık.
+  const weight = (r: number) => Math.max(0, Math.min(10, r));
+  const axes: Array<keyof NonNullable<RawDnaRow["dna"]>> = [
+    "pacing",
+    "mood",
+    "complexity",
+    "visuality",
+    "dialogueDensity",
+    "narrativeLinearity",
+    "emotionalIntensity",
+    "realismLevel",
+  ];
+
+  const sums: Record<string, number> = {};
+  const totalW: Record<string, number> = {};
+  for (const ax of axes) {
+    sums[ax] = 0;
+    totalW[ax] = 0;
+  }
+  for (const row of allRows) {
+    if (!row.dna) continue;
+    const w = weight(row.rating);
+    for (const ax of axes) {
+      const v = row.dna[ax];
+      if (typeof v === "number" && !isNaN(v)) {
+        sums[ax] += v * w;
+        totalW[ax] += w;
+      }
+    }
+  }
+
+  const get = (ax: keyof RadarAxes): number => {
+    if (totalW[ax] === 0) return 5;
+    return +(sums[ax] / totalW[ax]).toFixed(2);
+  };
+
+  return {
+    pacing: get("pacing"),
+    mood: get("mood"),
+    complexity: get("complexity"),
+    visuality: get("visuality"),
+    dialogueDensity: get("dialogueDensity"),
+    narrativeLinearity: get("narrativeLinearity"),
+    emotionalIntensity: get("emotionalIntensity"),
+    realismLevel: get("realismLevel"),
   };
 }
 
@@ -374,7 +471,15 @@ export async function computeAggregate(
   ]);
 
   // 4. Derive radar axes and dominant tags from DNA
-  const radarAxes = dnaToRadarAxes(aggregateDna);
+  //    Movies/series/cross-domain için 8-eksen orijinal centroid'i tercih et;
+  //    music-only veya boşsa UniversalDna fallback kullan.
+  let radarAxes: RadarAxes | null = null;
+  if (scope === "movies" || scope === "series" || scope === "cross-domain") {
+    radarAxes = await withTimeout(computeMovieDnaRadarAxes(userId, scope), 4000, null);
+  }
+  if (!radarAxes) {
+    radarAxes = dnaToRadarAxes(aggregateDna);
+  }
   const dominantTags = extractDominantTags(aggregateDna);
 
   // 5. Taste statement — simple template (Gemini integration in future wave)

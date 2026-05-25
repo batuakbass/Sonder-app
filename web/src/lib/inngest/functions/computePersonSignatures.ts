@@ -26,6 +26,7 @@ import {
   computePersonSignature,
   savePersonSignature,
   updateUserPersonAffinity,
+  invalidatePersonCache,
   type PersonSignatureRecord,
 } from "@/lib/recommender/personSignature";
 
@@ -461,3 +462,114 @@ export const computePersonSignaturesFn = inngest.createFunction(
     return { ok: true, processed: persisted.length };
   },
 );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SYNC helper — Inngest dışında, doğrudan API route'tan çağrılır
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Senkron person signatures recompute.
+ *
+ * Inngest event/job kuyruğunu bypass eder: kullanıcı "Yeniden Hesapla" butonuna
+ * basınca recompute Inngest delay'i yüzünden bekliyor, sonra cache eski data
+ * dönüyor. Bu helper aynı işi tek HTTP request içinde yapıp affinity tablosunu
+ * günceller, person cache'i invalide eder.
+ *
+ * Tek user için tipik süre: ~1-3sn (TMDB credits 7-gün cached → çoğu hit).
+ */
+export async function runPersonSignaturesRecomputeSync(
+  userId: string,
+  personType: "director" | "actor",
+  scope: "movies" | "series",
+): Promise<{ ok: boolean; processed: number; itemsScanned: number; reason?: string }> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return { ok: false, processed: 0, itemsScanned: 0, reason: "no-supabase" };
+
+  const sourceTable = scope === "series" ? "series" : "movies";
+
+  // 1. İlgili eserleri çek (rating ≥ 6 + DNA != null)
+  const { data, error } = await sb
+    .from(sourceTable)
+    .select("tmdb_id, title, rating, dna")
+    .eq("user_id", userId)
+    .gte("rating", 6)
+    .not("dna", "is", null)
+    .limit(MAX_DIRECTOR_FETCH);
+  if (error || !data) return { ok: false, processed: 0, itemsScanned: 0, reason: "fetch-failed" };
+
+  const items = (data as MovieRow[]).filter((m) => m.tmdb_id && m.dna);
+  if (items.length === 0) {
+    return { ok: true, processed: 0, itemsScanned: 0, reason: "no-eligible-items" };
+  }
+
+  // 2. Credits çek → person aggregate
+  const map = new Map<number, DirectorAggregate>();
+  for (const item of items) {
+    if (!item.dna) continue;
+    const credits =
+      scope === "series"
+        ? await getSeriesCredits(item.tmdb_id)
+        : await getMovieCredits(item.tmdb_id);
+
+    const people: Array<{ id: number; name: string; castIndex: number }> = [];
+    if (personType === "director") {
+      if (credits.director) people.push({ ...credits.director, castIndex: 0 });
+    } else {
+      const castList = credits.cast ?? [];
+      for (let i = 0; i < castList.length; i++) {
+        const c = castList[i];
+        if (c.id && c.name) people.push({ id: c.id, name: c.name, castIndex: i });
+      }
+    }
+
+    for (const person of people) {
+      const work = {
+        id: String(item.tmdb_id),
+        title: item.title,
+        rating: item.rating,
+        castIndex: person.castIndex,
+        dna: item.dna,
+      };
+      const existing = map.get(person.id);
+      if (existing) existing.works.push(work);
+      else map.set(person.id, { personId: person.id, name: person.name, works: [work] });
+    }
+  }
+
+  const computeScore = (agg: DirectorAggregate): number =>
+    agg.works.reduce(
+      (s, w) => s + ratingAffinityWeight(w.rating) * roleWeight(personType, w.castIndex),
+      0,
+    );
+  const topPersons = Array.from(map.values())
+    .sort((a, b) => computeScore(b) - computeScore(a))
+    .slice(0, MAX_DIRECTORS_TO_PROCESS);
+
+  // 3. Signature kaydet + affinity güncelle
+  let processed = 0;
+  for (const dir of topPersons) {
+    const record: PersonSignatureRecord = computePersonSignature(
+      personType,
+      String(dir.personId),
+      dir.name,
+      dir.works,
+    );
+    if (record.sourceCount === 0) continue;
+    await savePersonSignature(record);
+    const affinity = computeScore(dir);
+    await updateUserPersonAffinity(
+      userId,
+      personType,
+      String(dir.personId),
+      affinity,
+      dir.works.length,
+      scope,
+    );
+    processed++;
+  }
+
+  // 4. Cache invalidate
+  invalidatePersonCache(userId);
+
+  return { ok: true, processed, itemsScanned: items.length };
+}
