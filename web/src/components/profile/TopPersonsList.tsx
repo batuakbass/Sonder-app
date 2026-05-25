@@ -18,7 +18,10 @@ interface Props {
   scope?: "movies" | "series" | "cross-domain" | "music";
 }
 
-export default function TopPersonsList({ title, persons, type, scope }: Props) {
+export default function TopPersonsList({ title, persons, type, scope: _scope }: Props) {
+  // type artık görsel rozet için tutulur; href her zaman /people/tmdb/[id] (search sayfasıyla aynı detay)
+  void type;
+  const scope = _scope;
   // Logaritmik ölçekleme: düşük farkları daha görünür yapar.
   // affinityScore 0–500+ aralığında olabilir; log ölçek ile barlar daha ayırt edici olur.
   const logScores = persons.map((p) => Math.log1p(p.affinityScore));
@@ -58,7 +61,7 @@ export default function TopPersonsList({ title, persons, type, scope }: Props) {
                   {idx + 1}
                 </span>
                 <a
-                  href={`/people/${type}/${p.extId}`}
+                  href={`/people/tmdb/${p.extId}`}
                   className={`flex items-center gap-3 flex-1 hover:bg-[#F8F9FA] rounded-lg p-1 -m-1 transition border ${overlapBg}`}
                 >
                   {p.avatar ? (

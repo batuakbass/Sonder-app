@@ -63,7 +63,45 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
     setLoading(true);
     fetch(`/api/profile/aggregate?scope=${tab}`, { method: "POST" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: ProfileData | null) => setData(d))
+      .then((d: ProfileData | null) => {
+        setData(d);
+        // Auto-recompute trigger:
+        //   1. Dizi/film tab'i, top listesi boş VEYA
+        //   2. Top affinity skoru çok düşük (< 110) → eski formül ile yazılmış olabilir
+        // Her oturumda en fazla 1 kez tetiklenir (sessionStorage flag).
+        if (d && (tab === "movies" || tab === "series")) {
+          const maxAffinity = Math.max(
+            ...(d.topDirectors ?? []).map((x) => x.affinityScore),
+            ...(d.topActors ?? []).map((x) => x.affinityScore),
+            0,
+          );
+          const isEmpty =
+            (d.topDirectors?.length ?? 0) === 0 && (d.topActors?.length ?? 0) === 0;
+          const isStale = maxAffinity > 0 && maxAffinity < 110; // yeni formülde 10 puanlık tek eser = 100
+          const flagKey = `autoRecompute:${tab}`;
+          if ((isEmpty || isStale) && typeof window !== "undefined" && !sessionStorage.getItem(flagKey)) {
+            sessionStorage.setItem(flagKey, "1");
+            // background trigger
+            Promise.all([
+              fetch("/api/people/recompute", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ personType: "director", scope: tab }),
+              }),
+              fetch("/api/people/recompute", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ personType: "actor", scope: tab }),
+              }),
+            ]).then(() => {
+              setRecomputeMsg(
+                "Yönetmen/oyuncu sıralaması yeni puanlama formülüyle yeniden hesaplanıyor… Birkaç saniye sonra ↻ Yeniden Hesapla'ya basıp tazele.",
+              );
+              setTimeout(() => setRecomputeMsg(null), 12000);
+            }).catch(() => {});
+          }
+        }
+      })
       .catch(() => setData(null))
       .finally(() => setLoading(false));
   }, [tab]);

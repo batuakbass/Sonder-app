@@ -51,6 +51,8 @@ interface DirectorAggregate {
     id: string;
     title: string;
     rating: number;
+    /** TMDB cast order index — 0 başrol, yönetmen için her zaman 0 */
+    castIndex: number;
     dna: NonNullable<MovieRow["dna"]>;
   }>;
 }
@@ -65,32 +67,57 @@ const MAX_DIRECTORS_TO_PROCESS = 30; // En fazla kaç director için imza üreti
 const MAX_TOP_ARTISTS = 30;          // Spotify'dan kaç artist çekeceğiz
 
 /**
- * Rating → affinity weight haritası (2026-05-21).
+ * Rating → affinity weight haritası (2026-05-25 revize).
  *
- * 10 puan verdiğin filmin/dizinin yönetmen + oyuncuları affinity tablosunda
- * lider olsun, 9-8-7-6'ya doğru gerilemesin. Eski karesel formül (r²×0.51)
- * count-bias yapıyordu: 5 film @7 = 5×25=125; 1 film @10 = 51. Yani çok
- * izlenen ortalama actor, en sevilen filmin kahramanını eziyordu.
+ * Eski sürüm: 10→100, 9→55, 8→30, 7→15, 6→8 (5 kademe).
+ * Yeni sürüm: her tam puana özel + yarım puan kademeli düzenli ölçek.
  *
- * Yeni formül logaritmik değil — kademe halinde rating'i SERT pulluyor:
+ * Tasarım kriteri:
+ *   - 10 verdiğin filmin ekibi tek başına bile lider sıralamada yer alabilsin
+ *     (10 puanlık tek eser ≈ 9 puanlık iki esere yakın).
+ *   - 9 ile 8 arasındaki uçurum 8 ile 7 arasından daha büyük olsun
+ *     (kullanıcı "favori" hissini 9+ ile veriyor).
+ *   - 5 ve altı affinity'ye katkı SIFIR (sevmediği eser eki üzerine yazılmasın).
+ *
  *   r=10 → 100
- *   r= 9 →  55
- *   r= 8 →  30
- *   r= 7 →  15
+ *   r= 9 →  60
+ *   r= 8 →  32
+ *   r= 7 →  16
  *   r= 6 →   8
- *
- * Karşılaştırmalar:
- *   - 1 film @10 (=100)  > 6 film @7 (=90)
- *   - 1 film @10 (=100)  > 3 film @8 (=90)
- *   - 2 film @10 (=200)  > 13 film @7 (=195)
+ *   r≤ 5 →   0
  */
 export function ratingAffinityWeight(rating: number): number {
   if (rating >= 10) return 100;
-  if (rating >= 9) return 55;
-  if (rating >= 8) return 30;
-  if (rating >= 7) return 15;
+  if (rating >= 9) return 60;
+  if (rating >= 8) return 32;
+  if (rating >= 7) return 16;
   if (rating >= 6) return 8;
   return 0;
+}
+
+/**
+ * Rol → ağırlık (2026-05-25).
+ *
+ * Bir eserdeki "ana karakter" diğer karakterlerden daha çok puan getirsin.
+ * Yönetmen / dizi yaratıcısı tam ağırlık (1.0).
+ * Cast tablosu TMDB sıralamasında (order) gelir — index 0 başrol.
+ *
+ *   director / creator   → 1.0
+ *   cast index 0 (lead)  → 1.0
+ *   cast index 1         → 0.65
+ *   cast index 2         → 0.45
+ *   cast index 3         → 0.30
+ *   cast index 4         → 0.20
+ *   cast index ≥ 5       → 0.12
+ */
+export function roleWeight(role: "director" | "actor", castIndex: number): number {
+  if (role === "director") return 1.0;
+  if (castIndex <= 0) return 1.0;
+  if (castIndex === 1) return 0.65;
+  if (castIndex === 2) return 0.45;
+  if (castIndex === 3) return 0.30;
+  if (castIndex === 4) return 0.20;
+  return 0.12;
 }
 
 async function getSpotifyAccessTokenServerSide(userId: string): Promise<string | null> {
@@ -218,13 +245,17 @@ export const computePersonSignaturesFn = inngest.createFunction(
               : await getMovieCredits(item.tmdb_id);
 
           // personType === "director" → tek kişi (movie director / series creator)
-          //                "actor"    → top 5 cast
-          const people: Array<{ id: number; name: string }> = [];
+          //                "actor"    → top 5 cast (cast order index'i ile)
+          const people: Array<{ id: number; name: string; castIndex: number }> = [];
           if (personType === "director") {
-            if (credits.director) people.push(credits.director);
+            if (credits.director) {
+              people.push({ ...credits.director, castIndex: 0 });
+            }
           } else {
-            for (const c of credits.cast ?? []) {
-              if (c.id && c.name) people.push({ id: c.id, name: c.name });
+            const castList = credits.cast ?? [];
+            for (let i = 0; i < castList.length; i++) {
+              const c = castList[i];
+              if (c.id && c.name) people.push({ id: c.id, name: c.name, castIndex: i });
             }
           }
 
@@ -235,9 +266,11 @@ export const computePersonSignaturesFn = inngest.createFunction(
               id: String(item.tmdb_id),
               title: item.title,
               rating: item.rating,
+              castIndex: person.castIndex,
               dna: item.dna,
             };
             if (existing) {
+              // Aynı kişi birden çok eser → her eseri ekle (her eserin kendi castIndex'i olur)
               existing.works.push(work);
             } else {
               map.set(key, {
@@ -248,14 +281,17 @@ export const computePersonSignaturesFn = inngest.createFunction(
             }
           }
         }
-        // Top N — sıralamayı affinity'ye göre yap (eski work-count sıralaması daha az anlamlı)
+        // Top N — sıralamayı role-weighted affinity'ye göre yap
+        const computeScore = (agg: DirectorAggregate): number =>
+          agg.works.reduce(
+            (s, w) =>
+              s +
+              ratingAffinityWeight(w.rating) *
+                roleWeight(personType as "director" | "actor", w.castIndex),
+            0,
+          );
         return Array.from(map.values())
-          .sort((a, b) => {
-            const aff = (w: { rating: number }) => ratingAffinityWeight(w.rating);
-            const aScore = a.works.reduce((s, w) => s + aff(w), 0);
-            const bScore = b.works.reduce((s, w) => s + aff(w), 0);
-            return bScore - aScore;
-          })
+          .sort((a, b) => computeScore(b) - computeScore(a))
           .slice(0, MAX_DIRECTORS_TO_PROCESS);
       });
 
@@ -273,18 +309,21 @@ export const computePersonSignaturesFn = inngest.createFunction(
 
           await savePersonSignature(record);
 
-          // 2026-05-21 — Rating-DOMİNANT affinity (eski karesel formül yetersizdi):
-          //   weight(r=10) = 100
-          //   weight(r=9)  = 55
-          //   weight(r=8)  = 30
-          //   weight(r=7)  = 15
-          //   weight(r=6)  = 8
-          //   affinity_score = SUM(weight) across user's works for that person
+          // 2026-05-25 — Rating × Role weighted affinity:
+          //   rating_weight(r=10) = 100, r=9 = 60, r=8 = 32, r=7 = 16, r=6 = 8
+          //   role_weight(director) = 1.0
+          //   role_weight(actor)    = 1.0 / 0.65 / 0.45 / 0.30 / 0.20 / 0.12 (cast index'e göre)
+          //   affinity_score = SUM(rating_weight × role_weight) for that person
           //
-          // Bu sayede: 1 film @10 = ~6 film @7'ye eşit, kullanıcının "favori filmlerinin
-          // ekibi" doğal olarak en yükseğe çıkar — sadece çok izlenen değil.
+          // Bu sayede: 1 film @10'da başrol oynayan oyuncu (100), 4 film @7'de
+          // 3. karakter olan oyuncudan (4×16×0.45=29) daha yüksek çıkar.
+          // Yönetmen tarafında: 1 film @10 = 100, 5 film @9 = 300 → çok izlenen
+          // yönetmen lider olur. Tek 10 puanlık eserin yönetmeni "favori" sayılır.
           const affinity = dir.works.reduce(
-            (sum, w) => sum + ratingAffinityWeight(w.rating),
+            (sum, w) =>
+              sum +
+              ratingAffinityWeight(w.rating) *
+                roleWeight(personType as "director" | "actor", w.castIndex),
             0,
           );
           await updateUserPersonAffinity(

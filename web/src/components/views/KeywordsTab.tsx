@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useMovieStore, DiscoverMovieItem } from "@/store/useMovieStore";
 import { useSeriesStore, DiscoverSeriesItem } from "@/store/useSeriesStore";
 import { useDiscoverCacheStore } from "@/store/useDiscoverCacheStore";
-import MasonryGallery from "@/components/MasonryGallery";
 import KeywordAutocomplete from "@/components/KeywordAutocomplete";
+import CardActionSheet from "@/components/CardActionSheet";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -16,58 +17,118 @@ interface UserTag {
 
 type DiscoverItem = DiscoverMovieItem | DiscoverSeriesItem;
 
-// ── Result card (poster + title + reason) ─────────────────────────────────────
+// ── Result card (poster + title + reason in CardActionSheet) ──────────────────
 
-function KeywordResultCard({ item }: { item: DiscoverItem }) {
-  const [showReason, setShowReason] = useState(false);
+function KeywordResultCard({ item, scope }: { item: DiscoverItem; scope: "movies" | "series" }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const { addFromDiscover: addMovieDiscover } = useMovieStore();
+  const { addFromDiscover: addSeriesDiscover } = useSeriesStore();
+
+  const goToDetail = () => {
+    router.push(`/${scope}/${item.tmdbId}`);
+    setOpen(false);
+  };
+
+  const addToLibrary = async () => {
+    if (scope === "movies") {
+      await addMovieDiscover(item as DiscoverMovieItem);
+    } else {
+      await addSeriesDiscover(item as DiscoverSeriesItem);
+    }
+    setOpen(false);
+  };
 
   return (
-    <div
-      className="relative h-full w-full rounded-2xl overflow-hidden bg-surface-raised cursor-pointer group border border-white/20"
-      style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
-      onClick={() => setShowReason((v) => !v)}
-    >
-      <div className="absolute inset-0">
-        {item.posterUrl ? (
-          <img
-            src={item.posterUrl}
-            alt={item.title}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center p-2 text-center text-text-tertiary font-sans text-xs bg-surface-raised">
+    <>
+      <div
+        className="relative h-full w-full rounded-xl overflow-hidden bg-surface-raised cursor-pointer group border border-white/20"
+        style={{ boxShadow: "0 4px 14px -4px rgba(0,0,0,0.10)" }}
+        onClick={() => setOpen(true)}
+      >
+        <div className="absolute inset-0">
+          {item.posterUrl ? (
+            <img
+              src={item.posterUrl}
+              alt={item.title}
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center p-2 text-center text-text-tertiary font-sans text-[10px] bg-surface-raised">
+              {item.title}
+            </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-80" />
+        </div>
+
+        <div className="absolute bottom-0 left-0 w-full p-2 flex flex-col justify-end">
+          <h3 className="font-sans text-[10px] font-semibold text-white leading-tight line-clamp-2 drop-shadow">
             {item.title}
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity duration-500" />
+          </h3>
+          <p className="text-[9px] text-white/65 font-medium mt-0.5">{item.year}</p>
+        </div>
       </div>
 
-      {showReason && (
-        <div
-          className="absolute inset-0 bg-black/60 backdrop-blur-xl p-4 flex flex-col justify-between z-10 border-t border-white/20"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div>
-            <p className="font-sans text-[14px] font-bold text-white leading-tight line-clamp-2 mb-1">
-              {item.title}
+      <CardActionSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={item.title}
+        subtitle={item.year}
+        posterUrl={item.posterUrl}
+      >
+        <div className="flex flex-col gap-4">
+          {/* Reason */}
+          <div className="rounded-xl px-4 py-3" style={{ background: "var(--surface-raised)" }}>
+            <p
+              className="text-[9px] tracking-[0.15em] uppercase mb-1.5"
+              style={{ color: "var(--text-tertiary)" }}
+            >
+              Neden Bu Öneri
             </p>
-            <span className="font-sans text-[10px] text-white/70">{item.year}</span>
-            <p className="font-sans text-[10px] text-white/80 mt-3 leading-relaxed line-clamp-5">
+            <p
+              className="text-[12px] leading-relaxed"
+              style={{ color: "var(--text-primary)" }}
+            >
               {item.reason}
             </p>
           </div>
-        </div>
-      )}
 
-      {!showReason && (
-        <div className="absolute bottom-0 left-0 w-full p-4 flex flex-col justify-end">
-          <h3 className="font-sans text-[13px] font-bold text-white leading-tight line-clamp-2 shadow-sm">
-            {item.title}
-          </h3>
-          <p className="text-[10px] text-white/70 font-medium mt-0.5">{item.year}</p>
+          {/* Action buttons */}
+          <div className="flex flex-col gap-2">
+            <button
+              onClick={goToDetail}
+              className="w-full py-2.5 rounded-xl text-[11px] uppercase tracking-wider font-semibold flex items-center justify-center gap-2 transition-colors"
+              style={{
+                background: "var(--text-primary)",
+                color: "var(--bg)",
+              }}
+            >
+              <span className="material-symbols-outlined text-[15px]">open_in_new</span>
+              Detay Sayfası
+            </button>
+            <button
+              onClick={addToLibrary}
+              className="w-full py-2.5 border rounded-xl text-[11px] uppercase tracking-wider font-medium flex items-center justify-center gap-2 transition-colors"
+              style={{
+                borderColor: "var(--border)",
+                color: "var(--text-primary)",
+                background: "transparent",
+              }}
+            >
+              <span className="material-symbols-outlined text-[15px]">add</span>
+              Listeme Ekle
+            </button>
+          </div>
+
+          <p
+            className="text-[10px] text-center leading-relaxed"
+            style={{ color: "var(--text-tertiary)" }}
+          >
+            DNA analizi listeye ekledikten sonra kartın detay panelinden çıkarılır.
+          </p>
         </div>
-      )}
-    </div>
+      </CardActionSheet>
+    </>
   );
 }
 
@@ -384,23 +445,13 @@ export default function KeywordsTab({ scope }: Props) {
           <p className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-tertiary">
             Sonuclar ({results.length})
           </p>
-          <MasonryGallery
-            items={results.map((item, index) => ({
-              id: String(item.tmdbId),
-              img: item.posterUrl || "",
-              height: index % 3 === 0 ? 350 : index % 2 === 0 ? 400 : 250,
-              title: item.title,
-              originalItem: item,
-            }))}
-            animateFrom="bottom"
-            blurToFocus={true}
-            stagger={0.08}
-            scaleOnHover={false}
-            colorShiftOnHover={false}
-            renderItem={(mItem) => (
-              <KeywordResultCard item={mItem.originalItem as DiscoverItem} />
-            )}
-          />
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
+            {results.map((item) => (
+              <div key={item.tmdbId} className="aspect-[2/3]">
+                <KeywordResultCard item={item} scope={scope} />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

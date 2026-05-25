@@ -674,7 +674,15 @@ function ArchiveTab({ onGoToWatched, onGoToListed, onImport, onDetail }: { onGoT
 }
 
 // ─── Keşfet: Grid kart ────────────────────────────────────────────────────────
-function DiscoverGridCard({ item, onInfo }: { item: DiscoverSeriesItem; onInfo?: (item: DiscoverSeriesItem) => void }) {
+function DiscoverGridCard({
+  item,
+  onInfo,
+  onDetail,
+}: {
+  item: DiscoverSeriesItem;
+  onInfo?: (item: DiscoverSeriesItem) => void;
+  onDetail?: (item: DiscoverSeriesItem) => void;
+}) {
   const { addFromDiscover, removeFromDiscoverQueue } = useSeriesStore();
   const [showReason, setShowReason] = useState(false);
 
@@ -737,6 +745,18 @@ function DiscoverGridCard({ item, onInfo }: { item: DiscoverSeriesItem; onInfo?:
               </p>
             </div>
             <div className="flex flex-col gap-2 mt-auto pt-4 border-t border-white/10">
+              {onDetail && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDetail(item);
+                  }}
+                  className="w-full py-2 bg-white hover:bg-white/90 text-black rounded-xl text-[10px] uppercase tracking-wider font-bold shadow-lg transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <span className="material-symbols-outlined text-[12px]">open_in_new</span>
+                  Detay Sayfası
+                </button>
+              )}
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -744,7 +764,7 @@ function DiscoverGridCard({ item, onInfo }: { item: DiscoverSeriesItem; onInfo?:
                   addFromDiscover(item);
                   setShowReason(false);
                 }}
-                className="w-full py-2 bg-white hover:bg-white/90 text-black rounded-xl text-[10px] uppercase tracking-wider font-bold shadow-lg transition-colors"
+                className="w-full py-2 border border-white/40 hover:bg-white/10 text-white rounded-xl text-[10px] uppercase tracking-wider font-medium transition-colors"
               >
                 Listeme Ekle
               </button>
@@ -754,7 +774,7 @@ function DiscoverGridCard({ item, onInfo }: { item: DiscoverSeriesItem; onInfo?:
                   sendTelemetry("dismissed", item);
                   removeFromDiscoverQueue(item.tmdbId);
                 }}
-                className="w-full py-2 border border-white/30 hover:bg-white/10 text-white rounded-xl text-[10px] uppercase tracking-wider font-medium transition-colors"
+                className="w-full py-1.5 text-white/60 hover:text-white text-[10px] uppercase tracking-wider transition-colors"
               >
                 Gec
               </button>
@@ -847,7 +867,7 @@ function SwipeCard({
 }
 
 // ─── Keşfet sekmesi ───────────────────────────────────────────────────────────
-function DiscoverTab() {
+function DiscoverTab({ onDetail }: { onDetail?: (item: { tmdbId: number }) => void }) {
   const { seriesLibrary, userSeriesDNA, discoverQueue, setDiscoverQueue, addFromDiscover, removeFromDiscoverQueue, rejectedSeries } =
     useSeriesStore();
   const [viewMode, setViewMode] = useState<"grid" | "swipe">("grid");
@@ -1125,6 +1145,7 @@ function DiscoverTab() {
                       scoreBreakdown: it.scoreBreakdown,
                     },
                   })}
+                  onDetail={onDetail ? (it) => onDetail({ tmdbId: it.tmdbId }) : undefined}
                 />
               )}
             />
@@ -1321,7 +1342,7 @@ export default function CuratorSeriessView() {
             exit={{ opacity: 0, x: -12 }}
             transition={{ duration: 0.2 }}
           >
-            <DiscoverTab />
+            <DiscoverTab onDetail={(it) => router.push(`/series/${it.tmdbId}`)} />
           </m.div>
         ) : activeTab === "keywords" ? (
           <m.div
@@ -1351,7 +1372,7 @@ export default function CuratorSeriessView() {
             exit={{ opacity: 0, x: -12 }}
             transition={{ duration: 0.2 }}
           >
-            <DiscoverTab />
+            <DiscoverTab onDetail={(it) => router.push(`/series/${it.tmdbId}`)} />
           </m.div>
         )}
       </AnimatePresence>
