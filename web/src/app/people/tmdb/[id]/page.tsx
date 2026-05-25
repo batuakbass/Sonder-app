@@ -11,10 +11,17 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { createServerClient } from "@supabase/ssr";
+import {
+  getUserPersonOverlap,
+  getPersonDnaAffinity,
+  type PersonOverlap,
+  type PersonDnaAffinity,
+} from "@/lib/profile/personOverlap";
 
 const TMDB_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG_LARGE = "https://image.tmdb.org/t/p/h632";
-const TMDB_IMG_SMALL = "https://image.tmdb.org/t/p/w185";
 const TMDB_POSTER = "https://image.tmdb.org/t/p/w342";
 const TMDB_BASE = "https://api.themoviedb.org/3";
 
@@ -111,11 +118,48 @@ export default async function PersonTmdbPage({ params }: PageProps) {
     ...(person.tv_credits?.cast || []),
     ...(person.tv_credits?.crew || []),
   ];
-  const topMovies = dedupBySource(movieAll).slice(0, 12);
-  const topSeries = dedupBySource(tvAll).slice(0, 12);
+  const allMovies = dedupBySource(movieAll);
+  const allSeries = dedupBySource(tvAll);
+  const topMovies = allMovies.slice(0, 12);
+  const topSeries = allSeries.slice(0, 12);
 
   const profileUrl = person.profile_path ? `${TMDB_IMG_LARGE}${person.profile_path}` : null;
   const imdbId = person.external_ids?.imdb_id ?? null;
+
+  // ── Auth + per-user enrichment ──────────────────────────────────────────────
+  const cookieStore = await cookies();
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookies: { getAll() { return cookieStore.getAll(); }, setAll() {} } }
+  );
+  const { data: { user } } = await supabase.auth.getUser();
+
+  let overlap: PersonOverlap | null = null;
+  let dnaAffinity: PersonDnaAffinity | null = null;
+
+  if (user && user.id !== "guest-local") {
+    const movieIds = allMovies.map((m) => m.id);
+    const seriesIds = allSeries.map((s) => s.id);
+    const personExtId = String(personId);
+
+    // Run overlap + both-scope DNA in parallel
+    const [ov, dnaMov, dnaSer] = await Promise.all([
+      getUserPersonOverlap(user.id, movieIds, seriesIds),
+      getPersonDnaAffinity(user.id, personExtId, "movies"),
+      getPersonDnaAffinity(user.id, personExtId, "series"),
+    ]);
+    overlap = ov;
+    // Pick whichever DNA scope has a match (or highest)
+    if (dnaMov.hasSignature || dnaSer.hasSignature) {
+      const movPct = dnaMov.matchPercent ?? -1;
+      const serPct = dnaSer.matchPercent ?? -1;
+      dnaAffinity = movPct >= serPct ? dnaMov : dnaSer;
+    } else {
+      // actor — no signature exists yet
+      dnaAffinity = { hasSignature: false, matchPercent: null };
+    }
+  }
 
   const formatDate = (s: string | null) => {
     if (!s) return null;
@@ -226,78 +270,258 @@ export default async function PersonTmdbPage({ params }: PageProps) {
           </div>
         )}
 
-        {/* Bilinen Filmler */}
-        {topMovies.length > 0 && (
-          <div className="mt-8">
-            <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
-              Bilinen Filmler
-            </h2>
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
-              {topMovies.map((m) => (
-                <Link
-                  key={m.id}
-                  href={`/movies/${m.id}`}
-                  className="group"
-                >
-                  <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-raised">
-                    {m.poster_path && (
-                      <Image
-                        src={`${TMDB_POSTER}${m.poster_path}`}
-                        alt={m.title || ""}
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform duration-200"
-                      />
-                    )}
-                  </div>
-                  <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">
-                    {m.title}
-                  </p>
-                  {m.character && (
-                    <p className="text-[9px] text-text-tertiary/70 leading-tight line-clamp-1">
-                      {m.character}
-                    </p>
+        {/* ── Senin için overlay (login gerekli) ───────────────────────────── */}
+        {overlap && (
+          <div
+            className="mt-8 rounded-2xl p-5"
+            style={{ background: "var(--surface-raised)", border: "1px solid var(--border)" }}
+          >
+            <p
+              className="text-[10px] font-semibold tracking-widest uppercase mb-4"
+              style={{ color: "var(--text-tertiary)" }}
+            >
+              Senin İçin
+            </p>
+            <div className="grid grid-cols-3 gap-4 text-center">
+              <div>
+                <p className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+                  {overlap.watchedCount}
+                </p>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--text-tertiary)" }}>
+                  İzlenen
+                </p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+                  {overlap.avgUserRating !== null ? (
+                    <>
+                      {overlap.avgUserRating}
+                      <span className="text-sm font-normal" style={{ color: "var(--text-tertiary)" }}>/10</span>
+                    </>
+                  ) : "—"}
+                </p>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--text-tertiary)" }}>
+                  Ort. Puanın
+                </p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+                  {dnaAffinity?.matchPercent != null
+                    ? `%${dnaAffinity.matchPercent}`
+                    : "—"}
+                  {dnaAffinity !== null && !dnaAffinity.hasSignature && (
+                    <span
+                      className="ml-1 text-[9px] font-normal align-middle px-1.5 py-0.5 rounded-full"
+                      style={{ background: "var(--pill-active)", color: "var(--text-secondary)" }}
+                    >
+                      Yakında
+                    </span>
                   )}
-                </Link>
-              ))}
+                </p>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--text-tertiary)" }}>
+                  DNA Uyumu
+                </p>
+              </div>
             </div>
+            {overlap.topRatedWork && (
+              <p className="text-[11px] mt-4" style={{ color: "var(--text-tertiary)" }}>
+                En yüksek puan verdiğin:{" "}
+                <Link
+                  href={`/${overlap.topRatedWork.scope === "movies" ? "movies" : "series"}/${overlap.topRatedWork.tmdbId}`}
+                  className="underline hover:opacity-80 transition-opacity"
+                  style={{ color: "var(--accent-green)" }}
+                >
+                  {overlap.topRatedWork.scope === "movies" ? "Film" : "Dizi"} #{overlap.topRatedWork.tmdbId}
+                </Link>
+                <span className="ml-1" style={{ color: "var(--accent-orange)" }}>
+                  ★ {overlap.topRatedWork.rating}
+                </span>
+              </p>
+            )}
           </div>
         )}
 
-        {/* Bilinen Diziler */}
-        {topSeries.length > 0 && (
-          <div className="mt-8">
-            <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
-              Bilinen Diziler
-            </h2>
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
-              {topSeries.map((s) => (
-                <Link
-                  key={s.id}
-                  href={`/series/${s.id}`}
-                  className="group"
-                >
-                  <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-raised">
-                    {s.poster_path && (
-                      <Image
-                        src={`${TMDB_POSTER}${s.poster_path}`}
-                        alt={s.name || ""}
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform duration-200"
-                      />
-                    )}
+        {/* ── Filmografi (split when logged in) ────────────────────────────── */}
+        {overlap ? (
+          <>
+            {/* İzlediğin filmler */}
+            {overlap.watchedMovies.length > 0 && (() => {
+              const watchedIds = new Set(overlap!.watchedMovies.map((w) => w.tmdbId));
+              const ratingMap = new Map(overlap!.watchedMovies.map((w) => [w.tmdbId, w.userRating]));
+              const watched = allMovies.filter((m) => watchedIds.has(m.id));
+              return (
+                <div className="mt-8">
+                  <h2 className="text-xs font-semibold tracking-widest uppercase mb-3" style={{ color: "var(--text-tertiary)" }}>
+                    İzlediklerin ({watched.length})
+                  </h2>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
+                    {watched.map((m) => (
+                      <Link key={m.id} href={`/movies/${m.id}`} className="group">
+                        <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-raised">
+                          {m.poster_path && (
+                            <Image src={`${TMDB_POSTER}${m.poster_path}`} alt={m.title || ""} fill className="object-cover group-hover:scale-105 transition-transform duration-200" />
+                          )}
+                          {ratingMap.get(m.id) !== undefined && ratingMap.get(m.id) !== null && (
+                            <span className="absolute bottom-1 right-1 text-[9px] font-semibold px-1 py-0.5 rounded" style={{ background: "var(--surface-raised)", color: "var(--accent-orange)" }}>
+                              ★ {ratingMap.get(m.id)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">{m.title}</p>
+                      </Link>
+                    ))}
                   </div>
-                  <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">
-                    {s.name}
-                  </p>
-                  {s.character && (
-                    <p className="text-[9px] text-text-tertiary/70 leading-tight line-clamp-1">
-                      {s.character}
-                    </p>
-                  )}
-                </Link>
-              ))}
-            </div>
-          </div>
+                </div>
+              );
+            })()}
+
+            {/* Henüz izlemediğin filmler */}
+            {(() => {
+              const watchedIds = new Set(overlap!.watchedMovies.map((w) => w.tmdbId));
+              const unwatched = allMovies.filter((m) => !watchedIds.has(m.id));
+              const shown = unwatched.slice(0, 12);
+              const extra = unwatched.length - shown.length;
+              if (shown.length === 0) return null;
+              return (
+                <div className="mt-8">
+                  <h2 className="text-xs font-semibold tracking-widest uppercase mb-3 flex items-center gap-2" style={{ color: "var(--text-tertiary)" }}>
+                    Henüz İzlemediğin ({unwatched.length})
+                    {extra > 0 && (
+                      <span className="text-[9px] font-normal px-1.5 py-0.5 rounded-full" style={{ background: "var(--pill-active)", color: "var(--text-secondary)" }}>
+                        +{extra} daha
+                      </span>
+                    )}
+                  </h2>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
+                    {shown.map((m) => (
+                      <Link key={m.id} href={`/movies/${m.id}`} className="group">
+                        <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-raised">
+                          {m.poster_path && (
+                            <Image src={`${TMDB_POSTER}${m.poster_path}`} alt={m.title || ""} fill className="object-cover group-hover:scale-105 transition-transform duration-200" />
+                          )}
+                        </div>
+                        <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">{m.title}</p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* İzlediğin diziler */}
+            {overlap.watchedSeries.length > 0 && (() => {
+              const watchedIds = new Set(overlap!.watchedSeries.map((w) => w.tmdbId));
+              const ratingMap = new Map(overlap!.watchedSeries.map((w) => [w.tmdbId, w.userRating]));
+              const watched = allSeries.filter((s) => watchedIds.has(s.id));
+              return (
+                <div className="mt-8">
+                  <h2 className="text-xs font-semibold tracking-widest uppercase mb-3" style={{ color: "var(--text-tertiary)" }}>
+                    İzlediğin Diziler ({watched.length})
+                  </h2>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
+                    {watched.map((s) => (
+                      <Link key={s.id} href={`/series/${s.id}`} className="group">
+                        <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-raised">
+                          {s.poster_path && (
+                            <Image src={`${TMDB_POSTER}${s.poster_path}`} alt={s.name || ""} fill className="object-cover group-hover:scale-105 transition-transform duration-200" />
+                          )}
+                          {ratingMap.get(s.id) !== undefined && ratingMap.get(s.id) !== null && (
+                            <span className="absolute bottom-1 right-1 text-[9px] font-semibold px-1 py-0.5 rounded" style={{ background: "var(--surface-raised)", color: "var(--accent-orange)" }}>
+                              ★ {ratingMap.get(s.id)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">{s.name}</p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Henüz izlemediğin diziler */}
+            {(() => {
+              const watchedIds = new Set(overlap!.watchedSeries.map((w) => w.tmdbId));
+              const unwatched = allSeries.filter((s) => !watchedIds.has(s.id));
+              const shown = unwatched.slice(0, 12);
+              const extra = unwatched.length - shown.length;
+              if (shown.length === 0) return null;
+              return (
+                <div className="mt-8">
+                  <h2 className="text-xs font-semibold tracking-widest uppercase mb-3 flex items-center gap-2" style={{ color: "var(--text-tertiary)" }}>
+                    Henüz İzlemediğin Diziler ({unwatched.length})
+                    {extra > 0 && (
+                      <span className="text-[9px] font-normal px-1.5 py-0.5 rounded-full" style={{ background: "var(--pill-active)", color: "var(--text-secondary)" }}>
+                        +{extra} daha
+                      </span>
+                    )}
+                  </h2>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
+                    {shown.map((s) => (
+                      <Link key={s.id} href={`/series/${s.id}`} className="group">
+                        <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-raised">
+                          {s.poster_path && (
+                            <Image src={`${TMDB_POSTER}${s.poster_path}`} alt={s.name || ""} fill className="object-cover group-hover:scale-105 transition-transform duration-200" />
+                          )}
+                        </div>
+                        <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">{s.name}</p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+          </>
+        ) : (
+          <>
+            {/* Bilinen Filmler — unauthenticated fallback */}
+            {topMovies.length > 0 && (
+              <div className="mt-8">
+                <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
+                  Bilinen Filmler
+                </h2>
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
+                  {topMovies.map((m) => (
+                    <Link key={m.id} href={`/movies/${m.id}`} className="group">
+                      <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-raised">
+                        {m.poster_path && (
+                          <Image src={`${TMDB_POSTER}${m.poster_path}`} alt={m.title || ""} fill className="object-cover group-hover:scale-105 transition-transform duration-200" />
+                        )}
+                      </div>
+                      <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">{m.title}</p>
+                      {m.character && (
+                        <p className="text-[9px] text-text-tertiary/70 leading-tight line-clamp-1">{m.character}</p>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Bilinen Diziler — unauthenticated fallback */}
+            {topSeries.length > 0 && (
+              <div className="mt-8">
+                <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
+                  Bilinen Diziler
+                </h2>
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
+                  {topSeries.map((s) => (
+                    <Link key={s.id} href={`/series/${s.id}`} className="group">
+                      <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface-raised">
+                        {s.poster_path && (
+                          <Image src={`${TMDB_POSTER}${s.poster_path}`} alt={s.name || ""} fill className="object-cover group-hover:scale-105 transition-transform duration-200" />
+                        )}
+                      </div>
+                      <p className="text-[10px] text-text-tertiary mt-1 leading-tight line-clamp-2 group-hover:text-text-primary transition-colors">{s.name}</p>
+                      {s.character && (
+                        <p className="text-[9px] text-text-tertiary/70 leading-tight line-clamp-1">{s.character}</p>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

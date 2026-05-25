@@ -815,6 +815,125 @@ export async function searchTmdb(
   );
 }
 
+// GET /search/multi — single-call movie + tv + person search
+export type TmdbMultiResult =
+  | { kind: "movie"; tmdbId: number; title: string; year: number | null; posterPath: string | null; popularity: number }
+  | { kind: "series"; tmdbId: number; title: string; year: number | null; posterPath: string | null; popularity: number }
+  | { kind: "person"; tmdbId: number; name: string; dept: string | null; profilePath: string | null; popularity: number; knownFor: string[] };
+
+interface TmdbMultiRaw {
+  id: number;
+  media_type: string;
+  title?: string;
+  name?: string;
+  release_date?: string;
+  first_air_date?: string;
+  poster_path?: string | null;
+  profile_path?: string | null;
+  popularity?: number;
+  known_for_department?: string | null;
+  known_for?: Array<{ title?: string; name?: string }>;
+}
+
+export async function searchTmdbMulti(query: string, limit?: number): Promise<TmdbMultiResult[]> {
+  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!apiKey) return [];
+
+  if (isOpen("tmdb")) return [];
+
+  const cap = Math.min(limit ?? 20, 30);
+
+  return cacheOrFetch(
+    { source: "tmdb", key: `search-multi:${encodeURIComponent(query)}:${cap}`, ttlSeconds: 300 },
+    async () => {
+      try {
+        const ok = await acquireSlot("tmdb", 3000);
+        if (!ok) return [];
+
+        const params = new URLSearchParams({
+          api_key: apiKey,
+          query,
+          include_adult: "false",
+          language: "tr-TR",
+          page: "1",
+        });
+        const url = `${BASE_URL}/search/multi?${params.toString()}`;
+        const res = await fetch(url, {
+          signal: AbortSignal.timeout(8000),
+          next: { revalidate: 300 },
+        });
+
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) recordFailure("tmdb");
+          return [];
+        }
+
+        const data = (await res.json()) as unknown;
+
+        if (
+          typeof data !== "object" ||
+          data === null ||
+          !("results" in data) ||
+          !Array.isArray((data as Record<string, unknown>).results)
+        ) {
+          recordSuccess("tmdb");
+          return [];
+        }
+
+        const raw = (data as { results: TmdbMultiRaw[] }).results;
+        const mapped: TmdbMultiResult[] = [];
+
+        for (const item of raw) {
+          const pop = item.popularity ?? 0;
+          if (item.media_type === "movie") {
+            const yearRaw = item.release_date?.slice(0, 4);
+            mapped.push({
+              kind: "movie",
+              tmdbId: item.id,
+              title: item.title ?? item.name ?? "",
+              year: yearRaw ? parseInt(yearRaw, 10) : null,
+              posterPath: item.poster_path ?? null,
+              popularity: pop,
+            });
+          } else if (item.media_type === "tv") {
+            const yearRaw = item.first_air_date?.slice(0, 4);
+            mapped.push({
+              kind: "series",
+              tmdbId: item.id,
+              title: item.name ?? item.title ?? "",
+              year: yearRaw ? parseInt(yearRaw, 10) : null,
+              posterPath: item.poster_path ?? null,
+              popularity: pop,
+            });
+          } else if (item.media_type === "person") {
+            const knownFor = (item.known_for ?? [])
+              .slice(0, 3)
+              .map((k) => k.title ?? k.name ?? "")
+              .filter(Boolean);
+            mapped.push({
+              kind: "person",
+              tmdbId: item.id,
+              name: item.name ?? "",
+              dept: item.known_for_department ?? null,
+              profilePath: item.profile_path ?? null,
+              popularity: pop,
+              knownFor,
+            });
+          }
+        }
+
+        recordSuccess("tmdb");
+        return mapped
+          .sort((a, b) => b.popularity - a.popularity)
+          .slice(0, cap);
+      } catch {
+        recordFailure("tmdb");
+        return [];
+      }
+    },
+  );
+}
+
 // GET /tv/{id} → extracts created_by.id strings (7-day cache)
 export async function getSeriesCreators(tmdbId: number): Promise<string[]> {
   const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;

@@ -29,7 +29,7 @@ export default function CuratorView() {
           onTabChange={(key) => setActiveCuratorTab(key as CuratorTab)}
         />
       </div>
-      <div className="flex-1" key={activeCuratorTab}>
+      <div className="app-container flex-1 w-full" key={activeCuratorTab}>
         {activeCuratorTab === "movies" && <CuratorMoviesView />}
         {activeCuratorTab === "series" && <CuratorSeriesView />}
         {activeCuratorTab === "books" && <CuratorBooksView />}

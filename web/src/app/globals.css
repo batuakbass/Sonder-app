@@ -212,6 +212,28 @@ body {
   scrollbar-width: none;
 }
 
+/* ── App Container (Letterboxd/IMDb ortalı sütun) ─────── */
+.app-container {
+  width: 100%;
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+@media (min-width: 768px) {
+  .app-container {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+@media (min-width: 1200px) {
+  .app-container {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
 /* ── Gölge Utility Sınıfları ──────────────────────────── */
 .shadow-card    { box-shadow: var(--shadow-card);    }
 .shadow-hover   { box-shadow: var(--shadow-hover);   }

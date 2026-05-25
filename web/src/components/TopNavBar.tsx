@@ -8,6 +8,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useSpotifySession } from "@/hooks/useSpotifySession";
 import type { Language } from "@/store/locales";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
+import SearchOmnibox from "@/components/SearchOmnibox";
 
 type CuratorTab = "movies" | "series" | "books" | "music";
 
@@ -90,7 +91,7 @@ export default function TopNavBar() {
         borderBottom: "1px solid var(--header-border)",
       }}
     >
-      <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-6 px-5">
+      <div className="app-container flex h-14 items-center gap-6">
         {/* ── Marka ─────────────────────────────────────────── */}
         <Link
           href="/"
@@ -155,8 +156,13 @@ export default function TopNavBar() {
           })}
         </nav>
 
+        {/* ── Arama (PC) ────────────────────────────────────── */}
+        <div className="ml-auto hidden md:flex">
+          <SearchOmnibox variant="desktop" />
+        </div>
+
         {/* ── Sağ Aksesuarlar ────────────────────────────────── */}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 md:ml-2">
           {/* Profile link */}
           <Link
             href={`/profile?tab=${profileTab}`}
