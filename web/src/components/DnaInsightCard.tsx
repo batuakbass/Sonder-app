@@ -5,6 +5,7 @@ import type { SeriesDNA } from "@/store/useSeriesStore";
 import MovieDnaRadarChart from "@/components/MovieDnaRadarChart";
 import SeriesDnaRadarChart from "@/components/SeriesDnaRadarChart";
 import TagCloud from "@/components/TagCloud";
+import { favoritesMatchScore, favoriteMatchLabel } from "@/lib/profile/favoritesMatch";
 
 // ─── Anchor verileri (calibration.ts DNA_ANCHORS'dan türetildi) ──────────────
 type AxisKey =
@@ -206,6 +207,23 @@ export default function DnaInsightCard({
       : [];
   const hasFavComparison = favDeltas.length > 0;
 
+  // Favori uyum puanı (Faz 1) — favorilerin belirleyici eksenlerine ağırlıklı benzerlik.
+  const favMatch =
+    hasFavComparison && favoriteComparison?.centroid
+      ? favoritesMatchScore(dna as unknown as Record<string, number>, favoriteComparison.centroid)
+      : null;
+  const favScore = favMatch?.score ?? null;
+  const favScoreColor =
+    favScore == null
+      ? "var(--text-tertiary)"
+      : favScore >= 80
+        ? "var(--accent-green)"
+        : favScore >= 65
+          ? "var(--accent-green)"
+          : favScore >= 45
+            ? "var(--accent-orange)"
+            : "var(--accent-blue)";
+
   // 2026-05 responsive fix: küçük ekranlarda 300px taşmasın
   // compact=true → 200, non-compact → 260 (eskiden 300 idi, modal sığmıyordu)
   const radarSize = compact ? 200 : 260;
@@ -256,6 +274,26 @@ export default function DnaInsightCard({
         )}
       </div>
 
+      {/* Favori Uyum Puanı (Task E Faz 1) — favorilerin belirleyici eksenlerine ağırlıklı */}
+      {hasFavComparison && favScore != null && (
+        <div
+          className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5"
+          style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
+        >
+          <div className="flex flex-col">
+            <span className="font-sans text-[9px] tracking-[0.14em] uppercase text-text-tertiary">
+              Favori Uyumu
+            </span>
+            <span className="font-sans text-[10px] text-text-secondary leading-tight">
+              {favoriteMatchLabel(favScore)}
+            </span>
+          </div>
+          <span className="font-sans text-2xl font-bold tabular-nums leading-none" style={{ color: favScoreColor }}>
+            %{favScore}
+          </span>
+        </div>
+      )}
+
       {/* Favori karşılaştırma paneli (Task E) — compact'te de görünür, bilinç payload'u */}
       {hasFavComparison && (
         <details className="group" open={!compact}>
@@ -264,7 +302,7 @@ export default function DnaInsightCard({
               chevron_right
             </span>
             <span className="font-sans text-[10px] tracking-wide">
-              Favorilerine göre
+              Favorilerine göre eksen farkı
               {favoriteComparison?.sourceCount ? ` (${favoriteComparison.sourceCount} favori)` : ""}
             </span>
           </summary>
