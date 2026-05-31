@@ -5,6 +5,7 @@ import { m, AnimatePresence, useMotionValue, useTransform, PanInfo } from "frame
 import { useMovieStore, MovieItem, DiscoverMovieItem } from "@/store/useMovieStore";
 import MovieDnaRadarChart from "@/components/MovieDnaRadarChart";
 import DnaInsightCard from "@/components/DnaInsightCard";
+import { fetchFavCentroid, type FavCentroid } from "@/lib/profile/favCentroidClient";
 import CardActionSheet from "@/components/CardActionSheet";
 import MasonryGallery from "@/components/MasonryGallery";
 import LetterboxdImportModal from "@/components/LetterboxdImportModal";
@@ -166,6 +167,11 @@ function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: Movi
   const [expanded, setExpanded] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  // Favori centroid — kart açılınca tembel çekilir (cache'li → tek ağ isteği paylaşılır).
+  const [favCentroid, setFavCentroid] = useState<FavCentroid>(null);
+  useEffect(() => {
+    if (expanded) fetchFavCentroid("movies").then(setFavCentroid);
+  }, [expanded]);
 
   const handleAnalyze = async (e: React.MouseEvent, force = false) => {
     e.stopPropagation();
@@ -256,6 +262,7 @@ function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: Movi
             compact={false}
             theme="dark"
             animated={false}
+            favoriteComparison={favCentroid}
           />
         )}
 

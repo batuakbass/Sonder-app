@@ -5,6 +5,7 @@ import { m, AnimatePresence, useMotionValue, useTransform, PanInfo } from "frame
 import { useSeriesStore, SeriesItem, DiscoverSeriesItem } from "@/store/useSeriesStore";
 import SeriesDnaRadarChart from "@/components/SeriesDnaRadarChart";
 import DnaInsightCard from "@/components/DnaInsightCard";
+import { fetchFavCentroid, type FavCentroid } from "@/lib/profile/favCentroidClient";
 import CardActionSheet from "@/components/CardActionSheet";
 import MasonryGallery from "@/components/MasonryGallery";
 import SeriesImportModal from "@/components/SeriesImportModal";
@@ -164,6 +165,11 @@ function SeriesCard({ item, onDetail }: { item: SeriesItem; onDetail?: (item: Se
   const [expanded, setExpanded] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  // Favori centroid — kart açılınca tembel çekilir (cache'li → tek ağ isteği).
+  const [favCentroid, setFavCentroid] = useState<FavCentroid>(null);
+  useEffect(() => {
+    if (expanded) fetchFavCentroid("series").then(setFavCentroid);
+  }, [expanded]);
 
   const handleAnalyze = async (e: React.MouseEvent, force = false) => {
     e.stopPropagation();
@@ -255,6 +261,7 @@ function SeriesCard({ item, onDetail }: { item: SeriesItem; onDetail?: (item: Se
             compact={false}
             theme="dark"
             animated={false}
+            favoriteComparison={favCentroid}
           />
         )}
 

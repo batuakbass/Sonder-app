@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMovieStore } from "@/store/useMovieStore";
 import { useSeriesStore } from "@/store/useSeriesStore";
-import { invalidateFavCentroidCache } from "@/components/FilmDetailSheet";
+import { invalidateFavCentroidCache } from "@/lib/profile/favCentroidClient";
 
 type Scope = "movies" | "series";
 
