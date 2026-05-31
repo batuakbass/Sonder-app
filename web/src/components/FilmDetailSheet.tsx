@@ -10,6 +10,55 @@ const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG_SMALL = "https://image.tmdb.org/t/p/w185";
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 
+// ─── Favori centroid cache (Task E) ───────────────────────────────────────────
+// Film detayında DnaInsightCard'a "favorilerine göre" karşılaştırması besler.
+// Scope başına 1 kez çekilir; detay sheet her item için remount olduğundan
+// module-level cache fetch fırtınasını önler. 5 dk TTL.
+type FavCentroid = {
+  centroid: Record<string, number>;
+  definingAxes?: Array<{ axis: string; label: string; value: number }>;
+  sourceCount?: number;
+} | null;
+
+const favCentroidCache = new Map<string, { value: FavCentroid; at: number }>();
+const FAV_TTL = 5 * 60_000;
+
+async function fetchFavCentroid(scope: "movies" | "series"): Promise<FavCentroid> {
+  const hit = favCentroidCache.get(scope);
+  if (hit && Date.now() - hit.at < FAV_TTL) return hit.value;
+  try {
+    const res = await fetch(`/api/profile/favorites?scope=${scope}`, { method: "GET" });
+    if (!res.ok) {
+      favCentroidCache.set(scope, { value: null, at: Date.now() });
+      return null;
+    }
+    const data = (await res.json()) as {
+      centroid: {
+        centroid: Record<string, number>;
+        definingAxes?: Array<{ axis: string; label: string; value: number }>;
+        sourceCount?: number;
+      } | null;
+    };
+    const value: FavCentroid = data.centroid
+      ? {
+          centroid: data.centroid.centroid,
+          definingAxes: data.centroid.definingAxes,
+          sourceCount: data.centroid.sourceCount,
+        }
+      : null;
+    favCentroidCache.set(scope, { value, at: Date.now() });
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+/** Favori değişince (FavoritesCard kaydedince) detay karşılaştırması tazelensin. */
+export function invalidateFavCentroidCache(scope?: "movies" | "series") {
+  if (scope) favCentroidCache.delete(scope);
+  else favCentroidCache.clear();
+}
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface DetailItem {
@@ -210,6 +259,7 @@ export function FilmDetailContent({
   const [detailsLoading, setDetailsLoading] = useState(true);
   const [similar, setSimilar] = useState<SimilarFilm[]>([]);
   const [similarLoading, setSimilarLoading] = useState(true);
+  const [favCentroid, setFavCentroid] = useState<FavCentroid>(null);
 
   const movieLibrary = useMovieStore((s) => s.movieLibrary);
   const seriesLibrary = useSeriesStore((s) => s.seriesLibrary);
@@ -218,6 +268,17 @@ export function FilmDetailContent({
     scope === "movies"
       ? movieLibrary.find((m) => m.tmdbId === item.tmdbId)
       : seriesLibrary.find((s) => s.tmdbId === item.tmdbId);
+
+  // Favori centroid — "favorilerine göre" DNA karşılaştırması için (Task E)
+  useEffect(() => {
+    let cancelled = false;
+    fetchFavCentroid(scope).then((c) => {
+      if (!cancelled) setFavCentroid(c);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope]);
 
   // Fetch TMDB details
   useEffect(() => {
@@ -405,6 +466,7 @@ export function FilmDetailContent({
               type={scope === "movies" ? "movie" : "series"}
               title="DNA Detayı"
               compact
+              favoriteComparison={favCentroid}
             />
           </div>
         )}

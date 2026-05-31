@@ -8,6 +8,7 @@
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { temporalWeight } from "./temporalWeights";
+import { dnaRatingWeight } from "@/lib/dna/ratingWeight";
 
 export type PersonType = "director" | "artist" | "author" | "actor";
 
@@ -16,7 +17,12 @@ export interface PersonSignatureDna {
   mood?: number;
   complexity?: number;
   visuality?: number;
-  intensity?: number;        // FAZ 4 universal boyut
+  intensity?: number;        // FAZ 4 universal boyut (legacy — artık yazılmıyor)
+  // 2026-05-31 (Task D): 8 eksen tam hizalama — user radar_axes ile aynı uzay.
+  dialogueDensity?: number;
+  narrativeLinearity?: number;
+  emotionalIntensity?: number;
+  realismLevel?: number;
   /** En çok karşılaşılan tag'ler (frekansa göre) */
   dominantAtmosphere: string[];
   dominantThemes: string[];
@@ -56,6 +62,10 @@ interface ItemDnaForAggregation {
     mood?: number;
     complexity?: number;
     visuality?: number;
+    dialogueDensity?: number;
+    narrativeLinearity?: number;
+    emotionalIntensity?: number;
+    realismLevel?: number;
     atmosphere?: string[];
     themes?: string[];
     cinematography?: string[];
@@ -64,7 +74,7 @@ interface ItemDnaForAggregation {
 
 /**
  * Bir person için, kullanıcının ilgili eserleri ve DNA'larından imza hesapla.
- * Rating ağırlıklı: 9+ → 4x, 8 → 3x, 7 → 2x, 6 → 1.5x.
+ * Rating ağırlığı için ortak dnaRatingWeight() eğrisi kullanılır (10→5 … 6→1.5).
  */
 export function computePersonSignature(
   personType: PersonType,
@@ -90,14 +100,6 @@ export function computePersonSignature(
     };
   }
 
-  const ratingWeight = (r: number): number => {
-    if (r >= 9) return 4;
-    if (r >= 8) return 3;
-    if (r >= 7) return 2;
-    if (r >= 6) return 1.5;
-    return 1;
-  };
-
   const numericAvg = (key: keyof ItemDnaForAggregation["dna"]): number | undefined => {
     let sum = 0;
     let totalW = 0;
@@ -105,7 +107,7 @@ export function computePersonSignature(
       const val = w.dna[key];
       if (typeof val !== "number") continue;
       // T5: rating weight × temporal weight
-      const weight = ratingWeight(w.rating) * temporalWeight(w.ratedAt);
+      const weight = dnaRatingWeight(w.rating) * temporalWeight(w.ratedAt);
       sum += val * weight;
       totalW += weight;
     }
@@ -118,7 +120,7 @@ export function computePersonSignature(
       const arr = w.dna[key];
       if (!Array.isArray(arr)) continue;
       // T5: rating weight × temporal weight
-      const weight = ratingWeight(w.rating) * temporalWeight(w.ratedAt);
+      const weight = dnaRatingWeight(w.rating) * temporalWeight(w.ratedAt);
       for (const tag of arr) {
         if (typeof tag !== "string" || !tag.trim()) continue;
         counts.set(tag, (counts.get(tag) || 0) + weight);
@@ -139,6 +141,10 @@ export function computePersonSignature(
       mood: numericAvg("mood"),
       complexity: numericAvg("complexity"),
       visuality: numericAvg("visuality"),
+      dialogueDensity: numericAvg("dialogueDensity"),
+      narrativeLinearity: numericAvg("narrativeLinearity"),
+      emotionalIntensity: numericAvg("emotionalIntensity"),
+      realismLevel: numericAvg("realismLevel"),
       dominantAtmosphere: tagFrequency("atmosphere"),
       dominantThemes: tagFrequency("themes"),
       dominantCinematography: tagFrequency("cinematography"),

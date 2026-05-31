@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
 import { logTelemetry } from "@/lib/telemetryClient";
+import { dnaRatingWeight } from "@/lib/dna/ratingWeight";
 
 function uuidv4(): string {
   return crypto.randomUUID();
@@ -151,14 +152,6 @@ function weightedMostFrequent(arrays: string[][], weights: number[]): string[] {
     .map(([val]) => val);
 }
 
-function ratingWeight(rating?: number): number {
-  if (!rating) return 1;
-  if (rating >= 9) return 4;
-  if (rating >= 8) return 3;
-  if (rating >= 7) return 2;
-  if (rating >= 6) return 1.5;
-  return 1;
-}
 
 /**
  * Bozuk/eksik kaydedilmiş eski cache DNA'larını tespit eder.
@@ -512,7 +505,7 @@ export const useSeriesStore = create<SeriesState>()(
       return;
     }
     const dnas = rated.map((m) => m.dna!);
-    const weights = rated.map((m) => ratingWeight(m.rating));
+    const weights = rated.map((m) => dnaRatingWeight(m.rating));
 
     const validDialogue = dnas.map((d) => d.dialogueDensity).filter((v): v is number => typeof v === "number" && !isNaN(v));
     const validNarrative = dnas.map((d) => d.narrativeLinearity).filter((v): v is number => typeof v === "number" && !isNaN(v));

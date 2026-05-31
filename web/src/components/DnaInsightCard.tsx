@@ -136,6 +136,46 @@ function buildComparisonLine(dna: MovieDNA | SeriesDNA, axis: AxisKey): string {
   return `${axisLabel} ${userVal}/10 — ${relation}`;
 }
 
+// ─── Favori karşılaştırması (Task E) ─────────────────────────────────────────
+// Kullanıcının 4 favorisinin DNA centroid'i. Verildiğinde jenerik anchor'lar
+// yerine "bu film SENİN favorilerine göre nerede duruyor" gösterilir.
+export interface FavoriteComparison {
+  centroid: Partial<Record<AxisKey, number>>;
+  /** Favorileri en çok tanımlayan eksenler (opsiyonel başlık ipucu). */
+  definingAxes?: Array<{ axis: string; label: string; value: number }>;
+  /** Centroid'in hesaplandığı favori sayısı. */
+  sourceCount?: number;
+}
+
+interface FavoriteDelta {
+  axis: AxisKey;
+  label: string;
+  filmValue: number;
+  favValue: number;
+  delta: number; // film - favori ortalaması (işaretli)
+}
+
+function buildFavoriteDeltas(
+  dna: MovieDNA | SeriesDNA,
+  centroid: Partial<Record<AxisKey, number>>,
+): FavoriteDelta[] {
+  const out: FavoriteDelta[] = [];
+  for (const axis of ALL_AXES) {
+    const favValue = centroid[axis];
+    if (typeof favValue !== "number") continue;
+    const filmValue = getAxisValue(dna, axis);
+    out.push({
+      axis,
+      label: AXIS_LABELS[axis],
+      filmValue,
+      favValue,
+      delta: +(filmValue - favValue).toFixed(2),
+    });
+  }
+  // En çok ayrışan eksen önce.
+  return out.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+}
+
 // ─── Props ───────────────────────────────────────────────────────────────────
 export interface DnaInsightCardProps {
   dna: MovieDNA | SeriesDNA;
@@ -144,6 +184,8 @@ export interface DnaInsightCardProps {
   compact?: boolean;
   theme?: "light" | "dark"; // default "light" (curator default)
   animated?: boolean; // 2026-05 perf: grid overlay'lerde false geç, spring animasyonu kasıyor
+  /** Verilirse anchor karşılaştırması yerine favori karşılaştırması gösterilir. */
+  favoriteComparison?: FavoriteComparison | null;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -154,8 +196,15 @@ export default function DnaInsightCard({
   compact = false,
   theme = "light",
   animated = true,
+  favoriteComparison = null,
 }: DnaInsightCardProps) {
   if (!dna) return null;
+
+  const favDeltas =
+    favoriteComparison && favoriteComparison.centroid
+      ? buildFavoriteDeltas(dna, favoriteComparison.centroid)
+      : [];
+  const hasFavComparison = favDeltas.length > 0;
 
   // 2026-05 responsive fix: küçük ekranlarda 300px taşmasın
   // compact=true → 200, non-compact → 260 (eskiden 300 idi, modal sığmıyordu)
@@ -207,8 +256,47 @@ export default function DnaInsightCard({
         )}
       </div>
 
-      {/* Anchor karşılaştırma paneli */}
-      {!compact && (
+      {/* Favori karşılaştırma paneli (Task E) — compact'te de görünür, bilinç payload'u */}
+      {hasFavComparison && (
+        <details className="group" open={!compact}>
+          <summary className="cursor-pointer list-none flex items-center gap-1.5 transition-colors select-none text-text-secondary hover:text-text-primary">
+            <span className="material-symbols-outlined text-[14px] transition-transform group-open:rotate-90">
+              chevron_right
+            </span>
+            <span className="font-sans text-[10px] tracking-wide">
+              Favorilerine göre
+              {favoriteComparison?.sourceCount ? ` (${favoriteComparison.sourceCount} favori)` : ""}
+            </span>
+          </summary>
+          <div className="mt-2 flex flex-col gap-1.5 pl-1 rounded-lg p-2 bg-surface">
+            {favDeltas.slice(0, compact ? 4 : 8).map((d) => {
+              const strong = Math.abs(d.delta) >= 0.05;
+              const up = d.delta > 0;
+              const color = !strong
+                ? "var(--text-tertiary)"
+                : up
+                  ? "var(--accent-orange)"
+                  : "var(--accent-blue)";
+              return (
+                <div key={d.axis} className="flex items-center justify-between gap-2">
+                  <span className="font-sans text-[10px] text-text-secondary">{d.label}</span>
+                  <span className="flex items-center gap-1.5 font-sans text-[9px] tabular-nums text-text-tertiary">
+                    <span>Film {d.filmValue.toFixed(1)}</span>
+                    <span className="opacity-40">·</span>
+                    <span>Favorin {d.favValue.toFixed(1)}</span>
+                    <span className="font-semibold w-10 text-right" style={{ color }}>
+                      {strong ? `${up ? "▲+" : "▼"}${d.delta.toFixed(1)}` : "≈"}
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      )}
+
+      {/* Anchor karşılaştırma paneli — yalnız favori yokken (fallback) */}
+      {!compact && !hasFavComparison && (
         <details className="group">
           <summary
             className="cursor-pointer list-none flex items-center gap-1.5 transition-colors select-none text-text-secondary hover:text-text-primary"

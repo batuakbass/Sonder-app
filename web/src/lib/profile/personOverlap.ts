@@ -145,50 +145,139 @@ function dedupe(arr: number[]): number[] {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Bir eksende kişi imzası ile kullanıcı radarının farkı (bilinç katmanı için). */
+export interface PersonAxisDelta {
+  axis: string;
+  label: string;
+  personValue: number;   // 0-10 — bu yönetmen/oyuncunun imzası
+  userValue: number;     // 0-10 — kullanıcının ortalama zevki
+  delta: number;         // personValue - userValue (işaretli)
+}
+
 export interface PersonDnaAffinity {
   hasSignature: boolean;
   matchPercent: number | null;
+  /** Eksen bazında fark — |delta| azalan sırada. UI "şu yönde farklı" der. */
+  breakdown: PersonAxisDelta[];
+  /** Karşılaştırmada kullanılan ortak eksen sayısı (güven göstergesi). */
+  sharedAxisCount: number;
+  /**
+   * Kırılımın hangi tabana göre hesaplandığı:
+   *   - "favorites": kullanıcının 4 favorisinin centroid'i (#6 — daha kişisel)
+   *   - "taste"    : kullanıcının genel zevk radarı (fallback)
+   */
+  breakdownBaseline: "favorites" | "taste";
 }
 
-function cosineSimilarity(a: Record<string, number>, b: Record<string, number>): number {
-  const keys = Object.keys(a).filter((k) => k in b);
-  if (keys.length === 0) return 0;
-  const dot = keys.reduce((s, k) => s + a[k] * b[k], 0);
-  const magA = Math.sqrt(Object.values(a).reduce((s, v) => s + v * v, 0));
-  const magB = Math.sqrt(Object.values(b).reduce((s, v) => s + v * v, 0));
-  if (magA === 0 || magB === 0) return 0;
-  return dot / (magA * magB);
+/** Bir imza ile baz eksenleri arasında eksen-bazlı fark üretir. */
+function computeAxisDeltas(
+  sig: Record<string, unknown>,
+  baseline: Record<string, unknown>,
+): { breakdown: PersonAxisDelta[]; sumAbsDiff: number } {
+  const breakdown: PersonAxisDelta[] = [];
+  let sumAbsDiff = 0;
+  for (const { key, label } of AXIS_META) {
+    const p = sig[key];
+    const u = baseline[key];
+    if (typeof p !== "number" || typeof u !== "number") continue;
+    const delta = +(p - u).toFixed(2);
+    breakdown.push({ axis: key, label, personValue: p, userValue: u, delta });
+    sumAbsDiff += Math.abs(delta);
+  }
+  breakdown.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  return { breakdown, sumAbsDiff };
 }
 
+// 8 eksen + Türkçe etiketler — DnaInsightCard AXIS_LABELS ile birebir aynı.
+const AXIS_META: Array<{ key: string; label: string }> = [
+  { key: "pacing", label: "Tempo" },
+  { key: "mood", label: "Duygusal Pozitiflik" },
+  { key: "complexity", label: "Karmaşıklık" },
+  { key: "visuality", label: "Görsellik" },
+  { key: "dialogueDensity", label: "Diyalog Yoğunluğu" },
+  { key: "narrativeLinearity", label: "Kronoloji" },
+  { key: "emotionalIntensity", label: "Duygusal Yoğunluk" },
+  { key: "realismLevel", label: "Gerçekçilik" },
+];
+
+const EMPTY_AFFINITY: PersonDnaAffinity = {
+  hasSignature: false,
+  matchPercent: null,
+  breakdown: [],
+  sharedAxisCount: 0,
+  breakdownBaseline: "taste",
+};
+
+/**
+ * Bir yönetmen/oyuncunun DNA imzası ile kullanıcının (scope'a özel) zevk
+ * radarı arasındaki uyumu hesaplar.
+ *
+ * 2026-05-31 (Task D) — önceki sürümdeki şema hataları düzeltildi:
+ *   - tablo  person_signature   → person_signatures (çoğul)
+ *   - kolon  person_ext_id      → ext_id
+ *   - filtre ["director","artist"] → ["director","actor"]  ("artist" müzik)
+ *   - kaynak user_aggregate_dna.axes (hiç yazılmıyor) → user_profile_cache.radar_axes
+ *
+ * Eşleşme yöntemi cosine yerine eksen-bazlı mesafedir: pozitif 0-10 ölçeğinde
+ * cosine her zaman ~%98 verip ayırt etmiyordu. Artık ortalama mutlak fark
+ * kullanılır (0 fark → %100, 10 fark → %0) ve eksen kırılımı UI'a döner.
+ */
 export async function getPersonDnaAffinity(
   userId: string,
   personExtId: string,
   scope: "movies" | "series",
+  /**
+   * #6 — verilirse kırılım (breakdown) bu favori-centroid'ine göre hesaplanır
+   * ("yönetmenin senin favorilerine göre farkı"). matchPercent yine genel zevk
+   * radarına göre kalır (4 favoriden daha sağlam taban). Yoksa kırılım da
+   * radara göre yapılır.
+   */
+  favoritesCentroid?: Record<string, number> | null,
 ): Promise<PersonDnaAffinity> {
   const supabase = await makeSupabase();
 
   const [sigResult, dnaResult] = await Promise.all([
     supabase
-      .from("person_signature")
+      .from("person_signatures")
       .select("signature")
-      .eq("person_ext_id", personExtId)
-      .in("person_type", ["director", "artist"])
+      .eq("ext_id", personExtId)
+      .in("person_type", ["director", "actor"])
       .maybeSingle(),
     supabase
-      .from("user_aggregate_dna")
-      .select("axes")
+      .from("user_profile_cache")
+      .select("radar_axes")
       .eq("user_id", userId)
       .eq("scope", scope)
       .maybeSingle(),
   ]);
 
-  if (!sigResult.data?.signature) return { hasSignature: false, matchPercent: null };
-  if (!dnaResult.data?.axes) return { hasSignature: true, matchPercent: null };
+  if (!sigResult.data?.signature) return EMPTY_AFFINITY;
+  if (!dnaResult.data?.radar_axes) {
+    return { hasSignature: true, matchPercent: null, breakdown: [], sharedAxisCount: 0, breakdownBaseline: "taste" };
+  }
 
-  const sig = sigResult.data.signature as Record<string, number>;
-  const axes = dnaResult.data.axes as Record<string, number>;
-  const sim = cosineSimilarity(sig, axes);
-  const matchPercent = Math.round(((sim + 1) / 2) * 1000) / 10; // [-1,1] → [0,100]
+  const sig = sigResult.data.signature as Record<string, unknown>;
+  const axes = dnaResult.data.radar_axes as Record<string, unknown>;
 
-  return { hasSignature: true, matchPercent };
+  // matchPercent: her zaman genel zevk radarına göre (sağlam taban).
+  const taste = computeAxisDeltas(sig, axes);
+  const sharedAxisCount = taste.breakdown.length;
+  if (sharedAxisCount < 2) {
+    return { hasSignature: true, matchPercent: null, breakdown: [], sharedAxisCount, breakdownBaseline: "taste" };
+  }
+  const meanAbsDiff = taste.sumAbsDiff / sharedAxisCount;
+  const matchPercent = Math.max(0, Math.min(100, Math.round((1 - meanAbsDiff / 10) * 100)));
+
+  // Kırılım tabanı: favori-centroid varsa ve ≥2 ortak eksen üretiyorsa onu kullan.
+  let breakdown = taste.breakdown;
+  let breakdownBaseline: "favorites" | "taste" = "taste";
+  if (favoritesCentroid) {
+    const fav = computeAxisDeltas(sig, favoritesCentroid);
+    if (fav.breakdown.length >= 2) {
+      breakdown = fav.breakdown;
+      breakdownBaseline = "favorites";
+    }
+  }
+
+  return { hasSignature: true, matchPercent, breakdown, sharedAxisCount, breakdownBaseline };
 }

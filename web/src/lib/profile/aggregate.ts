@@ -12,6 +12,7 @@ import {
   type AffinityScope,
   type PersonAffinity,
 } from "@/lib/recommender/personSignature";
+import { dnaRatingWeight } from "@/lib/dna/ratingWeight";
 import { findCrossDomainNeighbors } from "@/lib/recommender/crossDomain";
 import { getTmdbPersonDetail } from "@/lib/external/tmdb";
 import { computeLetterboxdStats } from "@/lib/profile/letterboxdStats";
@@ -60,6 +61,16 @@ export interface DominantTags {
   cinematography: string[];
 }
 
+/** Profili EN ÇOK şekillendiren eser (ağırlık × centroid'den uzaklık). */
+export interface ShapingFilm {
+  tmdbId: number;
+  scope: "movies" | "series";
+  title: string | null;
+  rating: number;
+  /** 0-100 — en çok şekillendirene göre göreli katkı. */
+  shapingScore: number;
+}
+
 export interface ProfileAggregateResult {
   aggregateDna: UniversalDna | null;
   radarAxes: RadarAxes | null;
@@ -68,6 +79,8 @@ export interface ProfileAggregateResult {
   letterboxdStats: LetterboxdStats | null;
   crossDomainBridges: CrossDomainBridgeEntry[] | null;
   dominantTags: DominantTags;
+  /** Seni en çok şekillendiren filmler (movies/series scope'larında). */
+  shapingFilms: ShapingFilm[];
   tasteStatement: string | null;
   partial: boolean;
   failures: string[];
@@ -77,7 +90,7 @@ export interface ProfileAggregateResult {
 // Bu mapping LOSSY: UniversalDna 5 boyuta sıkıştırılmış, orijinal 8 eksene
 // (visuality/dialogueDensity/narrativeLinearity ayrı) tam dönüş yok. Sadece
 // movies/series rows yokken (ör. music-only) fallback olarak kullanılır.
-// movies/series için aşağıdaki computeMovieDnaRadarAxes tercih edilir.
+// movies/series için aşağıdaki computeMovieDnaProfile tercih edilir.
 
 function dnaToRadarAxes(dna: UniversalDna | null): RadarAxes | null {
   if (!dna) return null;
@@ -99,7 +112,11 @@ function dnaToRadarAxes(dna: UniversalDna | null): RadarAxes | null {
 // orijinal JSON dna kolonundan 8 ekseni doğrudan ortalar.
 
 interface RawDnaRow {
+  tmdb_id: number | null;
+  title?: string | null;
   rating: number;
+  /** Hangi tablodan geldi — cross-domain'de link doğru olsun diye. */
+  _scope?: "movies" | "series";
   dna: {
     pacing?: number;
     mood?: number;
@@ -109,13 +126,73 @@ interface RawDnaRow {
     narrativeLinearity?: number;
     emotionalIntensity?: number;
     realismLevel?: number;
+    atmosphere?: string[];
+    themes?: string[];
+    cinematography?: string[];
   } | null;
 }
 
-async function computeMovieDnaRadarAxes(
+// ── Bilinç katmanı: favori yaratıcı boost ────────────────────────────────────
+// Kullanıcının en sevdiği yönetmen/oyuncuların eserleri, DNA profiline biraz
+// daha güçlü katkı verir ("sevdiği yönetmenin filmi az daha fazla etki etsin").
+// Veri kaynağı: person_signatures.works (zaten kayıtlı tmdb_id listesi) — ekstra
+// TMDB çağrısı YOK. En favori yaratıcının eseri +CREATOR_BOOST_SPAN'a kadar artar.
+const CREATOR_BOOST_SPAN = 0.2; // en üst favori → +%20
+
+async function buildCreatorBoostMap(
   userId: string,
   scope: ProfileScope,
-): Promise<RadarAxes | null> {
+): Promise<Map<number, number>> {
+  const boost = new Map<number, number>();
+  const sb = getSupabaseAdmin();
+  if (!sb) return boost;
+
+  const affinityScope: AffinityScope | undefined =
+    scope === "movies" ? "movies" : scope === "series" ? "series" : undefined;
+
+  const [directors, actors] = await Promise.all([
+    getUserTopPersons(userId, "director", 15, affinityScope),
+    getUserTopPersons(userId, "actor", 15, affinityScope),
+  ]);
+  const persons = [...directors, ...actors];
+  if (persons.length === 0) return boost;
+
+  const maxAffinity = Math.max(...persons.map((p) => p.affinityScore), 0);
+  if (maxAffinity <= 0) return boost;
+
+  // ext_id → normalize edilmiş affinity [0,1] (aynı kişi iki listede ise en yükseği)
+  const affByExt = new Map<string, number>();
+  for (const p of persons) {
+    const norm = Math.min(1, Math.max(0, p.affinityScore / maxAffinity));
+    affByExt.set(p.extId, Math.max(affByExt.get(p.extId) ?? 0, norm));
+  }
+
+  const { data } = await sb
+    .from("person_signatures")
+    .select("ext_id, works")
+    .in("ext_id", Array.from(affByExt.keys()));
+  if (!Array.isArray(data)) return boost;
+
+  for (const row of data as Array<{ ext_id: string; works: Array<{ id?: string }> | null }>) {
+    const norm = affByExt.get(row.ext_id) ?? 0;
+    const mult = 1 + norm * CREATOR_BOOST_SPAN;
+    if (!Array.isArray(row.works)) continue;
+    for (const w of row.works) {
+      const tmdbId = Number(w?.id);
+      if (!Number.isFinite(tmdbId)) continue;
+      boost.set(tmdbId, Math.max(boost.get(tmdbId) ?? 1, mult));
+    }
+  }
+  return boost;
+}
+
+// Orijinal MovieDNA/SeriesDNA satırlarından 8-eksen radar centroid'i + kategori-
+// doğru dominant tag'leri hesaplar. Ağırlık = dnaRatingWeight(rating) × creatorBoost.
+// Tek DB taraması; radar ve tag'ler aynı veriden çıkar (tutarlılık).
+async function computeMovieDnaProfile(
+  userId: string,
+  scope: ProfileScope,
+): Promise<{ radarAxes: RadarAxes; dominantTags: DominantTags; shapingFilms: ShapingFilm[] } | null> {
   if (scope !== "movies" && scope !== "series" && scope !== "cross-domain") return null;
   const sb = getSupabaseAdmin();
   if (!sb) return null;
@@ -127,20 +204,20 @@ async function computeMovieDnaRadarAxes(
   for (const t of tables) {
     const { data } = await sb
       .from(t)
-      .select("rating, dna")
+      .select("tmdb_id, title, rating, dna")
       .eq("user_id", userId)
       .gte("rating", 6)
       .not("dna", "is", null)
       .limit(500);
     if (Array.isArray(data)) {
-      allRows.push(...(data as RawDnaRow[]));
+      allRows.push(...(data as RawDnaRow[]).map((r) => ({ ...r, _scope: t })));
     }
   }
   if (allRows.length === 0) return null;
 
-  // Rating-ağırlıklı ortalama. 6+ minimum, 10 max ağırlık.
-  const weight = (r: number) => Math.max(0, Math.min(10, r));
-  const axes: Array<keyof NonNullable<RawDnaRow["dna"]>> = [
+  const boostMap = await buildCreatorBoostMap(userId, scope);
+
+  const axes: Array<keyof RadarAxes> = [
     "pacing",
     "mood",
     "complexity",
@@ -150,21 +227,44 @@ async function computeMovieDnaRadarAxes(
     "emotionalIntensity",
     "realismLevel",
   ];
-
   const sums: Record<string, number> = {};
   const totalW: Record<string, number> = {};
   for (const ax of axes) {
     sums[ax] = 0;
     totalW[ax] = 0;
   }
+
+  // Kategori-doğru tag frekansı: her tag kendi kategorisinde (atmosphere/themes/
+  // cinematography) sayılır — eski "üçe böl" sezgiselinin aksine.
+  const tagCats = ["atmosphere", "themes", "cinematography"] as const;
+  const tagCounts: Record<(typeof tagCats)[number], Map<string, number>> = {
+    atmosphere: new Map(),
+    themes: new Map(),
+    cinematography: new Map(),
+  };
+
+  // Şekillendiren film hesabı için her eserin ağırlığını sakla (ikinci geçişte
+  // centroid'den uzaklıkla çarpılacak).
+  const perFilm: Array<{ row: RawDnaRow; w: number }> = [];
+
   for (const row of allRows) {
     if (!row.dna) continue;
-    const w = weight(row.rating);
+    const creatorBoost = (row.tmdb_id != null && boostMap.get(row.tmdb_id)) || 1;
+    const w = dnaRatingWeight(row.rating) * creatorBoost;
+    perFilm.push({ row, w });
     for (const ax of axes) {
       const v = row.dna[ax];
       if (typeof v === "number" && !isNaN(v)) {
         sums[ax] += v * w;
         totalW[ax] += w;
+      }
+    }
+    for (const cat of tagCats) {
+      const arr = row.dna[cat];
+      if (!Array.isArray(arr)) continue;
+      for (const tag of arr) {
+        if (typeof tag !== "string" || !tag.trim()) continue;
+        tagCounts[cat].set(tag, (tagCounts[cat].get(tag) ?? 0) + w);
       }
     }
   }
@@ -173,8 +273,13 @@ async function computeMovieDnaRadarAxes(
     if (totalW[ax] === 0) return 5;
     return +(sums[ax] / totalW[ax]).toFixed(2);
   };
+  const topTags = (cat: (typeof tagCats)[number]): string[] =>
+    Array.from(tagCounts[cat].entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([t]) => t);
 
-  return {
+  const radarAxes: RadarAxes = {
     pacing: get("pacing"),
     mood: get("mood"),
     complexity: get("complexity"),
@@ -184,17 +289,67 @@ async function computeMovieDnaRadarAxes(
     emotionalIntensity: get("emotionalIntensity"),
     realismLevel: get("realismLevel"),
   };
+
+  // ── Şekillendiren filmler ──────────────────────────────────────────────────
+  // Bir filmin profili ne kadar "çektiği" = ağırlığı × DNA'sının centroid'den
+  // uzaklığı. Yüksek puanlı + ortalamadan uzak (ayırt edici) filmler profili en
+  // çok şekillendirir. tmdb_id'si olmayan satırlar (link verilemez) elenir.
+  const rawShaping = perFilm
+    .filter((p) => p.row.tmdb_id != null)
+    .map((p) => {
+      let sq = 0;
+      let n = 0;
+      for (const ax of axes) {
+        const v = p.row.dna?.[ax];
+        if (typeof v === "number" && !isNaN(v)) {
+          const d = v - radarAxes[ax];
+          sq += d * d;
+          n += 1;
+        }
+      }
+      const dist = n > 0 ? Math.sqrt(sq / n) : 0; // eksen başına RMS uzaklık
+      return {
+        tmdbId: p.row.tmdb_id as number,
+        scope: (p.row._scope ?? "movies") as "movies" | "series",
+        title: p.row.title ?? null,
+        rating: p.row.rating,
+        raw: p.w * dist,
+      };
+    });
+
+  const maxRaw = Math.max(...rawShaping.map((s) => s.raw), 0);
+  const shapingFilms: ShapingFilm[] = rawShaping
+    .map((s) => ({
+      tmdbId: s.tmdbId,
+      scope: s.scope,
+      title: s.title,
+      rating: s.rating,
+      shapingScore: maxRaw > 0 ? Math.round((s.raw / maxRaw) * 100) : 0,
+    }))
+    .sort((a, b) => b.shapingScore - a.shapingScore)
+    .slice(0, 8);
+
+  return {
+    radarAxes,
+    dominantTags: {
+      atmosphere: topTags("atmosphere"),
+      themes: topTags("themes"),
+      cinematography: topTags("cinematography"),
+    },
+    shapingFilms,
+  };
 }
 
 // ── Helper: tags from UniversalDna ───────────────────────────────────────────
 
+// FALLBACK (yalnız music veya boş movies/series için). Movies/series'te
+// computeMovieDnaProfile kategori-doğru tag frekansı üretir; bu lossy "üçe böl"
+// sezgiseline düşülmez.
 function extractDominantTags(dna: UniversalDna | null): DominantTags {
   if (!dna || !dna.tags?.length) {
     return { atmosphere: [], themes: [], cinematography: [] };
   }
-  // Split tags into categories based on well-known keywords
-  // Since UniversalDna.tags merges all tag types, we heuristically split them.
-  // If original MovieDNA tags are preserved in order: atmosphere, themes, cinematography
+  // UniversalDna.tags tüm tag türlerini birleştirir → sezgisel üçe bölme.
   const tags = dna.tags;
   const third = Math.ceil(tags.length / 3);
   return {
@@ -471,16 +626,25 @@ export async function computeAggregate(
   ]);
 
   // 4. Derive radar axes and dominant tags from DNA
-  //    Movies/series/cross-domain için 8-eksen orijinal centroid'i tercih et;
-  //    music-only veya boşsa UniversalDna fallback kullan.
+  //    Movies/series/cross-domain için 8-eksen orijinal centroid'i + kategori-doğru
+  //    tag'leri TEK taramadan al; music-only veya boşsa UniversalDna fallback.
   let radarAxes: RadarAxes | null = null;
+  let dominantTags: DominantTags | null = null;
+  let shapingFilms: ShapingFilm[] = [];
   if (scope === "movies" || scope === "series" || scope === "cross-domain") {
-    radarAxes = await withTimeout(computeMovieDnaRadarAxes(userId, scope), 4000, null);
+    const profile = await withTimeout(computeMovieDnaProfile(userId, scope), 5000, null);
+    if (profile) {
+      radarAxes = profile.radarAxes;
+      dominantTags = profile.dominantTags;
+      shapingFilms = profile.shapingFilms;
+    }
   }
   if (!radarAxes) {
     radarAxes = dnaToRadarAxes(aggregateDna);
   }
-  const dominantTags = extractDominantTags(aggregateDna);
+  if (!dominantTags) {
+    dominantTags = extractDominantTags(aggregateDna);
+  }
 
   // 5. Taste statement — simple template (Gemini integration in future wave)
   let tasteStatement: string | null = null;
@@ -498,6 +662,7 @@ export async function computeAggregate(
     letterboxdStats,
     crossDomainBridges,
     dominantTags,
+    shapingFilms,
     tasteStatement,
     partial,
     failures,
@@ -525,6 +690,7 @@ export async function upsertProfileCache(
     letterboxd_stats: result.letterboxdStats ?? null,
     cross_domain_bridges: result.crossDomainBridges ?? null,
     dominant_tags: result.dominantTags,
+    shaping_films: result.shapingFilms ?? [],
     taste_statement: result.tasteStatement ?? null,
     partial: result.partial,
     failures: result.failures,
@@ -554,6 +720,7 @@ export function mapCacheRow(row: Record<string, unknown>): Omit<ProfileAggregate
       themes: [],
       cinematography: [],
     },
+    shapingFilms: (row.shaping_films as ShapingFilm[]) ?? [],
     tasteStatement: (row.taste_statement as string | null) ?? null,
   };
 }

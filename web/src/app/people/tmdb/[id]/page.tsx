@@ -20,6 +20,7 @@ import {
   type PersonOverlap,
   type PersonDnaAffinity,
 } from "@/lib/profile/personOverlap";
+import { computeFavoritesCentroid } from "@/lib/profile/favorites";
 
 const TMDB_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG_LARGE = "https://image.tmdb.org/t/p/h632";
@@ -175,11 +176,17 @@ export default async function PersonTmdbPage({ params }: PageProps) {
     const seriesIds = allSeries.map((s) => s.id);
     const personExtId = String(personId);
 
+    // Favori centroid'leri — kırılım "favorilerine göre" hesaplansın (#6)
+    const [favMov, favSer] = await Promise.all([
+      computeFavoritesCentroid(user.id, "movies"),
+      computeFavoritesCentroid(user.id, "series"),
+    ]);
+
     // Run overlap + both-scope DNA in parallel
     const [ov, dnaMov, dnaSer] = await Promise.all([
       getUserPersonOverlap(user.id, movieIds, seriesIds),
-      getPersonDnaAffinity(user.id, personExtId, "movies"),
-      getPersonDnaAffinity(user.id, personExtId, "series"),
+      getPersonDnaAffinity(user.id, personExtId, "movies", (favMov?.centroid as Record<string, number> | undefined) ?? null),
+      getPersonDnaAffinity(user.id, personExtId, "series", (favSer?.centroid as Record<string, number> | undefined) ?? null),
     ]);
     overlap = ov;
     // Pick whichever DNA scope has a match (or highest)
@@ -188,8 +195,8 @@ export default async function PersonTmdbPage({ params }: PageProps) {
       const serPct = dnaSer.matchPercent ?? -1;
       dnaAffinity = movPct >= serPct ? dnaMov : dnaSer;
     } else {
-      // actor — no signature exists yet
-      dnaAffinity = { hasSignature: false, matchPercent: null };
+      // imza henüz yok (ör. yeni oyuncu)
+      dnaAffinity = { hasSignature: false, matchPercent: null, breakdown: [], sharedAxisCount: 0, breakdownBaseline: "taste" };
     }
   }
 
@@ -373,6 +380,54 @@ export default async function PersonTmdbPage({ params }: PageProps) {
                 </p>
               );
             })()}
+          </div>
+        )}
+
+        {/* ── DNA Farkı (bilinç katmanı): kişinin imzası vs senin zevkin ────── */}
+        {dnaAffinity?.matchPercent != null && dnaAffinity.breakdown.length > 0 && (
+          <div
+            className="mt-4 rounded-2xl p-5"
+            style={{ background: "var(--surface-raised)", border: "1px solid var(--border)" }}
+          >
+            <p
+              className="text-[10px] font-semibold tracking-widest uppercase mb-1"
+              style={{ color: "var(--text-tertiary)" }}
+            >
+              {dnaAffinity.breakdownBaseline === "favorites" ? "Favorilerine Göre Farkı" : "DNA Farkı"}
+            </p>
+            <p className="text-[11px] mb-4" style={{ color: "var(--text-tertiary)" }}>
+              {dnaAffinity.breakdownBaseline === "favorites"
+                ? "Bu kişinin imzası, senin 4 favorinin ortalamasına göre nerede ayrışıyor:"
+                : "Bu kişinin imzası, senin ortalama zevkine göre nerede ayrışıyor:"}
+            </p>
+            <div className="space-y-2.5">
+              {dnaAffinity.breakdown.slice(0, 4).map((d) => {
+                const up = d.delta > 0;
+                const strong = Math.abs(d.delta) >= 0.05;
+                const color = !strong
+                  ? "var(--text-tertiary)"
+                  : up
+                    ? "var(--accent-orange)"
+                    : "var(--accent-blue)";
+                return (
+                  <div key={d.axis} className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                      {d.label}
+                    </span>
+                    <span className="flex items-center gap-2 text-[11px] tabular-nums" style={{ color: "var(--text-tertiary)" }}>
+                      <span>Onun {d.personValue.toFixed(1)}</span>
+                      <span className="opacity-50">·</span>
+                      <span>
+                        {dnaAffinity.breakdownBaseline === "favorites" ? "Favorin" : "Sen"} {d.userValue.toFixed(1)}
+                      </span>
+                      <span className="font-semibold w-12 text-right" style={{ color }}>
+                        {strong ? `${up ? "▲ +" : "▼ "}${d.delta.toFixed(1)}` : "≈ eşit"}
+                      </span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

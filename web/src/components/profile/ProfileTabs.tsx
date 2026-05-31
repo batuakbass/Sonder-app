@@ -11,6 +11,8 @@ import TagCloud from "@/components/TagCloud";
 import StreamingPreferencesCard from "./StreamingPreferencesCard";
 import PersonalityCard from "./PersonalityCard";
 import LovedKeywordsCard from "./LovedKeywordsCard";
+import FavoritesCard from "./FavoritesCard";
+import ShapingFilmsCard, { type ShapingFilmEntry } from "./ShapingFilmsCard";
 
 type Scope = "movies" | "series" | "music" | "cross-domain";
 
@@ -47,6 +49,7 @@ interface ProfileData {
   letterboxdStats: { totalRatings: number; avgRating: number; topGenres: string[]; decadeDistribution: Record<string, number> } | null;
   crossDomainBridges: Array<{ sourceScope: string; targetScope: string; similarity: number; exampleItems?: unknown[] }> | null;
   dominantTags: { atmosphere: string[]; themes: string[]; cinematography: string[] } | null;
+  shapingFilms?: ShapingFilmEntry[];
   tasteStatement: string | null;
 }
 
@@ -262,6 +265,12 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           <TasteStatement statement={data.tasteStatement} />
           {(tab === "movies" || tab === "series") && (
             <PersonalityCard scope={tab as "movies" | "series"} />
+          )}
+          {(tab === "movies" || tab === "series") && (
+            <FavoritesCard scope={tab as "movies" | "series"} />
+          )}
+          {(tab === "movies" || tab === "series") && (
+            <ShapingFilmsCard films={data.shapingFilms} scope={tab} />
           )}
           <div className="grid md:grid-cols-2 gap-6">
             <TopPersonsList

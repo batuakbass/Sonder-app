@@ -155,7 +155,12 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 
 // ─── Arşiv: tek dizi kartı ────────────────────────────────────────────────────
 function SeriesCard({ item, onDetail }: { item: SeriesItem; onDetail?: (item: SeriesItem) => void }) {
-  const { updateSeriesStatus, rateSeries, removeSeries, analyzeSeriesDNA } = useSeriesStore();
+  // Perf (2026-05-31): tekil action selector'ları — kart başka bir dizinin durumu
+  // değişince yeniden render olmaz (MovieCard ile aynı düzeltme).
+  const updateSeriesStatus = useSeriesStore((s) => s.updateSeriesStatus);
+  const rateSeries = useSeriesStore((s) => s.rateSeries);
+  const removeSeries = useSeriesStore((s) => s.removeSeries);
+  const analyzeSeriesDNA = useSeriesStore((s) => s.analyzeSeriesDNA);
   const [expanded, setExpanded] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
@@ -345,7 +350,7 @@ function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item
     return (
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
         {list.map((item) => (
-          <div key={item.id} className="aspect-[2/3]">
+          <div key={item.id} className="aspect-[2/3] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
             <SeriesCard item={item} onDetail={onDetail} />
           </div>
         ))}
@@ -424,7 +429,7 @@ function ListedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item:
     return (
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
         {list.map((item) => (
-          <div key={item.id} className="aspect-[2/3]">
+          <div key={item.id} className="aspect-[2/3] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
             <SeriesCard item={item} onDetail={onDetail} />
           </div>
         ))}
@@ -505,7 +510,7 @@ function ArchiveTab({ onGoToWatched, onGoToListed, onImport, onDetail }: { onGoT
     return (
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
         {list.map((item) => (
-          <div key={item.id} className="aspect-[2/3]">
+          <div key={item.id} className="aspect-[2/3] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
             <SeriesCard item={item} onDetail={onDetail} />
           </div>
         ))}
@@ -831,9 +836,10 @@ function SwipeCard({
       dragConstraints={{ left: 0, right: 0 }}
       dragDirectionLock
       // 2026-05 — Mobil kaydırma fix (CuratorMoviesView ile aynı pattern)
-      style={{ x, rotate, aspectRatio: "2/3", maxHeight: "55vh", touchAction: "pan-y" }}
+      style={{ x, rotate, aspectRatio: "2/3", maxHeight: "58vh", touchAction: "pan-y" }}
       onDragEnd={handleDragEnd}
-      className="relative w-auto max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-border bg-white shadow-float cursor-grab active:cursor-grabbing select-none"
+      // 2026-05-31 mobil: genişlik-güdümlü kart, yan boşlukları doldurur.
+      className="relative w-full max-w-[min(92vw,360px)] mx-auto rounded-2xl overflow-hidden border border-border bg-white shadow-float cursor-grab active:cursor-grabbing select-none"
     >
       {item.posterUrl ? (
         <img

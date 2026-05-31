@@ -39,6 +39,10 @@ interface MovieRow {
     mood?: number;
     complexity?: number;
     visuality?: number;
+    dialogueDensity?: number;
+    narrativeLinearity?: number;
+    emotionalIntensity?: number;
+    realismLevel?: number;
     atmosphere?: string[];
     themes?: string[];
     cinematography?: string[];

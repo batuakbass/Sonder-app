@@ -231,7 +231,12 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 
 // ─── Kitap Kartı (Arşiv) ──────────────────────────────────────────────────────
 function BookCard({ item }: { item: BookItem }) {
-  const { updateBookStatus, rateBook, removeBook, analyzeBookDNA } = useBookStore();
+  // Perf (2026-05-31): tekil action selector'ları — kart başka kitabın durumu
+  // değişince yeniden render olmaz (MovieCard/SeriesCard ile aynı düzeltme).
+  const updateBookStatus = useBookStore((s) => s.updateBookStatus);
+  const rateBook = useBookStore((s) => s.rateBook);
+  const removeBook = useBookStore((s) => s.removeBook);
+  const analyzeBookDNA = useBookStore((s) => s.analyzeBookDNA);
   const [expanded, setExpanded] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
@@ -718,7 +723,7 @@ function SwipeCard({
       dragConstraints={{ left: 0, right: 0 }}
       style={{ x, rotate, aspectRatio: "2/3", touchAction: "pan-y" }}
       onDragEnd={handleDragEnd}
-      className="relative w-full max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-border bg-white shadow-float cursor-grab active:cursor-grabbing select-none"
+      className="relative w-full max-w-[min(92vw,360px)] mx-auto rounded-2xl overflow-hidden border border-border bg-white shadow-float cursor-grab active:cursor-grabbing select-none"
     >
       {item.coverUrl ? (
         <img

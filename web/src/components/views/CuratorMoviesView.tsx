@@ -156,7 +156,13 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 
 // ─── Arşiv: tek film kartı ────────────────────────────────────────────────────
 function MovieCard({ item, onDetail }: { item: MovieItem; onDetail?: (item: MovieItem) => void }) {
-  const { updateMovieStatus, rateMovie, removeMovie, analyzeMovieDNA } = useMovieStore();
+  // Perf (2026-05-31): tüm store yerine tekil action selector'ları — Zustand'da
+  // action referansları stabil olduğundan kart, başka bir filmin durumu değişince
+  // YENİDEN render olmaz. Yüzlerce kartlı kütüphanede büyük kasma kaynağıydı.
+  const updateMovieStatus = useMovieStore((s) => s.updateMovieStatus);
+  const rateMovie = useMovieStore((s) => s.rateMovie);
+  const removeMovie = useMovieStore((s) => s.removeMovie);
+  const analyzeMovieDNA = useMovieStore((s) => s.analyzeMovieDNA);
   const [expanded, setExpanded] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
@@ -347,7 +353,7 @@ function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item
     return (
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
         {list.map((item) => (
-          <div key={item.id} className="aspect-[2/3]">
+          <div key={item.id} className="aspect-[2/3] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
             <MovieCard item={item} onDetail={onDetail} />
           </div>
         ))}
@@ -424,7 +430,7 @@ function ListedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item:
     return (
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
         {list.map((item) => (
-          <div key={item.id} className="aspect-[2/3]">
+          <div key={item.id} className="aspect-[2/3] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
             <MovieCard item={item} onDetail={onDetail} />
           </div>
         ))}
@@ -505,7 +511,7 @@ function ArchiveTab({ onGoToWatched, onGoToListed, onImport, onDetail }: { onGoT
     return (
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
         {list.map((item) => (
-          <div key={item.id} className="aspect-[2/3]">
+          <div key={item.id} className="aspect-[2/3] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
             <MovieCard item={item} onDetail={onDetail} />
           </div>
         ))}
@@ -834,9 +840,11 @@ function SwipeCard({
       //  - maxHeight 55vh: kart asla buton'ların önünü kesmesin (önceden aspectRatio 2/3 + max-w-320 ile 480px yüksek olabiliyordu)
       //  - touchAction pan-y: vertikal scroll Framer drag'ı bypass etsin
       //  - dragDirectionLock: drag başlatıldığında sadece tek eksende kilitlenir
-      style={{ x, rotate, aspectRatio: "2/3", maxHeight: "55vh", touchAction: "pan-y", boxShadow: "var(--shadow-float)" }}
+      style={{ x, rotate, aspectRatio: "2/3", maxHeight: "58vh", touchAction: "pan-y", boxShadow: "var(--shadow-float)" }}
       onDragEnd={handleDragEnd}
-      className="relative w-auto max-w-[320px] mx-auto rounded-2xl overflow-hidden border border-border bg-white cursor-grab active:cursor-grabbing select-none"
+      // 2026-05-31 mobil: kart artık genişlik-güdümlü (telefonda yan boşlukları doldurur);
+      // maxHeight 58vh güvenliği butonları örtmesini önler.
+      className="relative w-full max-w-[min(92vw,360px)] mx-auto rounded-2xl overflow-hidden border border-border bg-white cursor-grab active:cursor-grabbing select-none"
     >
       {item.posterUrl ? (
         <img

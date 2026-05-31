@@ -52,13 +52,16 @@ export default function AdminActionButtons({ userId, userEmail }: AdminActionBut
       return { success: 0, failed: 0 };
     }
 
-    // 2. Chunk items into batches of 15 (max size for Gemini batch endpoint)
-    const batches = chunkArray(items, 15);
+    // 2. Chunk items into small batches (4) — sync endpoint, bireysel buton ile aynı
+    //    kalitede per-item analyzeDnaOne çalıştırır (validator + outlier düzeltme).
+    //    Per-item çağrı yavaş olduğundan 60sn bütçesine sığacak küçük parça.
+    const batches = chunkArray(items, 4);
     let successCount = 0;
     let failedCount = 0;
     let processed = 0;
 
-    const apiPath = targetScope === "movies" ? "/api/movies/analyze-dna-batch" : "/api/series/analyze-dna-batch";
+    // Tek senkron endpoint: hem film hem dizi için aynı (scope body'de gönderilir).
+    const apiPath = "/api/admin/recompute-dna-sync";
 
     for (const batch of batches) {
       // Show progress
@@ -67,11 +70,12 @@ export default function AdminActionButtons({ userId, userEmail }: AdminActionBut
         total: totalItemsCount,
       });
 
-      // Call synchronous Gemini batch endpoint
+      // Per-item paritesi olan senkron endpoint'i çağır
       const batchRes = await fetch(apiPath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          scope: targetScope,
           items: batch.map((it) => ({
             tmdbId: it.tmdbId,
             title: it.title,
