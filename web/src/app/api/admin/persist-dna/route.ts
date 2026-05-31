@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { PROMPT_VERSION } from "@/lib/prompts/dna/calibration";
 
 export const maxDuration = 30;
 
@@ -75,6 +76,7 @@ export async function POST(request: NextRequest) {
       media_type: scope === "movies" ? "movie" : "series",
       external_id: String(u.tmdbId),
       dna: u.dna,
+      prompt_version: PROMPT_VERSION,
     }));
 
   if (cacheRows.length > 0) {

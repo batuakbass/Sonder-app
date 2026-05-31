@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
 import { logTelemetry } from "@/lib/telemetryClient";
 import { dnaRatingWeight } from "@/lib/dna/ratingWeight";
+import { PROMPT_VERSION } from "@/lib/prompts/dna/calibration";
 
 function uuidv4(): string {
   return crypto.randomUUID();
@@ -436,6 +437,7 @@ export const useSeriesStore = create<SeriesState>()(
         .select("dna")
         .eq("media_type", "series")
         .eq("external_id", String(tmdbId))
+        .eq("prompt_version", PROMPT_VERSION) // yalnız güncel prompt sürümü; eski/NULL → yeniden analiz
         .maybeSingle();
 
       // Cache'i kabul et ama BOZUKSA atla (varsayılan-5 + 0 placeholder'lar).
@@ -483,6 +485,7 @@ export const useSeriesStore = create<SeriesState>()(
               media_type: "series",
               external_id: String(tmdbId),
               dna,
+              prompt_version: PROMPT_VERSION,
             })
           );
         }
@@ -761,6 +764,7 @@ export const useSeriesStore = create<SeriesState>()(
               media_type: "series",
               external_id: String(u.tmdbId),
               dna: u.dna,
+              prompt_version: PROMPT_VERSION,
             }));
           if (cacheRows.length > 0) {
             tasks.push(supabase.from("dna_profiles").upsert(cacheRows));

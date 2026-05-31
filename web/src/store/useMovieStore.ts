@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 import { getSupabaseClient } from "@/lib/supabase";
 import { logTelemetry } from "@/lib/telemetryClient";
 import { dnaRatingWeight } from "@/lib/dna/ratingWeight";
+import { PROMPT_VERSION } from "@/lib/prompts/dna/calibration";
 
 function uuidv4(): string {
   return crypto.randomUUID();
@@ -441,6 +442,7 @@ export const useMovieStore = create<MovieState>()(
         .select("dna")
         .eq("media_type", "movie")
         .eq("external_id", String(tmdbId))
+        .eq("prompt_version", PROMPT_VERSION) // yalnız güncel prompt sürümü; eski/NULL → yeniden analiz
         .maybeSingle();
 
       if (cached?.dna && !isPartialBrokenMovieDna(cached.dna as MovieDNA)) {
@@ -488,6 +490,7 @@ export const useMovieStore = create<MovieState>()(
               media_type: "movie",
               external_id: String(tmdbId),
               dna,
+              prompt_version: PROMPT_VERSION,
             })
           );
         }
@@ -784,6 +787,7 @@ export const useMovieStore = create<MovieState>()(
               media_type: "movie",
               external_id: String(u.tmdbId),
               dna: u.dna,
+              prompt_version: PROMPT_VERSION,
             }));
           if (cacheRows.length > 0) {
             tasks.push(supabase.from("dna_profiles").upsert(cacheRows));
