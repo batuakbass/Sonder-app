@@ -1270,7 +1270,7 @@ export default function CuratorSeriessView() {
 
   return (
     <>
-    <div className="flex flex-col px-5 py-6 gap-6 pb-32">
+    <div className="flex flex-col px-2 sm:px-5 py-6 gap-6 pb-32">
       {/* Tab switcher — 2 rows for 5 tabs */}
       <div className="flex flex-col gap-1 p-1 bg-white border border-border rounded-2xl">
         {/* Row 1: Arşiv · Keşfet · Anahtar Kelimeler */}

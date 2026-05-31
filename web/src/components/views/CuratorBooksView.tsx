@@ -1022,7 +1022,7 @@ export default function CuratorBooksView() {
   const { bookLibrary } = useBookStore();
 
   return (
-    <div className="flex flex-col px-5 py-6 gap-6 pb-32">
+    <div className="flex flex-col px-2 sm:px-5 py-6 gap-6 pb-32">
       <div className="flex items-center gap-1 p-1 bg-white border border-border rounded-2xl">
         <button
           onClick={() => setActiveTab("archive")}

@@ -128,6 +128,16 @@
   --shadow-modal:   0 32px 96px rgba(0,0,0,0.7), 0 8px 24px rgba(0,0,0,0.5);
 }
 
+/* ── Kök zemin ─────────────────────────────────────────── *
+ * `html` öğesine temaya duyarlı zemin veriyoruz: iOS safe-area /
+ * status bar bölgesi ve overscroll lastik bandı, html'in varsayılan
+ * beyazı yerine tema rengiyle (karanlık modda #14181c) dolar.
+ * Aksi halde karanlık modda en üstte beyaz bir şerit görünüyordu.
+ */
+html {
+  background-color: var(--bg);
+}
+
 body {
   background-color: transparent;
   color: var(--foreground);
