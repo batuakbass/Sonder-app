@@ -55,6 +55,16 @@ interface DiscoverResponseMovie {
     | "keyword-gate";
   /** Wave 22: movies parity — skor bileşen dökümü */
   scoreBreakdown?: ScoreBreakdown;
+  /** Faz 2: kullanıcı-dostu uygunluk yüzdesi (0-100). */
+  compatibility?: number;
+  /** Faz 2: "neden" rozeti için ham sinyaller (0-1). */
+  matchSignals?: {
+    person: number;
+    favoritesMatch: number;
+    embedding: number;
+    themeMatch: number;
+    genreMatch: number;
+  };
   /** T10: TMDB genre ID'leri — genre affinity ve negative profile için */
   genre_ids?: number[];
   vote_average?: number;
@@ -822,9 +832,12 @@ export async function POST(request: NextRequest) {
             tasteProfile
           );
 
+      const candItem = c.item as Record<string, unknown>;
       return {
         ...item,
         scoreBreakdown: c.scoreBreakdown,
+        compatibility: candItem.compatibility as number | undefined,
+        matchSignals: candItem.matchSignals as DiscoverResponseMovie["matchSignals"],
         whySignals,
       };
     })

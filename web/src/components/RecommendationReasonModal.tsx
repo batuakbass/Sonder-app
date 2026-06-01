@@ -20,7 +20,11 @@ export interface ReasonModalItem {
     decadeMatch?: number;
     /** W19: Platform uyum skoru (0 veya 1). Opsiyonel. */
     streamingMatch?: number;
+    /** Faz 2: favori centroid katkısı. */
+    favoritesMatch?: number;
   };
+  /** Faz 2: kullanıcı-dostu uygunluk yüzdesi (0-100). */
+  compatibility?: number;
   imdbRating?: number;
   metascore?: number;
   tmdbVoteAverage?: number;
@@ -61,6 +65,7 @@ export default function RecommendationReasonModal({ open, onClose, item, type }:
         { key: "external", label: "Dis kaynak skoru", value: sb.external },
         { key: "ai", label: "AI curation", value: sb.ai },
         { key: "novelty", label: "Novelty bonus", value: sb.novelty },
+        { key: "favoritesMatch", label: "Favori DNA yakınlığı", value: sb.favoritesMatch ?? 0 },
       ]
     : [];
   const top3 = [...components].sort((a, b) => b.value - a.value).slice(0, 3);
@@ -104,6 +109,12 @@ export default function RecommendationReasonModal({ open, onClose, item, type }:
           <div className="flex-1 min-w-0">
             <h2 className="text-lg font-semibold text-white">{item.title}</h2>
             {item.year && <p className="text-xs text-white/60 mt-0.5">{item.year}</p>}
+            {typeof item.compatibility === "number" && (
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 bg-white/10 border border-white/15">
+                <span className="text-base font-bold tabular-nums text-emerald-400">%{item.compatibility}</span>
+                <span className="text-[10px] uppercase tracking-wide text-white/70">Sana Uygunluk</span>
+              </div>
+            )}
             {item.reason && <p className="text-sm text-white/80 mt-2 line-clamp-3">{item.reason}</p>}
           </div>
           <button

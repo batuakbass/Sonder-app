@@ -70,6 +70,16 @@ export interface DiscoverSeriesItem {
     /** W19: Platform uyum skoru (0 veya 1). Opsiyonel. */
     streamingMatch?: number;
   };
+  /** Faz 2: kullanıcı-dostu uygunluk yüzdesi (0-100). */
+  compatibility?: number;
+  /** Faz 2: "neden" rozeti için ham sinyaller (0-1). */
+  matchSignals?: {
+    person: number;
+    favoritesMatch: number;
+    embedding: number;
+    themeMatch: number;
+    genreMatch: number;
+  };
 }
 
 /** FAZ 2.async batch DNA analiz girdisi (id = SeriesItem.id, store'da bul-güncelle için). */

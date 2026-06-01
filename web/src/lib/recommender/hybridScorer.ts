@@ -54,6 +54,9 @@ export interface HybridScoreInput {
   /** 2026-05: Kanonik tag frequency-weighted recall (0-1). item_themes + userCanonicalTagFrequency. */
   themeMatch?: number;
 
+  /** Faz 2 (2026-06): Kullanıcının 4 favorisinin DNA centroid'ine yakınlık (0-1). */
+  favoritesMatch?: number;
+
   /** T2: Negative profile penalty multiplier (0.5-1.0). 1.0 = ceza yok. */
   negativePenalty?: number;
 }
@@ -73,6 +76,8 @@ export interface HybridScoreWeights {
   tagOverlap: number;
   /** 2026-05: themeMatch kanonik tag frequency-weighted recall. */
   themeMatch: number;
+  /** Faz 2: favori centroid yakınlığı. */
+  favoritesMatch: number;
 }
 
 // 2026-05 rebalance: Anahtar kelime mimarisi için ağırlıklar yeniden dengelendi.
@@ -80,19 +85,23 @@ export interface HybridScoreWeights {
 // embedding 0.15 → 0.11 (DNA themes themeMatch'e gidiyor, embedding ile çakışmasın).
 // cf 0.15 → 0.13, decadeMatch 0.08 → 0.07, genreMatch 0.10 → 0.09 hafif düşüş.
 // Sum: 0.11+0.20+0.07+0.13+0.03+0.07+0.02+0.07+0.09+0.08+0.00+0.13 = 1.00
+// Faz 2 (2026-06) rebalance: favoritesMatch (0.12) eklendi. Favori centroid DNA ile
+// kavramsal örtüştüğü için pay esas olarak embedding/themeMatch/cf'ten alındı; person
+// (0.20) korundu. Sum: 0.08+0.20+0.05+0.11+0.02+0.07+0.01+0.07+0.09+0.08+0.00+0.10+0.12 = 1.00
 export const DEFAULT_WEIGHTS: HybridScoreWeights = {
-  embedding: 0.11,     // DNA cosine — themeMatch ile çakışmasın, hafif düşürüldü
-  person: 0.20,        // en güçlü kullanıcı sinyali — korundu
-  crossDomain: 0.07,   // çapraz domain komşuluk — hafif düşüş
-  cf: 0.13,            // item-item CF rating-weighted
-  external: 0.03,      // TMDB popularity — kişisiz
-  ai: 0.07,            // Gemini reranker payı yükseltildi (kullanıcı vizyonu)
-  novelty: 0.02,       // anti-rep zaten 60 gün exclude ediyor
+  embedding: 0.08,     // genel DNA cosine — favoritesMatch ile çakışmasın, düşürüldü
+  person: 0.20,        // en güçlü kullanıcı sinyali (favori oyuncu/yönetmen) — korundu
+  crossDomain: 0.05,   // çapraz domain komşuluk
+  cf: 0.11,            // item-item CF rating-weighted
+  external: 0.02,      // TMDB popularity — kişisiz
+  ai: 0.07,            // Gemini reranker payı
+  novelty: 0.01,       // anti-rep zaten 60 gün exclude ediyor
   decadeMatch: 0.07,   // decade eşleşmesi
   genreMatch: 0.09,    // T3 genre affinity eşleşmesi
   customList: 0.08,    // T6 high-trust liste kişi eşleşmesi
   tagOverlap: 0.00,    // @deprecated — themeMatch yerini aldı (input shape korunur)
-  themeMatch: 0.13,    // 2026-05 — kanonik tag frequency-weighted recall (item_themes)
+  themeMatch: 0.10,    // kanonik tag frequency-weighted recall (item_themes)
+  favoritesMatch: 0.12, // Faz 2 — 4 favorinin DNA centroid'ine yakınlık
 };
 
 /** Cosine (-1..1) → similarity (0..1). */
@@ -145,7 +154,8 @@ export function hybridScore(
     (weights.genreMatch ?? 0) * clamp01(input.genreMatch) +
     (weights.customList ?? 0) * clamp01(input.customListMatch) +
     (weights.tagOverlap ?? 0) * clamp01(input.tagOverlap) +
-    (weights.themeMatch ?? 0) * clamp01(input.themeMatch);
+    (weights.themeMatch ?? 0) * clamp01(input.themeMatch) +
+    (weights.favoritesMatch ?? 0) * clamp01(input.favoritesMatch);
 
   // T2: Negative profile multiplicative penalty (0.5-1.0)
   const negativePenalty = clamp01(input.negativePenalty ?? 1.0) * 0.5 + 0.5;
@@ -180,6 +190,7 @@ export function hybridScoreBreakdown(
     customList: (weights.customList ?? 0) * clamp01(input.customListMatch),
     tagOverlap: (weights.tagOverlap ?? 0) * clamp01(input.tagOverlap),
     themeMatch: (weights.themeMatch ?? 0) * clamp01(input.themeMatch),
+    favoritesMatch: (weights.favoritesMatch ?? 0) * clamp01(input.favoritesMatch),
   };
   const rawSum = Object.values(components).reduce((a, b) => a + b, 0);
   const negativePenalty = clamp01(input.negativePenalty ?? 1.0) * 0.5 + 0.5;

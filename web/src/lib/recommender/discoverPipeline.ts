@@ -52,6 +52,9 @@ import { applyAntiSpamFilters, type AntiSpamCandidate } from "./antiSpam";
 import { normalizeGenreToId, TMDB_GENRE_NAMES } from "./genreAffinity";
 import { geminiRerank } from "./geminiReranker";
 import { aiOutlierGate, buildDnaSummary, type OutlierGateCandidate } from "./aiOutlierGate";
+import { computeFavoritesCentroid } from "@/lib/profile/favorites";
+import { favoritesMatchScore } from "@/lib/profile/favoritesMatch";
+import { compatibilityPercent } from "./compatibility";
 
 /** Wave 10 — skor bileşen dökümü. */
 export interface ScoreBreakdown {
@@ -69,6 +72,8 @@ export interface ScoreBreakdown {
   streamingMatch?: number;
   /** 2026-05: Kanonik tag frequency-weighted recall (0-1). */
   themeMatch?: number;
+  /** Faz 2: favori centroid yakınlığı katkısı. */
+  favoritesMatch?: number;
 }
 
 /** Wave 10 — Discover filter/sort seçenekleri. */
@@ -734,6 +739,37 @@ export async function rankDiscoverCandidates(
     }
   }
 
+  // Faz 2 — Favori uyum sinyali: kullanıcının 4 favorisinin DNA centroid'i + aday DNA'ları.
+  // Yalnız film/dizi scope'unda ve kullanıcının (DNA'lı) favorisi varsa hesaplanır.
+  const favScope: "movies" | "series" = opts.scope === "series" ? "series" : "movies";
+  const favCentroidResult =
+    opts.scope === "movie" || opts.scope === "series"
+      ? await computeFavoritesCentroid(opts.userId, favScope).catch(() => null)
+      : null;
+  const favCentroidAxes =
+    (favCentroidResult?.centroid as Record<string, number> | undefined) ?? null;
+
+  // Aday DNA'larını dna_profiles'tan batch yükle (8 eksen) — favoritesMatch için.
+  const candDnaMap = new Map<string, Record<string, number>>();
+  if (favCentroidAxes) {
+    const sbDna = getSupabaseAdmin();
+    if (sbDna) {
+      const mediaType = opts.scope === "series" ? "series" : "movie";
+      const extIds = workCandidates.map((c) => c.extId);
+      for (let i = 0; i < extIds.length; i += 500) {
+        const chunk = extIds.slice(i, i + 500);
+        const { data } = await sbDna
+          .from("dna_profiles")
+          .select("external_id, dna")
+          .eq("media_type", mediaType)
+          .in("external_id", chunk);
+        for (const row of (data ?? []) as Array<{ external_id: string; dna: Record<string, number> | null }>) {
+          if (row.dna && typeof row.dna === "object") candDnaMap.set(row.external_id, row.dna);
+        }
+      }
+    }
+  }
+
   // 2. Her aday için skor hesapla
   const aiMax = Math.max(...workCandidates.map((c) => c.aiRank ?? -1), 0);
   const externalMax = Math.max(...workCandidates.map((c) => c.externalRank ?? -1), 0);
@@ -891,6 +927,14 @@ export async function rankDiscoverCandidates(
         }
       }
 
+      // Faz 2 — favori centroid yakınlığı (aday DNA'sı varsa, 0-1 normalize)
+      let favoritesMatchNorm = 0;
+      if (favCentroidAxes) {
+        const candDna = candDnaMap.get(cand.extId);
+        const fm = candDna ? favoritesMatchScore(candDna, favCentroidAxes) : null;
+        if (fm) favoritesMatchNorm = fm.score / 100;
+      }
+
       const input: HybridScoreInput = {
         candidateEmbedding,
         userCentroid: centroid,
@@ -905,6 +949,7 @@ export async function rankDiscoverCandidates(
         customListMatch: customListMatchScore,
         tagOverlap: tagOverlapScore,
         themeMatch: themeMatchScore,
+        favoritesMatch: favoritesMatchNorm,
         negativePenalty: negativePenaltyScore,
       };
 
@@ -928,9 +973,24 @@ export async function rankDiscoverCandidates(
         embSim = Math.max(0, Math.min(1, (cosineSimilarity(candidateEmbedding, centroid) + 1) / 2));
       }
 
-      // Candidate'e scoreBreakdown ekle (mutasyon — opaque item korunur)
+      // Faz 2 — kullanıcı-dostu uygunluk yüzdesi (sıralamayı bozmaz, türetilmiş)
+      const compatibility = compatibilityPercent(finalScore);
+
+      // Candidate'e scoreBreakdown ekle. item'a compatibility + ham sinyaller eklenir
+      // (frontend "neden" rozetini gösterebilsin).
       const candWithBreakdown: DiscoverCandidate = {
         ...cand,
+        item: {
+          ...cand.item,
+          compatibility,
+          matchSignals: {
+            person: personSignatureSim,
+            favoritesMatch: favoritesMatchNorm,
+            embedding: embSim,
+            themeMatch: themeMatchScore,
+            genreMatch: genreMatchScore,
+          },
+        },
         scoreBreakdown: {
           embedding: breakdown.components.embedding,
           person: breakdown.components.person,
@@ -943,6 +1003,7 @@ export async function rankDiscoverCandidates(
           decadeMatch: breakdown.components.decadeMatch,
           streamingMatch: hasStreamingMatch ? 1 : 0,
           themeMatch: breakdown.components.themeMatch,
+          favoritesMatch: breakdown.components.favoritesMatch,
         },
         rawSignals: {
           embedding: embSim,

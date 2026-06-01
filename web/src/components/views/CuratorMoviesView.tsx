@@ -6,6 +6,7 @@ import { useMovieStore, MovieItem, DiscoverMovieItem } from "@/store/useMovieSto
 import MovieDnaRadarChart from "@/components/MovieDnaRadarChart";
 import DnaInsightCard from "@/components/DnaInsightCard";
 import { fetchFavCentroid, type FavCentroid } from "@/lib/profile/favCentroidClient";
+import { compatibilityColor, compatibilityLabel } from "@/lib/recommender/compatibility";
 import CardActionSheet from "@/components/CardActionSheet";
 import MasonryGallery from "@/components/MasonryGallery";
 import LetterboxdImportModal from "@/components/LetterboxdImportModal";
@@ -730,6 +731,18 @@ function DiscoverGridCard({
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity duration-500" />
       </div>
 
+      {/* Faz 2: uygunluk rozeti */}
+      {typeof item.compatibility === "number" && (
+        <div
+          className="absolute top-2 left-2 z-10 rounded-full px-2 py-0.5 bg-black/60"
+          style={{ border: `1px solid ${compatibilityColor(item.compatibility)}` }}
+        >
+          <span className="text-[11px] font-bold tabular-nums" style={{ color: compatibilityColor(item.compatibility) }}>
+            %{item.compatibility}
+          </span>
+        </div>
+      )}
+
       {/* (i) info button */}
       {onInfo && !showReason && (
         <button
@@ -883,6 +896,19 @@ function SwipeCard({
       </m.div>
 
       <div className="absolute bottom-0 left-0 w-full p-5 bg-gradient-to-t from-[#111827]/92 via-[#111827]/60 to-transparent">
+        {typeof item.compatibility === "number" && (
+          <div
+            className="mb-2 flex items-center gap-1.5 rounded-full px-2.5 py-1 w-fit"
+            style={{ background: "rgba(0,0,0,0.5)", border: `1px solid ${compatibilityColor(item.compatibility)}` }}
+          >
+            <span className="font-sans text-[14px] font-bold tabular-nums" style={{ color: compatibilityColor(item.compatibility) }}>
+              %{item.compatibility}
+            </span>
+            <span className="font-sans text-[9px] text-white/80 uppercase tracking-wide">
+              {compatibilityLabel(item.compatibility)}
+            </span>
+          </div>
+        )}
         <h3 className="font-sans text-[18px] font-semibold text-white leading-tight">{item.title}</h3>
         <p className="font-sans text-[10px] text-white/60 mt-0.5">{item.year}</p>
         <p className="font-sans text-[11px] text-white/75 mt-2 leading-relaxed line-clamp-3">
@@ -1172,6 +1198,7 @@ function DiscoverTab({ onDetail }: { onDetail?: (item: { tmdbId: number }) => vo
                       poster: it.posterUrl,
                       year: it.year,
                       reason: it.reason,
+                      compatibility: it.compatibility,
                     },
                   })}
                   onDetail={onDetail ? (it) => onDetail({ tmdbId: it.tmdbId }) : undefined}
