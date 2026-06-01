@@ -26,6 +26,8 @@ interface AIResultItem {
   reason: string;
   vote_average: number;
   vote_count: number;
+  /** Faz 2: DNA-tabanlı uyum (DNA cache'te varsa). */
+  compatibility?: number;
 }
 
 interface KeywordsScopeState {

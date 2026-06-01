@@ -7,6 +7,7 @@ import { useDiscoverCacheStore, type AIResultItem } from "@/store/useDiscoverCac
 import { useMovieStore } from "@/store/useMovieStore";
 import { useSeriesStore } from "@/store/useSeriesStore";
 import CardActionSheet from "@/components/CardActionSheet";
+import { compatibilityColor } from "@/lib/recommender/compatibility";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -83,6 +84,15 @@ function ResultCard({
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-80" />
         </div>
+
+        {/* Faz 2: uygunluk rozeti — poster sol üstü (DNA varsa) */}
+        {typeof item.compatibility === "number" && (
+          <div className="absolute top-1.5 left-1.5 z-10 rounded-md px-1.5 py-0.5 bg-black/60 backdrop-blur-sm">
+            <span className="text-[10px] font-bold tabular-nums" style={{ color: compatibilityColor(item.compatibility) }}>
+              %{item.compatibility}
+            </span>
+          </div>
+        )}
 
         <div className="absolute bottom-0 left-0 w-full p-2 flex flex-col justify-end">
           <h3 className="font-sans text-[10px] font-semibold text-white leading-tight line-clamp-2 drop-shadow">

@@ -6,7 +6,7 @@ import { useMovieStore, MovieItem, DiscoverMovieItem } from "@/store/useMovieSto
 import MovieDnaRadarChart from "@/components/MovieDnaRadarChart";
 import DnaInsightCard from "@/components/DnaInsightCard";
 import { fetchFavCentroid, type FavCentroid } from "@/lib/profile/favCentroidClient";
-import { compatibilityColor, compatibilityLabel } from "@/lib/recommender/compatibility";
+import { compatibilityColor } from "@/lib/recommender/compatibility";
 import CardActionSheet from "@/components/CardActionSheet";
 import MasonryGallery from "@/components/MasonryGallery";
 import LetterboxdImportModal from "@/components/LetterboxdImportModal";
@@ -895,20 +895,16 @@ function SwipeCard({
         <span className="font-sans text-rose-400 text-lg font-bold">GEÇ</span>
       </m.div>
 
+      {/* Faz 2: küçük/sessiz uygunluk rozeti — poster sol üstü */}
+      {typeof item.compatibility === "number" && (
+        <div className="absolute top-2 left-2 z-10 rounded-md px-1.5 py-0.5 bg-black/55 backdrop-blur-sm">
+          <span className="font-sans text-[10px] font-semibold tabular-nums" style={{ color: compatibilityColor(item.compatibility) }}>
+            %{item.compatibility}
+          </span>
+        </div>
+      )}
+
       <div className="absolute bottom-0 left-0 w-full p-5 bg-gradient-to-t from-[#111827]/92 via-[#111827]/60 to-transparent">
-        {typeof item.compatibility === "number" && (
-          <div
-            className="mb-2 flex items-center gap-1.5 rounded-full px-2.5 py-1 w-fit"
-            style={{ background: "rgba(0,0,0,0.5)", border: `1px solid ${compatibilityColor(item.compatibility)}` }}
-          >
-            <span className="font-sans text-[14px] font-bold tabular-nums" style={{ color: compatibilityColor(item.compatibility) }}>
-              %{item.compatibility}
-            </span>
-            <span className="font-sans text-[9px] text-white/80 uppercase tracking-wide">
-              {compatibilityLabel(item.compatibility)}
-            </span>
-          </div>
-        )}
         <h3 className="font-sans text-[18px] font-semibold text-white leading-tight">{item.title}</h3>
         <p className="font-sans text-[10px] text-white/60 mt-0.5">{item.year}</p>
         <p className="font-sans text-[11px] text-white/75 mt-2 leading-relaxed line-clamp-3">

@@ -3,6 +3,8 @@ import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 import { checkAndIncrementQuota } from "@/lib/quota/perUser";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { computeFavoritesCentroid } from "@/lib/profile/favorites";
+import { computeDnaCompatibility } from "@/lib/profile/dnaCompatibility";
 
 export const maxDuration = 60;
 
@@ -30,6 +32,8 @@ interface ResolvedItem {
   reason: string;
   vote_average: number;
   vote_count: number;
+  /** Faz 2: DNA-tabanlı uyum (DNA cache'te varsa). */
+  compatibility?: number;
 }
 
 interface TmdbSearchResult {
@@ -289,6 +293,38 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   // TMDB resolve
   const items = await resolveRecommendations(recs, scope, tmdbKey, excludedTmdbIds);
+
+  // Faz 2 — DNA-tabanlı uyum (DNA cache'te olanlar için; on-demand analiz YOK).
+  if (sb && items.length > 0) {
+    try {
+      const [favResult, radarRow, dnaRows] = await Promise.all([
+        computeFavoritesCentroid(user.id, scope).catch(() => null),
+        sb.from("user_profile_cache").select("radar_axes").eq("user_id", user.id).eq("scope", scope).maybeSingle(),
+        sb
+          .from("dna_profiles")
+          .select("external_id, dna")
+          .eq("media_type", scope === "movies" ? "movie" : "series")
+          .in("external_id", items.map((it) => String(it.tmdbId))),
+      ]);
+
+      const radar = (radarRow.data?.radar_axes as Record<string, number> | null) ?? null;
+      const favCentroid = (favResult?.centroid as Record<string, number> | undefined) ?? null;
+      if (radar || favCentroid) {
+        const dnaByExt = new Map<string, Record<string, number>>();
+        for (const row of (dnaRows.data ?? []) as Array<{ external_id: string; dna: Record<string, number> | null }>) {
+          if (row.dna && typeof row.dna === "object") dnaByExt.set(row.external_id, row.dna);
+        }
+        for (const it of items) {
+          const dna = dnaByExt.get(String(it.tmdbId));
+          if (!dna) continue;
+          const compat = computeDnaCompatibility(dna, radar, favCentroid);
+          if (compat) it.compatibility = compat.score;
+        }
+      }
+    } catch (err) {
+      console.warn("[ai-direct/recommend] compatibility hesap hatası:", err instanceof Error ? err.message : err);
+    }
+  }
 
   return NextResponse.json({
     items,
