@@ -15,6 +15,7 @@ import Image from "next/image";
 import Link from "next/link";
 import DnaCompatibilityCard from "@/components/DnaCompatibilityCard";
 import LibraryAddButton from "@/components/LibraryAddButton";
+import BackButton from "@/components/BackButton";
 
 const TMDB_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -191,15 +192,9 @@ export default async function MovieDetailPage({ params }: PageProps) {
       )}
 
       <div className="max-w-3xl mx-auto px-4 pb-16 -mt-24 md:-mt-32 relative z-10">
-        {/* Back link */}
+        {/* Back link — bir önceki ekrana döner (eskiden hep ana sayfaya atıyordu) */}
         <div className="pt-4 pb-2">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-xs text-text-tertiary hover:text-text-primary transition-colors"
-          >
-            <span className="material-symbols-outlined text-[16px]">arrow_back</span>
-            Geri
-          </Link>
+          <BackButton />
         </div>
 
         {/* ─── Section 1: Poster + Title + Meta ─────────────────────────── */}

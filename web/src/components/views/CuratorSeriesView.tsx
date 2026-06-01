@@ -8,11 +8,15 @@ import DnaInsightCard from "@/components/DnaInsightCard";
 import { fetchFavCentroid, type FavCentroid } from "@/lib/profile/favCentroidClient";
 import { compatibilityColor } from "@/lib/recommender/compatibility";
 import CardActionSheet from "@/components/CardActionSheet";
+import DiscoverDnaSection from "@/components/DiscoverDnaSection";
+import SortableLibraryGrid from "@/components/SortableLibraryGrid";
+import { type ItemCompat } from "@/lib/profile/tasteRefsClient";
 import MasonryGallery from "@/components/MasonryGallery";
 import SeriesImportModal from "@/components/SeriesImportModal";
 import RecommendationReasonModal, { ReasonModalItem } from "@/components/RecommendationReasonModal";
 import KeywordsTab from "./KeywordsTab";
 import AIDirectTab from "./AIDirectTab";
+import CuratedListsView from "./CuratedListsView";
 import { useRouter } from "next/navigation";
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
@@ -156,7 +160,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 }
 
 // ─── Arşiv: tek dizi kartı ────────────────────────────────────────────────────
-function SeriesCard({ item, onDetail }: { item: SeriesItem; onDetail?: (item: SeriesItem) => void }) {
+function SeriesCard({ item, onDetail, compat }: { item: SeriesItem; onDetail?: (item: SeriesItem) => void; compat?: ItemCompat }) {
   // Perf (2026-05-31): tekil action selector'ları — kart başka bir dizinin durumu
   // değişince yeniden render olmaz (MovieCard ile aynı düzeltme).
   const updateSeriesStatus = useSeriesStore((s) => s.updateSeriesStatus);
@@ -214,12 +218,20 @@ function SeriesCard({ item, onDetail }: { item: SeriesItem; onDetail?: (item: Se
         </div>
       )}
 
-      {/* DNA badge — perf: sonsuz pulse kaldırıldı (grid'de 50+ kart × sürekli RAF = scroll donması) */}
-      {item.dna && (
+      {/* Uyum rozeti — poster üstünde at-a-glance "bana ne kadar uyuyor". Yoksa DNA etiketi. */}
+      {compat?.total != null ? (
+        <div
+          className="absolute top-2 left-2 bg-black/55 backdrop-blur-md px-2 py-1 rounded-md text-[10px] border border-white/10 font-bold tabular-nums"
+          style={{ color: compatibilityColor(compat.total) }}
+          title={compat.fav != null ? `Favori uyumu %${compat.fav}` : "DNA uyumu"}
+        >
+          %{compat.total}
+        </div>
+      ) : item.dna ? (
         <div className="absolute top-2 left-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-md text-[9px] text-white/90 border border-white/10 font-medium tracking-widest">
           DNA
         </div>
-      )}
+      ) : null}
 
       {/* Dizi Detayı button — daima görünür */}
       {!expanded && onDetail && (
@@ -351,21 +363,6 @@ function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item
     .filter((m) => m.status === "completed")
     .sort((a, b) => (b.rating || 0) - (a.rating || 0));
 
-  const renderGrid = (list: SeriesItem[], emptyMsg: string) => {
-    if (list.length === 0) {
-      return <div className="text-text-secondary text-xs py-4 px-1">{emptyMsg}</div>;
-    }
-    return (
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
-        {list.map((item) => (
-          <div key={item.id} className="aspect-[2/3] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
-            <SeriesCard item={item} onDetail={onDetail} />
-          </div>
-        ))}
-      </div>
-    );
-  };
-
   return (
     <div className="flex flex-col gap-6">
       <button
@@ -409,11 +406,19 @@ function WatchedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item
       )}
 
       <section>
-        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary border-b border-border pb-2 mb-4 flex justify-between">
-          <span>İzlenenler ({completed.length})</span>
-          <span className="text-text-tertiary">Sıra: Puan</span>
+        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary border-b border-border pb-2 mb-4">
+          İzlenenler ({completed.length})
         </h3>
-        {renderGrid(completed, "Henüz izlediğiniz bir dizi yok.")}
+        {completed.length === 0 ? (
+          <div className="text-text-secondary text-xs py-4 px-1">Henüz izlediğiniz bir dizi yok.</div>
+        ) : (
+          <SortableLibraryGrid
+            scope="series"
+            items={completed}
+            defaultSort="rating"
+            renderCard={(item, compat) => <SeriesCard item={item} onDetail={onDetail} compat={compat} />}
+          />
+        )}
       </section>
     </div>
   );
@@ -429,21 +434,6 @@ function ListedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item:
   const all = [...inProgress, ...backlog];
 
   const visible = chip === "all" ? all : chip === "in_progress" ? inProgress : backlog;
-
-  const renderGrid = (list: SeriesItem[], emptyMsg: string) => {
-    if (list.length === 0) {
-      return <div className="text-text-secondary text-xs py-4 px-1">{emptyMsg}</div>;
-    }
-    return (
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
-        {list.map((item) => (
-          <div key={item.id} className="aspect-[2/3] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
-            <SeriesCard item={item} onDetail={onDetail} />
-          </div>
-        ))}
-      </div>
-    );
-  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -478,11 +468,19 @@ function ListedTab({ onBack, onDetail }: { onBack: () => void; onDetail?: (item:
       </div>
 
       <section>
-        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary border-b border-border pb-2 mb-4 flex justify-between">
-          <span>Listede ({visible.length})</span>
-          <span className="text-text-tertiary">Sıra: Eklenme</span>
+        <h3 className="font-sans text-[10px] tracking-[0.15em] uppercase text-text-secondary border-b border-border pb-2 mb-4">
+          Listede ({visible.length})
         </h3>
-        {renderGrid(visible, "Listende dizi yok.")}
+        {visible.length === 0 ? (
+          <div className="text-text-secondary text-xs py-4 px-1">Listende dizi yok.</div>
+        ) : (
+          <SortableLibraryGrid
+            scope="series"
+            items={visible}
+            defaultSort="dna"
+            renderCard={(item, compat) => <SeriesCard item={item} onDetail={onDetail} compat={compat} />}
+          />
+        )}
       </section>
     </div>
   );
@@ -516,13 +514,12 @@ function ArchiveTab({ onGoToWatched, onGoToListed, onImport, onDetail }: { onGoT
       );
     }
     return (
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
-        {list.map((item) => (
-          <div key={item.id} className="aspect-[2/3] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
-            <SeriesCard item={item} onDetail={onDetail} />
-          </div>
-        ))}
-      </div>
+      <SortableLibraryGrid
+        scope="series"
+        items={list}
+        defaultSort="dna"
+        renderCard={(item, compat) => <SeriesCard item={item} onDetail={onDetail} compat={compat} />}
+      />
     );
   };
 
@@ -707,13 +704,14 @@ function DiscoverGridCard({
   onDetail?: (item: DiscoverSeriesItem) => void;
 }) {
   const { addFromDiscover, removeFromDiscoverQueue } = useSeriesStore();
-  const [showReason, setShowReason] = useState(false);
+  const [open, setOpen] = useState(false);
 
   return (
+    <>
     <div
       className="relative h-full w-full rounded-2xl overflow-hidden bg-surface-raised cursor-pointer group border border-white/20"
       style={{ boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)" }}
-      onClick={() => setShowReason((v) => !v)}
+      onClick={() => setOpen(true)}
     >
       <div className="absolute inset-0">
         {item.posterUrl ? (
@@ -742,8 +740,8 @@ function DiscoverGridCard({
         </div>
       )}
 
-      {/* (i) info button */}
-      {onInfo && !showReason && (
+      {/* (i) info button — tam skor dökümü modalı */}
+      {onInfo && (
         <button
           onClick={(e) => { e.stopPropagation(); onInfo(item); }}
           className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center z-10"
@@ -753,80 +751,73 @@ function DiscoverGridCard({
         </button>
       )}
 
-      <AnimatePresence>
-        {showReason && (
-          <m.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            className="absolute inset-0 bg-black/60 backdrop-blur-xl p-4 flex flex-col justify-between z-10 border-t border-white/20"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Close button */}
-            <button
-              onClick={(e) => { e.stopPropagation(); setShowReason(false); }}
-              className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/20 flex items-center justify-center z-20"
-              aria-label="Kapat"
-            >
-              <span className="material-symbols-outlined text-white text-[14px]">close</span>
-            </button>
-            <div>
-              <p className="font-sans text-[14px] font-bold text-white leading-tight line-clamp-2 mb-1">
-                {item.title}
-              </p>
-              <span className="font-sans text-[10px] text-white/70">{item.year}</span>
-              <p className="font-sans text-[10px] text-white/80 mt-3 leading-relaxed line-clamp-5">
-                {item.reason}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2 mt-auto pt-4 border-t border-white/10">
-              {onDetail && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDetail(item);
-                  }}
-                  className="w-full py-2 bg-white hover:bg-white/90 text-black rounded-xl text-[10px] uppercase tracking-wider font-bold shadow-lg transition-colors flex items-center justify-center gap-1.5"
-                >
-                  <span className="material-symbols-outlined text-[12px]">open_in_new</span>
-                  Detay Sayfası
-                </button>
-              )}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  sendTelemetry("clicked", item);
-                  addFromDiscover(item);
-                  setShowReason(false);
-                }}
-                className="w-full py-2 border border-white/40 hover:bg-white/10 text-white rounded-xl text-[10px] uppercase tracking-wider font-medium transition-colors"
-              >
-                Listeme Ekle
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  sendTelemetry("dismissed", item);
-                  removeFromDiscoverQueue(item.tmdbId);
-                }}
-                className="w-full py-1.5 text-white/60 hover:text-white text-[10px] uppercase tracking-wider transition-colors"
-              >
-                Gec
-              </button>
-            </div>
-          </m.div>
-        )}
-      </AnimatePresence>
-
-      {!showReason && (
-        <div className="absolute bottom-0 left-0 w-full p-4 flex flex-col justify-end">
-          <h3 className="font-sans text-[13px] font-bold text-white leading-tight line-clamp-2 shadow-sm">
-            {item.title}
-          </h3>
-          <p className="text-[10px] text-white/70 font-medium mt-0.5">{item.year}</p>
-        </div>
-      )}
+      <div className="absolute bottom-0 left-0 w-full p-4 flex flex-col justify-end">
+        <h3 className="font-sans text-[13px] font-bold text-white leading-tight line-clamp-2 shadow-sm">
+          {item.title}
+        </h3>
+        <p className="text-[10px] text-white/70 font-medium mt-0.5">{item.year}</p>
+      </div>
     </div>
+
+    {/* Detay paneli — portal'lı, scrollable bottom sheet (arşivle parite; "Geç" daima erişilir) */}
+    <CardActionSheet
+      open={open}
+      onClose={() => setOpen(false)}
+      title={item.title}
+      subtitle={item.year}
+      posterUrl={item.posterUrl}
+    >
+      <div className="flex flex-col gap-4">
+        {typeof item.compatibility === "number" && (
+          <div
+            className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5"
+            style={{ background: "var(--surface-raised)", border: "1px solid var(--border)" }}
+          >
+            <span className="font-sans text-[9px] tracking-[0.14em] uppercase text-text-tertiary">Sana Uygunluk</span>
+            <span className="font-sans text-2xl font-bold tabular-nums leading-none" style={{ color: compatibilityColor(item.compatibility) }}>
+              %{item.compatibility}
+            </span>
+          </div>
+        )}
+
+        {item.reason && (
+          <div className="rounded-xl px-4 py-3" style={{ background: "var(--surface-raised)" }}>
+            <p className="text-[9px] tracking-[0.15em] uppercase mb-1.5 text-text-tertiary">AI Analizi</p>
+            <p className="text-[12px] leading-relaxed text-text-primary">{item.reason}</p>
+          </div>
+        )}
+
+        {/* DNA — cache'ten ya da on-demand analiz (kütüphaneye eklemeden) */}
+        <DiscoverDnaSection scope="series" tmdbId={item.tmdbId} title={item.title} year={item.year} overview={item.overview} />
+
+        <div className="flex flex-col gap-2">
+          {onDetail && (
+            <button
+              onClick={() => { onDetail(item); setOpen(false); }}
+              className="w-full py-2.5 rounded-xl text-[11px] uppercase tracking-wider font-semibold flex items-center justify-center gap-2"
+              style={{ background: "var(--text-primary)", color: "var(--bg)" }}
+            >
+              <span className="material-symbols-outlined text-[15px]">open_in_new</span>
+              Detay Sayfası
+            </button>
+          )}
+          <button
+            onClick={() => { sendTelemetry("clicked", item); addFromDiscover(item); setOpen(false); }}
+            className="w-full py-2.5 border border-border rounded-xl text-[11px] uppercase tracking-wider font-medium text-text-primary hover:bg-surface-raised transition-colors flex items-center justify-center gap-2"
+          >
+            <span className="material-symbols-outlined text-[15px]">add</span>
+            Listeme Ekle
+          </button>
+          <button
+            onClick={() => { sendTelemetry("dismissed", item); removeFromDiscoverQueue(item.tmdbId); setOpen(false); }}
+            className="w-full py-2 text-text-tertiary hover:text-text-secondary text-[11px] uppercase tracking-wider transition-colors"
+          >
+            Geç
+          </button>
+        </div>
+      </div>
+    </CardActionSheet>
+    </>
   );
 }
 
@@ -1176,6 +1167,9 @@ function DiscoverTab({ onDetail }: { onDetail?: (item: { tmdbId: number }) => vo
               stagger={0.08}
               scaleOnHover={false}
               colorShiftOnHover={false}
+              columnsQueries={['(min-width: 1280px)', '(min-width: 900px)', '(min-width: 600px)']}
+              columnsValues={[4, 3, 2]}
+              columnsDefault={1}
               renderItem={(mItem) => (
                 <DiscoverGridCard
                   item={mItem.originalItem as DiscoverSeriesItem}
@@ -1282,7 +1276,7 @@ function DiscoverTab({ onDetail }: { onDetail?: (item: { tmdbId: number }) => vo
 
 // ─── Ana bileşen ──────────────────────────────────────────────────────────────
 export default function CuratorSeriessView() {
-  const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "listed" | "keywords" | "ai">("archive");
+  const [activeTab, setActiveTab] = useState<"archive" | "discover" | "watched" | "listed" | "keywords" | "ai" | "listeler">("archive");
   const [showImportModal, setShowImportModal] = useState(false);
   const router = useRouter();
   const { seriesLibrary } = useSeriesStore();
@@ -1333,19 +1327,33 @@ export default function CuratorSeriessView() {
             Anahtar Kelimeler
           </button>
         </div>
-        {/* Row 2: AI Önerisi */}
-        <button
-          onClick={() => setActiveTab("ai")}
-          className={`w-full py-2 rounded-xl text-[11px] font-sans font-medium transition-all duration-200 flex items-center justify-center gap-1.5 ${
-            activeTab === "ai"
-              ? "bg-text-primary text-white"
-              : "text-text-secondary hover:text-text-primary"
-          }`}
-          style={activeTab === "ai" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.12)" } : {}}
-        >
-          <span className="material-symbols-outlined text-[13px]">auto_awesome</span>
-          AI Önerisi
-        </button>
+        {/* Row 2: AI Önerisi + Listeler */}
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setActiveTab("ai")}
+            className={`flex-1 py-2 rounded-xl text-[11px] font-sans font-medium transition-all duration-200 flex items-center justify-center gap-1.5 ${
+              activeTab === "ai"
+                ? "bg-text-primary text-white"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+            style={activeTab === "ai" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.12)" } : {}}
+          >
+            <span className="material-symbols-outlined text-[13px]">auto_awesome</span>
+            AI Önerisi
+          </button>
+          <button
+            onClick={() => setActiveTab("listeler")}
+            className={`flex-1 py-2 rounded-xl text-[11px] font-sans font-medium transition-all duration-200 flex items-center justify-center gap-1.5 ${
+              activeTab === "listeler"
+                ? "bg-white text-text-primary"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+            style={activeTab === "listeler" ? { boxShadow: "0 1px 4px oklch(0% 0 0 / 0.08)" } : {}}
+          >
+            <span className="material-symbols-outlined text-[13px]">format_list_bulleted</span>
+            Listeler
+          </button>
+        </div>
       </div>
 
       {/* Tab content */}
@@ -1409,6 +1417,16 @@ export default function CuratorSeriessView() {
             transition={{ duration: 0.2 }}
           >
             <AIDirectTab scope="series" onDetail={handleOpenDetail} />
+          </m.div>
+        ) : activeTab === "listeler" ? (
+          <m.div
+            key="listeler"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <CuratedListsView scope="series" />
           </m.div>
         ) : (
           <m.div

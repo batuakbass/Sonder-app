@@ -86,6 +86,11 @@ export interface MasonryGalleryProps {
   className?: string;
   itemClassName?: string;
   renderItem?: (item: MasonryItem) => React.ReactNode;
+  /** Responsive kolon konfigürasyonu — varsayılanlar geriye uyumlu. Keşfet telefonda
+   *  tek kolon (büyük, alt alta) için bunları override eder. */
+  columnsQueries?: string[];
+  columnsValues?: number[];
+  columnsDefault?: number;
 }
 
 export const MasonryGallery: React.FC<MasonryGalleryProps> = ({
@@ -100,13 +105,12 @@ export const MasonryGallery: React.FC<MasonryGalleryProps> = ({
   colorShiftOnHover = false,
   className,
   itemClassName,
-  renderItem
+  renderItem,
+  columnsQueries = ['(min-width: 1500px)', '(min-width: 1000px)', '(min-width: 600px)', '(min-width: 400px)'],
+  columnsValues = [5, 4, 3, 2],
+  columnsDefault = 1,
 }) => {
-  const columns = useMedia(
-    ['(min-width: 1500px)', '(min-width: 1000px)', '(min-width: 600px)', '(min-width: 400px)'],
-    [5, 4, 3, 2],
-    1
-  );
+  const columns = useMedia(columnsQueries, columnsValues, columnsDefault);
 
   const [containerRef, { width }] = useMeasure<HTMLDivElement>();
   const [imagesReady, setImagesReady] = useState(false);

@@ -8,16 +8,23 @@
  *   güçlü eşleşme → %75-95, orta → %45-70, zayıf → <%40.
  *
  * Saf fonksiyon; ranking'e dokunmaz, yalnız gösterim için türetilir.
+ *
+ * 2026-06 kalibrasyon: ham hibrit skorlar tipik olarak 0.12-0.45 bandında kalıyor;
+ * eski çapalarla bu ~%40 gibi moral bozucu sayılar üretiyordu. Keşfet zaten
+ * profil kapılarını geçmiş (önerilmeye değer) öğeleri gösterdiğinden, düşük-orta
+ * bandı yukarı çektik — sıralamayı bozmadan (monoton): önerilenler artık ~%55-80,
+ * güçlü eşleşmeler %85+ okunuyor.
  */
 
 // Ham skor → gösterim yüzdesi çapa noktaları (parça-doğrusal, monoton).
 const ANCHORS: Array<[raw: number, pct: number]> = [
-  [0.0, 15],
-  [0.15, 45],
-  [0.3, 65],
-  [0.45, 80],
+  [0.0, 25],
+  [0.1, 50],
+  [0.2, 62],
+  [0.3, 72],
+  [0.45, 82],
   [0.6, 90],
-  [0.8, 97],
+  [0.8, 96],
   [1.0, 100],
 ];
 

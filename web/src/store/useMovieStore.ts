@@ -44,6 +44,8 @@ export interface MovieItem {
   customLists?: string[];
   /** T0: TMDB genre ID'leri — genre affinity ve negative profile için */
   genres?: number[];
+  /** Gerçek IMDb puanı (backfill-external-ratings ile doldurulur) — arşiv IMDb sıralaması. */
+  imdbRating?: number | null;
 }
 
 export interface DiscoverMovieItem {
@@ -55,6 +57,23 @@ export interface DiscoverMovieItem {
   reason: string;
   /** Wave 17: recommendation source arm (for telemetry/bandit) */
   source?: string;
+  /** Skor bileşen dökümü — series ile parite (RecommendationReasonModal'ı doldurur). */
+  scoreBreakdown?: {
+    embedding: number;
+    person: number;
+    crossDomain: number;
+    cf: number;
+    external: number;
+    ai: number;
+    novelty: number;
+    qualityMultiplier: number;
+    /** W19: Dönem uyum skoru (0-1). Opsiyonel. */
+    decadeMatch?: number;
+    /** W19: Platform uyum skoru (0 veya 1). Opsiyonel. */
+    streamingMatch?: number;
+    /** Faz 2: favori centroid katkısı. */
+    favoritesMatch?: number;
+  };
   /** Faz 2: kullanıcı-dostu uygunluk yüzdesi (0-100). */
   compatibility?: number;
   /** Faz 2: "neden" rozeti için ham sinyaller (0-1). */
@@ -198,6 +217,8 @@ function rowToMovie(row: Record<string, unknown>): MovieItem {
     userReview: userMeta?.userReview as string | undefined,
     userTags: userMeta?.userTags as string[] | undefined,
     customLists: userMeta?.customLists as string[] | undefined,
+    genres: Array.isArray(row.genres) ? (row.genres as number[]) : undefined,
+    imdbRating: row.imdb_rating != null ? Number(row.imdb_rating) : null,
   };
 }
 

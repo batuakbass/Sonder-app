@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth";
 import { buildUserTasteProfile } from "@/lib/recommender/userTasteProfile";
 import type { UserTasteProfile } from "@/lib/recommender/userTasteProfile";
 import type { MovieDNA } from "@/store/useMovieStore";
+import { computeFavoritesCentroid, type FavoritesCentroid } from "@/lib/profile/favorites";
 
 export const maxDuration = 30;
 
@@ -20,21 +21,43 @@ function topCanonicalTags(
 // ── Default prompt builder ────────────────────────────────────────────────────
 function buildDefaultPrompt(
   profile: UserTasteProfile,
-  scope: "movies" | "series"
+  scope: "movies" | "series",
+  favCentroid: FavoritesCentroid | null
 ): string {
   const dna = profile.dna as MovieDNA | null;
   const isSeries = scope === "series";
   const contentLabel = isSeries ? "dizi" : "film";
   const contentLabelUpper = isSeries ? "DİZİLER" : "FİLMLER";
 
-  // Fallback if DNA is missing
-  const dnaBlock = dna
-    ? `KULLANICININ DNA PROFİLİ (0-10 ölçek, yüksek = daha baskın):
-- Tempo: ${dna.pacing}/10
-- Duygusal Pozitiflik: ${dna.mood}/10
-- Karmaşıklık: ${dna.complexity}/10
-- Görsellik: ${dna.visuality}/10${dna.dialogueDensity != null ? "\n- Diyalog Yoğunluğu: " + dna.dialogueDensity + "/10" : ""}${dna.narrativeLinearity != null ? "\n- Kronoloji: " + dna.narrativeLinearity + "/10 (yüksek = doğrusal, düşük = kırık/zıplamalı)" : ""}${dna.emotionalIntensity != null ? "\n- Duygusal Yoğunluk: " + dna.emotionalIntensity + "/10" : ""}${dna.realismLevel != null ? "\n- Gerçekçilik: " + dna.realismLevel + "/10" : ""}`
+  const r = (n: number) => Math.round(n * 10) / 10;
+  const renderAxes = (a: {
+    pacing: number; mood: number; complexity: number; visuality: number;
+    dialogueDensity?: number; narrativeLinearity?: number; emotionalIntensity?: number; realismLevel?: number;
+  }): string =>
+    [
+      `- Tempo: ${r(a.pacing)}/10`,
+      `- Duygusal Pozitiflik: ${r(a.mood)}/10`,
+      `- Karmaşıklık: ${r(a.complexity)}/10`,
+      `- Görsellik: ${r(a.visuality)}/10`,
+      a.dialogueDensity != null ? `- Diyalog Yoğunluğu: ${r(a.dialogueDensity)}/10` : null,
+      a.narrativeLinearity != null ? `- Kronoloji: ${r(a.narrativeLinearity)}/10 (yüksek = doğrusal, düşük = kırık/zıplamalı)` : null,
+      a.emotionalIntensity != null ? `- Duygusal Yoğunluk: ${r(a.emotionalIntensity)}/10` : null,
+      a.realismLevel != null ? `- Gerçekçilik: ${r(a.realismLevel)}/10` : null,
+    ].filter(Boolean).join("\n");
+
+  // Kişisel DNA: önce aggregate (user_profile_cache), yoksa 4-favori centroid fallback —
+  // böylece aggregate cache boş olsa bile prompt gerçek kişisel sinyal taşır.
+  const dnaSource = dna ?? (favCentroid?.centroid ?? null);
+  const dnaBlock = dnaSource
+    ? `KULLANICININ DNA PROFİLİ (0-10 ölçek, yüksek = daha baskın)${dna ? "" : " — 4 favori filmin ortalamasından"}:\n${renderAxes(dnaSource)}`
     : "KULLANICININ DNA PROFİLİ:\n(Henüz yeterli veri yok — genel atmosfer tercihlerine göre öner)";
+
+  const favBlock = favCentroid
+    ? `\n\nFAVORİ ÇAPASI (${favCentroid.sourceCount} favori) — en belirleyici eksenler: ${favCentroid.definingAxes
+        .slice(0, 4)
+        .map((d) => `${d.label} ${r(d.value)}`)
+        .join(", ")}. Önerilerin bu çapaya yakın dursun.`
+    : "";
 
   const topTags = topCanonicalTags(profile, 15);
   const tagsBlock =
@@ -69,7 +92,7 @@ function buildDefaultPrompt(
 
   return `Sen kıdemli bir sinema/dizi küratörüsün. Aşağıdaki kullanıcının zevk profiline göre 15 ${contentLabel} öner.
 
-${dnaBlock}
+${dnaBlock}${favBlock}
 
 SEVDİĞİ KANONİK TEMALAR (frekans sıralı):
 ${tagsBlock}
@@ -110,7 +133,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Profil yüklenemedi." }, { status: 503 });
   }
 
-  const prompt = buildDefaultPrompt(profile, scope);
+  const favCentroid = await computeFavoritesCentroid(user.id, scope).catch(() => null);
+  const prompt = buildDefaultPrompt(profile, scope, favCentroid);
 
   const topTags = topCanonicalTags(profile, 8);
   const topPersons = [

@@ -16,6 +16,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import FlushDnaCacheButton from "./FlushDnaCacheButton";
 import AdminActionButtons from "./AdminActionButtons";
+import DataSyncButtons from "./DataSyncButtons";
 
 // ─── Auth & admin guard ────────────────────────────────────────────────────────
 
@@ -561,6 +562,16 @@ export default async function AdminPage() {
             headers={["Kullanıcı", "Hesap Geçmişi", "Kütüphane (DNA)", "DNA Kapsamı", "İşlemler"]}
             rows={userRows}
           />
+        </SectionCard>
+
+        {/* Veri Senkronu — Küratör listeleri + IMDb puanları (global) */}
+        <SectionCard title="Veri Senkronu — Küratör Listeleri (MDBList) + IMDb Puanları">
+          <p className="text-xs text-zinc-400 mb-4 leading-relaxed">
+            Küratör/tema listelerini MDBList&apos;ten çekip &quot;Listeler&quot; sekmesini doldurur. IMDb butonları
+            kütüphanedeki film/dizilere gerçek IMDb puanlarını işler (arşiv &quot;IMDb&apos;ye göre&quot; sıralaması için).
+            İşlem tamamlanana kadar sekmeyi kapatmayın.
+          </p>
+          <DataSyncButtons />
         </SectionCard>
 
         {/* Canlı İş Takip Logları */}

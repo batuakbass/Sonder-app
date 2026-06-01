@@ -44,6 +44,8 @@ export interface SeriesItem {
   customLists?: string[];
   /** T0: TMDB genre ID'leri — genre affinity ve negative profile için */
   genres?: number[];
+  /** Gerçek IMDb puanı (backfill-external-ratings ile doldurulur) — arşiv IMDb sıralaması. */
+  imdbRating?: number | null;
 }
 
 export interface DiscoverSeriesItem {
@@ -209,6 +211,8 @@ function rowToSeries(row: Record<string, unknown>): SeriesItem {
     userReview: userMeta?.userReview as string | undefined,
     userTags: userMeta?.userTags as string[] | undefined,
     customLists: userMeta?.customLists as string[] | undefined,
+    genres: Array.isArray(row.genres) ? (row.genres as number[]) : undefined,
+    imdbRating: row.imdb_rating != null ? Number(row.imdb_rating) : null,
   };
 }
 
