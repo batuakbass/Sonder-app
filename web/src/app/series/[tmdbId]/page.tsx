@@ -16,6 +16,7 @@ import Link from "next/link";
 import DnaCompatibilityCard from "@/components/DnaCompatibilityCard";
 import LibraryAddButton from "@/components/LibraryAddButton";
 import BackButton from "@/components/BackButton";
+import MdbInsightsCard from "@/components/MdbInsightsCard";
 
 const TMDB_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
@@ -386,6 +387,11 @@ export default async function SeriesDetailPage({ params }: PageProps) {
             </div>
           </div>
         )}
+
+        {/* MDBList: Çoklu-platform puanlar + dahil olduğu listeler */}
+        <div className="mt-8">
+          <MdbInsightsCard tmdbId={tmdbId} scope="series" />
+        </div>
 
         {/* DNA Uyumu */}
         <div className="mt-8">
