@@ -15,6 +15,8 @@ export interface LibItemLike {
   genres?: number[];
   /** Gerçek IMDb puanı (backfill sonrası dolu). */
   imdbRating?: number | null;
+  /** MDBList birleşik puanı 0-100 (backfill sonrası dolu). */
+  mdblistScore?: number | null;
 }
 
 /**
@@ -62,6 +64,7 @@ export default function SortableLibraryGrid<T extends LibItemLike>({
         rating: it.rating,
         year: it.year,
         imdbRating: it.imdbRating ?? null,
+        mdbScore: it.mdblistScore ?? null,
         dnaScore: c?.total ?? null,
         favScore: c?.fav ?? null,
       };

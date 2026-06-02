@@ -15,8 +15,11 @@ interface Item {
   posterUrl: string;
   year?: string;
   releaseDate: string;
+  popularity?: number;
   mediaType?: string; // "movie" | "series" (me listesinde dolu)
 }
+
+type SortMode = "date" | "popular";
 
 function fmtDate(d: string): string {
   if (!d) return "";
@@ -40,8 +43,17 @@ function daysUntil(d: string): number | null {
 export default function TakvimPage() {
   const router = useRouter();
   const [scope, setScope] = useState<"movies" | "series">("movies");
+  const [sortMode, setSortMode] = useState<SortMode>("date");
   const [upcoming, setUpcoming] = useState<Item[] | null>(null);
   const [mine, setMine] = useState<Item[]>([]);
+
+  const shownUpcoming = upcoming
+    ? [...upcoming].sort((a, b) =>
+        sortMode === "date"
+          ? a.releaseDate.localeCompare(b.releaseDate)
+          : (b.popularity ?? 0) - (a.popularity ?? 0),
+      )
+    : null;
   const mediaType = scope === "movies" ? "movie" : "series";
 
   const mineKeys = new Set(mine.map((m) => `${m.mediaType}:${m.tmdbId}`));
@@ -168,37 +180,48 @@ export default function TakvimPage() {
 
         {/* Yaklaşanlar */}
         <section>
-          <div className="flex items-center justify-between border-b border-border pb-2 mb-4">
+          <div className="flex items-center justify-between border-b border-border pb-2 mb-4 gap-3 flex-wrap">
             <h2 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary">Yaklaşanlar</h2>
-            <div className="flex items-center gap-1 p-0.5 bg-surface-raised rounded-lg">
-              {(["movies", "series"] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => {
-                    if (s !== scope) setUpcoming(null);
-                    setScope(s);
-                  }}
-                  className={`px-3 py-1 rounded-md text-[11px] font-medium transition-colors ${
-                    scope === s ? "bg-white text-text-primary shadow-sm" : "text-text-secondary"
-                  }`}
-                >
-                  {s === "movies" ? "Filmler" : "Diziler"}
-                </button>
-              ))}
+            <div className="flex items-center gap-2">
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                className="bg-white border border-border text-text-primary text-[11px] rounded-lg px-2 py-1"
+                aria-label="Sıralama"
+              >
+                <option value="date">Çıkış tarihine göre</option>
+                <option value="popular">En çok merak edilen</option>
+              </select>
+              <div className="flex items-center gap-1 p-0.5 bg-surface-raised rounded-lg">
+                {(["movies", "series"] as const).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => {
+                      if (s !== scope) setUpcoming(null);
+                      setScope(s);
+                    }}
+                    className={`px-3 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                      scope === s ? "bg-white text-text-primary shadow-sm" : "text-text-secondary"
+                    }`}
+                  >
+                    {s === "movies" ? "Filmler" : "Diziler"}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {upcoming === null ? (
+          {shownUpcoming === null ? (
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
               {Array.from({ length: 12 }).map((_, i) => (
                 <div key={i} className="aspect-[2/3] rounded-xl bg-surface-raised animate-pulse" />
               ))}
             </div>
-          ) : upcoming.length === 0 ? (
+          ) : shownUpcoming.length === 0 ? (
             <p className="text-text-tertiary text-sm py-10">Yaklaşan içerik bulunamadı.</p>
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
-              {upcoming.map((it) => {
+              {shownUpcoming.map((it) => {
                 const added = mineKeys.has(`${mediaType}:${it.tmdbId}`);
                 const du = daysUntil(it.releaseDate);
                 return (

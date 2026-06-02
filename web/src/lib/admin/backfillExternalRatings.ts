@@ -12,6 +12,7 @@
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getOmdbBySearch } from "@/lib/external/omdb";
+import { getMdbMediaInfo } from "@/lib/external/mdblist";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 
@@ -186,13 +187,15 @@ export async function runBackfillBatch(
     lastTmdbId = String(tmdbId);
 
     try {
-      const [tmdbDetail, omdbDetail] = await Promise.allSettled([
+      const [tmdbDetail, omdbDetail, mdbDetail] = await Promise.allSettled([
         fetchTmdbDetail(tmdbId, scope, tmdbKey),
         getOmdbBySearch(title, year),
+        getMdbMediaInfo("tmdb", scope === "movies" ? "movie" : "show", tmdbId),
       ]);
 
       const tmdbData = tmdbDetail.status === "fulfilled" ? tmdbDetail.value : null;
       const omdbData = omdbDetail.status === "fulfilled" ? omdbDetail.value : null;
+      const mdbData = mdbDetail.status === "fulfilled" ? mdbDetail.value : null;
 
       if (tmdbDetail.status === "rejected") {
         tmdbFailCount++;
@@ -209,6 +212,8 @@ export async function runBackfillBatch(
       }
       if (omdbData?.imdbRating != null) update.imdb_rating = omdbData.imdbRating;
       if (scope === "movies" && omdbData?.metascore != null) update.metascore = omdbData.metascore;
+      // MDBList birleşik puanı (0-100) — arşiv "MDBList puanı" sıralaması için.
+      if (mdbData?.score != null) update.mdblist_score = mdbData.score;
 
       if (Object.keys(update).length > 0) {
         const { error: upsertError } = await sb

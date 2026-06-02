@@ -46,6 +46,8 @@ export interface SeriesItem {
   genres?: number[];
   /** Gerçek IMDb puanı (backfill-external-ratings ile doldurulur) — arşiv IMDb sıralaması. */
   imdbRating?: number | null;
+  /** MDBList birleşik puanı 0-100 (backfill ile doldurulur) — arşiv MDBList sıralaması. */
+  mdblistScore?: number | null;
 }
 
 export interface DiscoverSeriesItem {
@@ -213,6 +215,7 @@ function rowToSeries(row: Record<string, unknown>): SeriesItem {
     customLists: userMeta?.customLists as string[] | undefined,
     genres: Array.isArray(row.genres) ? (row.genres as number[]) : undefined,
     imdbRating: row.imdb_rating != null ? Number(row.imdb_rating) : null,
+    mdblistScore: row.mdblist_score != null ? Number(row.mdblist_score) : null,
   };
 }
 

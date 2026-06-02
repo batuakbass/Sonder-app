@@ -2,12 +2,13 @@
 
 import { genreName } from "@/lib/util/genreMap";
 
-export type LibSortKey = "rating" | "year-new" | "year-old" | "imdb" | "dna" | "fav";
+export type LibSortKey = "rating" | "year-new" | "year-old" | "imdb" | "mdb" | "dna" | "fav";
 
 export interface LibSortMeta {
   rating?: number;
   year?: string;
   imdbRating?: number | null;
+  mdbScore?: number | null;
   dnaScore?: number | null;
   favScore?: number | null;
 }
@@ -36,6 +37,7 @@ export function applyLibrarySort<T>(
       case "year-new": d = num(parseInt(b.m.year ?? "", 10), -1) - num(parseInt(a.m.year ?? "", 10), -1); break;
       case "year-old": d = num(parseInt(a.m.year ?? "", 10), 9999) - num(parseInt(b.m.year ?? "", 10), 9999); break;
       case "imdb": d = num(b.m.imdbRating, -1) - num(a.m.imdbRating, -1); break;
+      case "mdb": d = num(b.m.mdbScore, -1) - num(a.m.mdbScore, -1); break;
       case "dna": d = num(b.m.dnaScore, -1) - num(a.m.dnaScore, -1); break;
       case "fav": d = num(b.m.favScore, -1) - num(a.m.favScore, -1); break;
     }
@@ -79,6 +81,7 @@ export default function LibrarySortFilter({
           <option value="dna">DNA uyumuma göre</option>
           {hasFav && <option value="fav">Favori uyumuma göre</option>}
           <option value="imdb">IMDb puanına göre</option>
+          <option value="mdb">MDBList puanına göre</option>
           <option value="year-new">Yeniden eskiye</option>
           <option value="year-old">Eskiden yeniye</option>
         </select>
