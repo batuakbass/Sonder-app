@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 /**
  * Detay sayfası — MDBList içgörüleri:
- *  - "Puanlar": çoklu-platform puanlar (IMDb/RT/Letterboxd/Metacritic/Trakt...).
- *  - "Bu film şu listelerde": eserin dahil olduğu küratör listeleri (ters indeks).
+ *  - "MDBList Puanı": çoklu-platformu birleştiren tek skor (0-100).
+ *  - "Puanlar": IMDb/RT/Letterboxd/Metacritic/Trakt... ayrı ayrı.
+ *  - "Nerede izlenir": yayın platformları.
+ *  - "Bu film şu listelerde": eserin dahil olduğu küratör listeleri (tıklanınca liste sayfası).
  * Hiç veri yoksa bölüm render edilmez.
  */
 
@@ -16,6 +19,8 @@ interface Rating {
   votes: number | null;
 }
 interface MediaInfo {
+  score: number | null;
+  scoreAverage: number | null;
   ratings: Rating[];
   streams: string[];
 }
@@ -37,6 +42,12 @@ const RATING_META: Record<string, { label: string; fmt: (v: number) => string }>
   rogerebert: { label: "Roger Ebert", fmt: (v) => `${v.toFixed(1)}/4` },
 };
 const ORDER = ["imdb", "tomatoes", "popcorn", "metacritic", "letterboxd", "trakt", "tmdb", "rogerebert"];
+
+function scoreColor(s: number): string {
+  if (s >= 70) return "var(--accent-green)";
+  if (s >= 50) return "var(--accent-orange)";
+  return "var(--accent-blue)";
+}
 
 export default function MdbInsightsCard({ tmdbId, scope }: { tmdbId: number; scope: "movies" | "series" }) {
   const [info, setInfo] = useState<MediaInfo | null | undefined>(undefined);
@@ -68,24 +79,37 @@ export default function MdbInsightsCard({ tmdbId, scope }: { tmdbId: number; sco
   const ratings = (info?.ratings ?? [])
     .filter((r) => r.value != null && RATING_META[r.source])
     .sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source));
+  const combined = info?.score ?? null;
+  const streams = info?.streams ?? [];
 
-  // Yükleniyor
   if (info === undefined && lists === undefined) {
     return <div className="h-2 w-32 rounded bg-surface-raised animate-pulse" />;
   }
-  // Hiç veri yok → bölümü gizle
-  if (ratings.length === 0 && (!lists || lists.length === 0)) return null;
+  if (combined == null && ratings.length === 0 && (!lists || lists.length === 0)) return null;
 
   return (
     <div className="space-y-5">
-      {ratings.length > 0 && (
+      {(combined != null || ratings.length > 0) && (
         <div>
           <h3 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">Puanlar</h3>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-stretch gap-2">
+            {/* MDBList birleşik puanı — öne çıkan */}
+            {combined != null && (
+              <div
+                className="flex flex-col justify-center rounded-xl px-4 py-2 border"
+                style={{ borderColor: scoreColor(combined), background: "var(--surface)" }}
+                title="MDBList'in tüm platform puanlarını birleştirdiği tek skor"
+              >
+                <span className="text-[9px] tracking-widest uppercase text-text-tertiary">MDBList Puanı</span>
+                <span className="text-2xl font-bold tabular-nums leading-none" style={{ color: scoreColor(combined) }}>
+                  %{combined}
+                </span>
+              </div>
+            )}
             {ratings.map((r) => (
               <div
                 key={r.source}
-                className="flex items-baseline gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5"
+                className="flex flex-col justify-center rounded-lg border border-border bg-surface px-3 py-1.5"
                 title={r.votes ? `${r.votes.toLocaleString("tr-TR")} oy` : undefined}
               >
                 <span className="text-[10px] text-text-tertiary">{RATING_META[r.source].label}</span>
@@ -98,6 +122,19 @@ export default function MdbInsightsCard({ tmdbId, scope }: { tmdbId: number; sco
         </div>
       )}
 
+      {streams.length > 0 && (
+        <div>
+          <h3 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">Nerede İzlenir</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {streams.slice(0, 10).map((s) => (
+              <span key={s} className="rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-text-secondary">
+                {s}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {lists && lists.length > 0 && (
         <div>
           <h3 className="text-xs font-semibold tracking-widest uppercase text-text-tertiary mb-3">
@@ -105,13 +142,14 @@ export default function MdbInsightsCard({ tmdbId, scope }: { tmdbId: number; sco
           </h3>
           <div className="flex flex-wrap gap-1.5">
             {lists.map((l) => (
-              <span
+              <Link
                 key={l.id}
-                className="rounded-full border border-border bg-surface-raised px-2.5 py-1 text-[11px] text-text-secondary"
+                href={`/listeler/${l.id}`}
+                className="rounded-full border border-border bg-surface-raised px-2.5 py-1 text-[11px] text-text-secondary hover:text-text-primary hover:border-text-tertiary transition-colors"
                 title={l.curator ? `@${l.curator}` : undefined}
               >
                 {l.title}
-              </span>
+              </Link>
             ))}
           </div>
         </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 /**
  * "Listeler" — küratör/tema listeleri (MDBList vb. insan seçkisi). Keşfet algoritmasından
@@ -97,6 +98,12 @@ export default function CuratedListsView({ scope }: { scope: "movies" | "series"
                 {list.likes > 0 ? ` · ♥ ${list.likes}` : ""}
               </p>
             </div>
+            <Link
+              href={`/listeler/${list.id}`}
+              className="shrink-0 flex items-center gap-0.5 text-[10px] font-sans text-text-secondary hover:text-text-primary transition-colors"
+            >
+              Tümü <span className="material-symbols-outlined text-[13px]">arrow_forward_ios</span>
+            </Link>
           </div>
 
           <div className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 [&::-webkit-scrollbar]:hidden">

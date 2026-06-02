@@ -18,7 +18,7 @@ export default function DataSyncButtons() {
       const res = await fetch("/api/admin/sync-curated-lists", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ maxLists: 16, itemsPerList: 30 }),
+        body: JSON.stringify({ maxLists: 50, itemsPerList: 100 }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Senkron başarısız.");

@@ -57,8 +57,8 @@ export async function syncCuratedListsFromMdb(
     return result;
   }
 
-  const maxLists = opts.maxLists ?? 40;
-  const itemsPerList = opts.itemsPerList ?? 40;
+  const maxLists = opts.maxLists ?? 50;
+  const itemsPerList = opts.itemsPerList ?? 100;
 
   // 1) Aday listeleri topla: tema aramaları + (platform olmayan) top listeler.
   const candidates = new Map<number, MdbListInfo>();

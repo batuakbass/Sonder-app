@@ -39,7 +39,8 @@ export async function GET(req: NextRequest) {
     .from("curated_list_items")
     .select("list_id, tmdb_id, title, poster_url, year, position")
     .in("list_id", ids)
-    .order("position", { ascending: true });
+    .order("position", { ascending: true })
+    .limit(6000);
 
   const byList = new Map<string, CuratedItemRow[]>();
   for (const it of (itemRows ?? []) as CuratedItemRow[]) {
@@ -56,7 +57,8 @@ export async function GET(req: NextRequest) {
     curator: (l.curator as string | null) ?? null,
     itemCount: (l.item_count as number) ?? 0,
     likes: (l.likes as number) ?? 0,
-    items: (byList.get(l.id as string) ?? []).map((it) => ({
+    // Genel bakış için liste başına ilk 20 öğe — tamamı /listeler/[id] sayfasında.
+    items: (byList.get(l.id as string) ?? []).slice(0, 20).map((it) => ({
       tmdbId: it.tmdb_id,
       title: it.title ?? "",
       posterUrl: it.poster_url ?? "",

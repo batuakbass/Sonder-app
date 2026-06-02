@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { syncCuratedListsFromMdb } from "@/lib/curated/syncCuratedLists";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   const user = await requireAuth(req);
