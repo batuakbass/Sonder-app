@@ -22,10 +22,14 @@ export default function DataSyncButtons() {
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Senkron başarısız.");
-      const warn = Array.isArray(d.errors) && d.errors.length ? ` · ${d.errors.length} uyarı` : "";
+      const lists = d.listsUpserted ?? 0;
+      const items = d.itemsUpserted ?? 0;
+      // Gerçek hata metnini göster (tanı için) — sadece sayı değil.
+      const warn =
+        Array.isArray(d.errors) && d.errors.length ? ` — Hata: ${d.errors.join(" | ")}` : "";
       setStatus({
-        type: "success",
-        message: `Listeler güncellendi: ${d.listsUpserted ?? 0} liste · ${d.itemsUpserted ?? 0} yapım${warn}.`,
+        type: lists > 0 ? "success" : "error",
+        message: `Listeler: ${lists} liste · ${items} yapım${warn}`,
       });
     } catch (e) {
       setStatus({ type: "error", message: e instanceof Error ? e.message : "Hata." });
