@@ -193,6 +193,17 @@ export default function TopNavBar() {
             </button>
           )}
 
+          {/* Takvim — yaklaşan içerikler */}
+          <Link
+            href="/takvim"
+            className="flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-surface-raised"
+            style={{ color: pathname.startsWith("/takvim") ? "var(--text-primary)" : "var(--text-secondary)" }}
+            aria-label="Takvim"
+            title="Yaklaşan içerikler / Takvim"
+          >
+            <span className="material-symbols-outlined text-[20px]">calendar_month</span>
+          </Link>
+
           {/* Tema */}
           <div className="hidden md:flex shrink-0">
             <ThemeSwitcher />
