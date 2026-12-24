@@ -31,7 +31,9 @@ Sondera, izlediğin, okuduğun ve dinlediğin her şeyi tek arşivde toplar. Her
 | **Müzik** | Spotify bağlantısı, çalma listesi yönetimi, metinden çalma listesi, 30 saniyelik önizleme |
 | **Kitaplar** | Google Books araması, kitap DNA'sı ve öneriler |
 | **Profil** | Zevk profili, 4 favori, en sevilen yönetmen ve oyuncular, "seni en çok şekillendiren filmler" |
-| **Listeler ve takvim** | MDBList kaynaklı tema listeleri, yaklaşan yapımlar ve geri sayım |
+| **Puanlar** | Film ve dizi detayında IMDb, Rotten Tomatoes, Metacritic, Letterboxd, Trakt ve Roger Ebert puanları bir arada (MDBList üzerinden). Arşiv MDBList puanına göre sıralanabilir |
+| **Takvim** | Yaklaşan film ve diziler, tarihe veya popülerliğe göre sıralama, "kaç gün kaldı" bilgisi. İstediğini kendi takvimine eklersin |
+| **Listeler** | MDBList'ten gelen tema listeleri |
 
 ## DNA nedir?
 
@@ -79,8 +81,24 @@ Bazı kararların gerekçesi [`docs/decisions.md`](docs/decisions.md) içinde.
 - **Veri:** Supabase (Postgres, Auth, pgvector)
 - **Yapay zekâ:** Google Gemini 2.5 Flash / Flash-Lite ve Gemini embedding
 - **Arka plan işleri:** Inngest
-- **Dış kaynaklar:** TMDB, OMDb, Trakt, MDBList, Spotify, Deezer, Last.fm, Discogs, ListenBrainz, Google Books
 - **ETL:** Python (`implicit` ile ALS)
+
+## Kullanılan API'ler
+
+| Alan | API | Ne için |
+|---|---|---|
+| Film ve dizi | [TMDB](https://www.themoviedb.org) | Yapım bilgileri, afişler, oyuncular, takvimdeki yaklaşan yapımlar |
+| | [MDBList](https://mdblist.com) | Rotten Tomatoes dahil farklı sitelerin puanları ve tema listeleri |
+| | [OMDb](https://www.omdbapi.com) | IMDb puanları |
+| | [Trakt](https://trakt.tv) | Trend ve benzer yapımlar |
+| | [Wikipedia](https://www.wikipedia.org) / Wikidata | Öneri penceresindeki kısa özetler |
+| Müzik | [Spotify](https://developer.spotify.com) | Hesap bağlantısı, dinleme verisi, çalma listeleri |
+| | [Deezer](https://developers.deezer.com) | Şarkı arama ve 30 saniyelik önizleme |
+| | [Last.fm](https://www.last.fm/api) | Benzer sanatçılar ve etiketler |
+| | [ListenBrainz](https://listenbrainz.org), [MusicBrainz](https://musicbrainz.org), [Discogs](https://www.discogs.com/developers) | Sanatçı ilişkileri ve ek öneri adayları |
+| | [AcousticBrainz](https://acousticbrainz.org) | Spotify ses özellikleri alınamazsa yedek kaynak |
+| Kitap | [Google Books](https://developers.google.com/books) | Kitap arama ve kapaklar |
+| Yapay zekâ | [Google Gemini](https://ai.google.dev) | DNA analizi, embedding ve öneri sıralama |
 
 ## Yerelde çalıştırma
 
@@ -154,4 +172,4 @@ docs/                   mimari kararlar ve ekran görüntüleri
 
 ## Teşekkür
 
-Film ve dizi verileri [TMDB](https://www.themoviedb.org)'den gelir. Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır. Ortak filtreleme verisi [MovieLens 25M](https://grouplens.org/datasets/movielens/25m/) veri setinden türetilmiştir.
+Film ve dizi verileri başta [TMDB](https://www.themoviedb.org) olmak üzere yukarıdaki kaynaklardan gelir. Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır. Ortak filtreleme verisi [MovieLens 25M](https://grouplens.org/datasets/movielens/25m/) veri setinden türetilmiştir.
