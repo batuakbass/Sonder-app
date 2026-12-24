@@ -11,7 +11,7 @@ export const maxDuration = 10;
 
 export async function POST(req: NextRequest) {
   const user = await requireAuth(req);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
 
   let body: {
     tmdbId?: number;
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const user = await requireAuth(req);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
 
   const url = new URL(req.url);
   const tmdbId = parseInt(url.searchParams.get("tmdbId") ?? "", 10);

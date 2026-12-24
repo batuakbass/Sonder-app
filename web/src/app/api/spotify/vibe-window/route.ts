@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 import { getSpotifyAccessToken } from "@/lib/spotify-auth";
 import { getSpotifyAudioFeatures, type SpotifyAudioFeatures } from "@/lib/external/spotify";
@@ -150,6 +151,10 @@ YORUM TALİMATI: Bu tag'leri vibe'ı somutlaştırmak için kullan. "chill" → 
 }
 
 export async function GET(req: NextRequest) {
+  // Spotify token'ı tek başına yetmez: rota Gemini kotası harcıyor.
+  const user = await requireAuth(req);
+  if (!user) return NextResponse.json({ error: "login_required" }, { status: 401 });
+
   const accessToken = await getSpotifyAccessToken(req);
   if (!accessToken) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
 

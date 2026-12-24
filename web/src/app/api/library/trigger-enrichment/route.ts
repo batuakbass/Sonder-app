@@ -20,7 +20,7 @@ const VALID_SCOPES = new Set(["movies", "series", "music"]);
 export async function POST(req: NextRequest) {
   const user = await requireAuth(req);
   if (!user) {
-    return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+    return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
   }
 
   let body: { scope?: string };

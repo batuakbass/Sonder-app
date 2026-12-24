@@ -25,7 +25,7 @@ function parseScope(value: unknown): FavoriteScope | null {
 
 export async function GET(request: NextRequest) {
   const user = await requireAuth(request);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
 
   const scope = parseScope(new URL(request.url).searchParams.get("scope"));
   if (!scope) return NextResponse.json({ error: "scope 'movies' veya 'series' olmalı." }, { status: 400 });
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
 
   let body: { scope?: unknown; tmdbIds?: unknown };
   try {

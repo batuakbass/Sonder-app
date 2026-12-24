@@ -1,10 +1,10 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 /**
  * Spotify gibi entegrasyonlar için: gerçek Supabase user'ı dön ya da null.
- * `requireAuth`'tan farklı olarak guest sentetik user üretmez.
+ * Supabase client'ı da döndürür; yalnızca user gerekiyorsa `requireAuth` kullan.
  *
  * `setCookie` parametresi callback route'larında token refresh sırasında
  * cookie güncellenebilsin diye verilir (response cookie writer).
@@ -40,42 +40,45 @@ export async function getSupabaseUser(
 }
 
 /**
- * API rotalarında Supabase session kontrolü.
- * SITE_PASSWORD middleware'i zaten tüm siteyi koruduğu için,
- * Supabase session yoksa bile geçiş izni verilir (guest user döner).
- * Supabase session varsa gerçek user'ı döndürür.
+ * API rotalarında zorunlu oturum kontrolü.
+ * Geçerli bir Supabase session'ı yoksa `null` döner; çağıran rota 401 vermelidir.
+ *
+ * SITE_PASSWORD middleware'i `/api/*` yollarını kapsamaz, bu yüzden burada
+ * misafir kullanıcıya izin verilmez: rotalar AI kotası harcıyor ve
+ * service-role ile veritabanına yazıyor.
  */
 export async function requireAuth(request: NextRequest): Promise<User | null> {
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll() {},
-      },
-    }
-  );
+  const { user } = await getSupabaseUser(request);
+  return user;
+}
 
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    // Supabase session varsa gerçek user'ı döndür
-    if (user) return user;
-  } catch {
-    // Supabase hatası — sessiz geç
+type AdminCheck =
+  | { user: User; response: null }
+  | { user: null; response: NextResponse };
+
+/**
+ * Oturum + ADMIN_EMAILS allowlist kontrolü.
+ * ADMIN_EMAILS tanımlı değilse herkes reddedilir (fail-closed).
+ */
+export async function requireAdmin(request: NextRequest): Promise<AdminCheck> {
+  const user = await requireAuth(request);
+  if (!user) {
+    return {
+      user: null,
+      response: NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 }),
+    };
   }
 
-  // Supabase session yok — SITE_PASSWORD middleware zaten koruyor,
-  // bu yüzden guest olarak geçiş izni ver (sahte user objesi)
-  return {
-    id: "guest-local",
-    aud: "authenticated",
-    role: "authenticated",
-    email: "guest@sondera.app",
-    created_at: new Date().toISOString(),
-    app_metadata: {},
-    user_metadata: {},
-  } as User;
+  const admins = (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!user.email || !admins.includes(user.email.toLowerCase())) {
+    return {
+      user: null,
+      response: NextResponse.json({ error: "Yetkisiz." }, { status: 403 }),
+    };
+  }
+  return { user, response: null };
 }

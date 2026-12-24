@@ -56,7 +56,7 @@ function audioFeaturesToDNA(f: {
 
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
   const apiKey = process.env.GEMINI_API_KEY;
 
   let body: { title: string; artist: string; album?: string; spotifyId?: string };

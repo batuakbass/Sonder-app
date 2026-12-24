@@ -15,7 +15,7 @@ import { triggerFullRefresh } from "@/lib/onboarding/triggerRefresh";
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
   if (!user) {
-    return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+    return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
   }
 
   // guest-local kullanıcı için gerçek embedding olmaz

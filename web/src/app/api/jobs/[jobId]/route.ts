@@ -5,7 +5,7 @@ import { getJobStatus } from "@/lib/jobs/track";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ jobId: string }> }) {
   const user = await requireAuth(req);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
 
   const { jobId } = await params;
   if (!jobId) return NextResponse.json({ error: "jobId eksik." }, { status: 400 });

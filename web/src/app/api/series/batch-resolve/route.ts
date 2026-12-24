@@ -1,4 +1,3 @@
-import { requireAuth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 
 export const maxDuration = 55;
@@ -9,8 +8,8 @@ function delay(ms: number) {
 }
 
 export async function POST(request: NextRequest) {
-  const user = await requireAuth(request);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  // Oturum istemez: girişsiz (yerel) arşivin içe aktarması da buradan geçer.
+  // Yalnızca TMDB araması yapar; AI kotası harcamaz, veritabanına yazmaz.
 
   const tmdbKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!tmdbKey) return NextResponse.json({ error: "TMDB API key bulunamadı." }, { status: 503 });

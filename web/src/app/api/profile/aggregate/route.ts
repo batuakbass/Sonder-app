@@ -26,9 +26,10 @@ const VALID_SCOPES: ProfileScope[] = ["movies", "series", "music", "cross-domain
 const CACHE_TTL_MS = 24 * 3600_000; // 24 hours
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  // 1. Auth — anonymous returns guest user (200+null not 401 per spec)
+  // 1. Auth
   const user = await requireAuth(request);
-  const userId = user?.id ?? "guest-local";
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
+  const userId = user.id;
 
   // 2. Parse scope from searchParams or body
   const url = new URL(request.url);

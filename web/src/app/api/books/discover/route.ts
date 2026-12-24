@@ -111,7 +111,7 @@ Tam olarak 20 öneri ver. Başka metin ekleme.`;
 
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
   const geminiKey = process.env.GEMINI_API_KEY;
   const booksApiKey = process.env.GOOGLE_BOOKS_API_KEY;
 

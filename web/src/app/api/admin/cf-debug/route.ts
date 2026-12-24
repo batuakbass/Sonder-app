@@ -11,13 +11,17 @@
  *   { source: "movielens-100k" | "embedding" | "none", neighbors: [{extId, score, source}], count }
  */
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/auth";
 import { getItemNeighbors } from "@/lib/recommender/cf";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
+  const admin = await requireAdmin(req);
+  if (admin.response) return admin.response;
+
   const { searchParams } = new URL(req.url);
   const rawScope = (searchParams.get("scope") ?? "movie").toLowerCase();
   // EmbeddingScope tipi singular: "movie" | "series" | "music"
