@@ -95,7 +95,8 @@ Bazı kararların gerekçesi [`docs/decisions.md`](docs/decisions.md) içinde.
 | Müzik | [Spotify](https://developer.spotify.com) | Hesap bağlantısı, dinleme verisi, çalma listeleri |
 | | [Deezer](https://developers.deezer.com) | Şarkı arama ve 30 saniyelik önizleme |
 | | [Last.fm](https://www.last.fm/api) | Benzer sanatçılar ve etiketler |
-| | [ListenBrainz](https://listenbrainz.org), [MusicBrainz](https://musicbrainz.org), [Discogs](https://www.discogs.com/developers) | Sanatçı ilişkileri ve ek öneri adayları |
+| | [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org) | Sanatçı ilişkileri ve ek öneri adayları |
+| | [Discogs](https://www.discogs.com/developers) | Yayınların tür ve stil bilgisi |
 | | [AcousticBrainz](https://acousticbrainz.org) | Spotify ses özellikleri alınamazsa yedek kaynak |
 | Kitap | [Google Books](https://developers.google.com/books) | Kitap arama ve kapaklar |
 | Yapay zekâ | [Google Gemini](https://ai.google.dev) | DNA analizi, embedding ve öneri sıralama |
