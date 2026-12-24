@@ -252,7 +252,7 @@ export default async function AdminPage() {
                 </p>
               ) : (
                 <p className="mt-1">
-                  Vercel projenizin Dashboard panelinde <strong>Environment Variables</strong> sekmesine gidin. <strong>ADMIN_EMAILS</strong> anahtarını oluşturup değer olarak kendi e-postanızı (örn: <code>batuhanakbas33@gmail.com</code>) girin. Kaydedip projenizi yeniden deploy edin.
+                  Vercel projenizin Dashboard panelinde <strong>Environment Variables</strong> sekmesine gidin. <strong>ADMIN_EMAILS</strong> anahtarını oluşturup değer olarak kendi e-postanızı (örn: <code>ornek@mail.com</code>) girin. Kaydedip projenizi yeniden deploy edin.
                 </p>
               )}
             </div>

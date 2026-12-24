@@ -2,7 +2,7 @@
 // User health diagnose — Supabase service role ile direkt sorgu.
 // Çalıştırma:
 //   cd web
-//   node scripts/diagnose-user.mjs batuhanakbas33@gmail.com
+//   node scripts/diagnose-user.mjs <email>
 //
 // Çıktı: kullanıcının discover sinyallerini neyin tıkadığını gösteren tablo.
 

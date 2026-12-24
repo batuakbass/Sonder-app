@@ -44,9 +44,11 @@ node_modules/
 .env*
 **/node_modules/*
 **/.env*
+!web/.env.example
 
-# Claude Code worktrees (geçici çalışma dizinleri)
-.claude/worktrees/
+# Yapay zeka asistanı dosyaları (yerel)
+.claude/
+agents/
 
 # Graphify tool output
 graphify-out/
@@ -64,3 +66,9 @@ etl/data/
 etl/__pycache__/
 etl/*.log
 etl/*.zip
+__pycache__/
+
+# next-pwa build çıktısı (her build'de yeniden üretilir)
+web/public/sw.js
+web/public/swe-worker-*.js
+web/public/workbox-*.js
