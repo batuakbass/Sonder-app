@@ -5,7 +5,7 @@ import { UNIVERSAL_TAGS } from "@/lib/recommender/universalTags";
 export async function GET(request: NextRequest) {
   const user = await requireAuth(request);
   if (!user) {
-    return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+    return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
   }
 
   try {

@@ -26,7 +26,8 @@ interface PersonalityCache {
 export async function POST(request: NextRequest): Promise<NextResponse> {
   // 1. Auth
   const user = await requireAuth(request);
-  const userId = user?.id ?? "guest-local";
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
+  const userId = user.id;
 
   // 2. Parse body
   let scope: PersonalityScope = "movies";

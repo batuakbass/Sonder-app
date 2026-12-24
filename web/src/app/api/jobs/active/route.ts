@@ -14,7 +14,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 export async function GET(req: NextRequest) {
   const user = await requireAuth(req);
   if (!user) {
-    return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+    return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
   }
 
   const kind = req.nextUrl.searchParams.get("kind") ?? "library-enrichment";

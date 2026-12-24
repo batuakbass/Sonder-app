@@ -117,7 +117,7 @@ Bu profile ÇOK YAKIN, kullanıcının HENÜZ İZLEMEDİĞİ 15 ${contentLabel} 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const user = await requireAuth(request);
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
   }
 
   const { searchParams } = new URL(request.url);

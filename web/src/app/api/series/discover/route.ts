@@ -205,7 +205,7 @@ async function enrichDerivedAsSeries(
 
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
 
   // FAZ 2.12: Per-user kota check
   const quota = await checkAndIncrementQuota(user.id);

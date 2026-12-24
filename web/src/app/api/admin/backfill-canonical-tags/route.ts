@@ -12,17 +12,15 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { inngest } from "@/lib/inngest/client";
 import { randomUUID } from "crypto";
 
 export const maxDuration = 10;
 
 export async function POST(request: NextRequest) {
-  const user = await requireAuth(request);
-  if (!user) {
-    return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
-  }
+  const admin = await requireAdmin(request);
+  if (admin.response) return admin.response;
 
   let body: {
     mediaType?: "movie" | "series" | "all";

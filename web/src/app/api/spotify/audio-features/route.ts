@@ -7,7 +7,7 @@ export const maxDuration = 30;
 
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
 
   const accessToken = await getSpotifyAccessToken(request);
   if (!accessToken) {

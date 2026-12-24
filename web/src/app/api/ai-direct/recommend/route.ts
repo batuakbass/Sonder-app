@@ -164,7 +164,7 @@ async function resolveRecommendations(
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const user = await requireAuth(request);
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
   }
 
   // Parse body

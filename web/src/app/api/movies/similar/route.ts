@@ -10,7 +10,7 @@ const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request);
   if (!user) {
-    return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
+    return NextResponse.json({ error: "Bu özellik için giriş yapmalısın." }, { status: 401 });
   }
 
   let body: { tmdbIds?: unknown[]; excludeTmdbIds?: unknown[]; limit?: unknown };

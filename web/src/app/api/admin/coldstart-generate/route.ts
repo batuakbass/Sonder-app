@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { callGemini, parseGeminiJSON } from "@/lib/gemini";
 import { addColdStartItem } from "@/lib/recommender/coldStart";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
@@ -50,17 +50,8 @@ Sadece JSON döndür:
 };
 
 export async function POST(req: NextRequest) {
-  const user = await requireAuth(req);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
-
-  // Sadece admin email'leri (env'den whitelist)
-  const adminEmails = (process.env.ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
-  if (adminEmails.length > 0) {
-    const userEmail = ((user as { email?: string }).email || "").toLowerCase();
-    if (!adminEmails.includes(userEmail)) {
-      return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
-    }
-  }
+  const admin = await requireAdmin(req);
+  if (admin.response) return admin.response;
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "GEMINI_API_KEY missing" }, { status: 503 });

@@ -165,7 +165,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const user = await requireAuth(request);
   if (!user) {
     return NextResponse.json(
-      { error: "Yetkilendirme gerekli." },
+      { error: "Bu özellik için giriş yapmalısın." },
       { status: 401 }
     );
   }

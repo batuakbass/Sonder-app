@@ -5,25 +5,14 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { syncCuratedListsFromMdb } from "@/lib/curated/syncCuratedLists";
 
 export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
-  const user = await requireAuth(req);
-  if (!user) return NextResponse.json({ error: "Yetkilendirme gerekli." }, { status: 401 });
-
-  const adminEmails = (process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  if (adminEmails.length > 0) {
-    const email = ((user as { email?: string }).email || "").toLowerCase();
-    if (!adminEmails.includes(email)) {
-      return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
-    }
-  }
+  const admin = await requireAdmin(req);
+  if (admin.response) return admin.response;
 
   let body: { maxLists?: number; itemsPerList?: number } = {};
   try {
