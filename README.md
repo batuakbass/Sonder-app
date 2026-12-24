@@ -10,6 +10,19 @@ Sondera, izlediğin, okuduğun ve dinlediğin her şeyi tek arşivde toplar. Her
 ![Supabase](https://img.shields.io/badge/Supabase-pgvector-3ecf8e?logo=supabase&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-2.5_Flash-4285f4?logo=googlegemini&logoColor=white)
 
+> **Durum:** Bu repo bir portfolyo projesidir. Aktif geliştirilmiyor ve yayında bir demosu yok. Kod, kendi API anahtarlarınla yerelde çalıştırılabilir.
+
+*Sondera is a personal culture curator for films, series, books and music. It builds an AI-generated "DNA" profile for each title and feeds it into a hybrid recommendation engine. Portfolio project, no longer in active development and with no live demo.*
+
+![Keşfet ekranı: uyum yüzdeleriyle film önerileri](docs/images/kesfet.png)
+
+<p>
+  <img src="docs/images/profil.png" alt="Profil ekranı: 8 boyutlu DNA özeti" width="74%">
+  <img src="docs/images/mobil-arsiv.png" alt="Mobil film arşivi" width="23%">
+</p>
+
+<sub>Görüntüler uygulamanın kendisinden, örnek verilerle alındı. Afişler yer tutucudur, uyum yüzdeleri ve profil değerleri temsilidir.</sub>
+
 ## Özellikler
 
 | Alan | Neler var |
@@ -50,6 +63,16 @@ Hibrit skor birden çok sinyalin ağırlıklı toplamıdır. En etkili olanlar:
 
 Ağırlıkların tamamı [`hybridScorer.ts`](web/src/lib/recommender/hybridScorer.ts), akışın kendisi [`discoverPipeline.ts`](web/src/lib/recommender/discoverPipeline.ts) içinde.
 
+## Teknik öne çıkanlar
+
+- **Hibrit öneri motoru:** İçerik benzerliği, kişi yakınlığı, ortak filtreleme ve dil modeli sıralaması tek skorda birleşir. Skorun bileşenleri kullanıcıya "Neden bu?" olarak açıklanır.
+- **Yapay zekâ maliyet kontrolü:** Muhakeme isteyen işler Flash'a, basit işler daha ucuz Flash-Lite'a gider. DNA sonuçları önbelleğe alınır, kullanıcı başına günlük kota vardır.
+- **Dayanıklılık:** Dış API çağrılarında devre kesici (circuit breaker) ve hız sınırlama kullanılır.
+- **Arka plan işleri:** Toplu DNA analizi gibi uzun işler Inngest kuyruğunda çalışır.
+- **Ortak filtreleme ETL'i:** MovieLens 25M üzerinde ALS ile film komşulukları çıkarılıp Postgres'e yazılır.
+
+Bazı kararların gerekçesi [`docs/decisions.md`](docs/decisions.md) içinde.
+
 ## Teknolojiler
 
 - **Arayüz:** Next.js 16 (App Router), React 19, Tailwind CSS 4, Framer Motion, Zustand
@@ -59,7 +82,9 @@ Ağırlıkların tamamı [`hybridScorer.ts`](web/src/lib/recommender/hybridScore
 - **Dış kaynaklar:** TMDB, OMDb, Trakt, MDBList, Spotify, Deezer, Last.fm, Discogs, ListenBrainz, Google Books
 - **ETL:** Python (`implicit` ile ALS)
 
-## Kurulum
+## Yerelde çalıştırma
+
+Repoda hiçbir anahtar bulunmaz; servislerin hepsi için kendi hesabın gerekir.
 
 Gerekenler: Node.js 20.9+, bir [Supabase](https://supabase.com) projesi, [Gemini](https://aistudio.google.com/apikey) ve [TMDB](https://www.themoviedb.org/settings/api) API anahtarları.
 
@@ -124,7 +149,7 @@ web/
   src/store/            Zustand store'ları
   supabase/migrations/  veritabanı şeması
 etl/                    MovieLens → item_neighbors
-docs/                   mimari kararlar
+docs/                   mimari kararlar ve ekran görüntüleri
 ```
 
 ## Teşekkür

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kozmos disaster recovery smoke checks — dev server gerektirir (npm run dev)
+// Sondera disaster recovery smoke checks — dev server gerektirir (npm run dev)
 // Çalıştırma: BASE_URL=http://localhost:3000 npm run test:smoke
 
 import { test, skip } from "node:test";
