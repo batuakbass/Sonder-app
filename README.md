@@ -41,19 +41,25 @@ Bir film ya da dizi, her biri 0-10 arasında puanlanan 8 eksenle tanımlanır:
 
 > tempo · ruh hali · karmaşıklık · görsellik · diyalog yoğunluğu · anlatı doğrusallığı · duygusal yoğunluk · gerçekçilik
 
-Örneğin yavaş tempolu, görselliği güçlü ve karanlık filmlere yüksek puan veriyorsan profilin o eksenlere kayar, benzer DNA'lı yapımlar öne çıkar. Türler arası öneri için bütün DNA'lar ortak bir uzaya çevrilir; böylece müzik zevkinden filme köprü kurulabilir.
+Örneğin yavaş tempolu, görselliği güçlü ve karanlık filmlere yüksek puan veriyorsan profilin o eksenlere kayar, benzer DNA'lı yapımlar öne çıkar. Film ve dizi DNA'ları ortak bir uzayda karşılaştırılır; böylece dizi zevkin film önerilerini, film zevkin dizi önerilerini etkiler.
 
 ## Öneri motoru nasıl çalışıyor?
 
 ```mermaid
 flowchart LR
-  A[Aday havuzu<br/>TMDB + Gemini] --> B[Hibrit skorlama]
-  B --> C[MMR ile<br/>çeşitlendirme]
-  C --> D[Gemini ile<br/>yeniden sıralama]
-  D --> E[Öneri +<br/>'Neden bu?']
+  A[Zevk profili] --> B[Aday havuzu<br/>12 kaynak]
+  B --> C[Hibrit skor<br/>ve çarpanlar]
+  C --> D[Kalite kapısı]
+  D --> E[Çeşitlendirme<br/>ve keşif payı]
+  E --> F[15 öneri +<br/>'Neden bu?']
 ```
 
-Hibrit skor birden çok sinyalin ağırlıklı toplamıdır. En etkili olanlar:
+1. **Zevk profili:** Puanlardan sevilen kişiler, türler, temalar, DNA merkezi ve sevilmeyenler çıkarılır.
+2. **Aday havuzu:** Filmlerde 12 kaynak paralel taranır: Gemini, TMDB, Trakt, sevilen kişilerin filmografisi, ortak filtreleme, embedding yakınlığı, dizi zevki ve tema eşleşmesi gibi.
+3. **Hibrit skor:** Aşağıdaki sinyaller ağırlıklarıyla toplanır.
+4. **Çarpanlar:** Sevilmeyen türler, on yıl uyumu, IMDb/Metascore kalitesi ve yayın platformu skoru artırır ya da düşürür.
+5. **Kalite kapısı:** Profille bağı zayıf, düşük puanlı veya sevilmeyen bir yönetmene ait adaylar elenir.
+6. **Son liste:** Yönetmen başına en fazla 2 yapım kalır, benzerler aralanır (MMR), son 2 sıra keşfe ayrılır.
 
 | Sinyal | Ağırlık |
 |---|---|
@@ -62,12 +68,20 @@ Hibrit skor birden çok sinyalin ağırlıklı toplamıdır. En etkili olanlar:
 | Ortak filtreleme (MovieLens 25M) | 0.11 |
 | Tema eşleşmesi | 0.10 |
 | Tür eşleşmesi | 0.09 |
+| Embedding benzerliği | 0.08 |
+| Gemini'nin öneri sırası | 0.07 |
+| On yıl uyumu | 0.07 |
+| Film ve dizi zevki arasındaki köprü | 0.05 |
+| Dış kaynaktaki sıra | 0.02 |
+| Yenilik | 0.01 |
 
-Ağırlıkların tamamı [`hybridScorer.ts`](web/src/lib/recommender/hybridScorer.ts), akışın kendisi [`discoverPipeline.ts`](web/src/lib/recommender/discoverPipeline.ts) içinde.
+Kalan 0.08, kodda tanımlı olup henüz bağlanmamış özel liste sinyaline ayrılmış. Anahtar Kelimeler sekmesinde tema ağırlığı 0.27'ye çıkar ve son sıralamayı Gemini yapar.
+
+"Benzer yapımlar", serbest metinle öneri, müzik ve kitap önerileri ayrı yollar kullanır. Eşikler, formüller ve şu an etkisiz kalan parçalar: [Öneri algoritması](docs/oneri-algoritmasi.md).
 
 ## Teknik öne çıkanlar
 
-- **Hibrit öneri motoru:** İçerik benzerliği, kişi yakınlığı, ortak filtreleme ve dil modeli sıralaması tek skorda birleşir. Skorun bileşenleri kullanıcıya "Neden bu?" olarak açıklanır.
+- **Hibrit öneri motoru:** İçerik benzerliği, kişi yakınlığı, ortak filtreleme ve dil modeli önerileri tek skorda birleşir. En etkili sinyaller kullanıcıya "Neden bu?" olarak açıklanır.
 - **Yapay zekâ maliyet kontrolü:** Muhakeme isteyen işler Flash'a, basit işler daha ucuz Flash-Lite'a gider. DNA sonuçları önbelleğe alınır, kullanıcı başına günlük kota vardır.
 - **Dayanıklılık:** Dış API çağrılarında devre kesici (circuit breaker) ve hız sınırlama kullanılır.
 - **Arka plan işleri:** Toplu DNA analizi gibi uzun işler Inngest kuyruğunda çalışır.
@@ -79,7 +93,7 @@ Bazı kararların gerekçesi [`docs/decisions.md`](docs/decisions.md) içinde.
 
 - **Arayüz:** Next.js 16 (App Router), React 19, Tailwind CSS 4, Framer Motion, Zustand
 - **Veri:** Supabase (Postgres, Auth, pgvector)
-- **Yapay zekâ:** Google Gemini 2.5 Flash / Flash-Lite ve Gemini embedding
+- **Yapay zekâ:** Google Gemini 2.5 Flash / Flash-Lite / Pro ve Gemini embedding
 - **Arka plan işleri:** Inngest
 - **ETL:** Python (`implicit` ile ALS)
 
@@ -168,7 +182,7 @@ web/
   src/store/            Zustand store'ları
   supabase/migrations/  veritabanı şeması
 etl/                    MovieLens → item_neighbors
-docs/                   mimari kararlar ve ekran görüntüleri
+docs/                   öneri algoritması, mimari kararlar, ekran görüntüleri
 ```
 
 ## Teşekkür
