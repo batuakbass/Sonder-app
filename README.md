@@ -10,9 +10,9 @@ Sondera, izlediğin, okuduğun ve dinlediğin her şeyi tek arşivde toplar. Her
 ![Supabase](https://img.shields.io/badge/Supabase-pgvector-3ecf8e?logo=supabase&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-2.5_Flash-4285f4?logo=googlegemini&logoColor=white)
 
-> **Durum:** Bu repo bir portfolyo projesidir. Aktif geliştirilmiyor ve yayında bir demosu yok. Kod, kendi API anahtarlarınla yerelde çalıştırılabilir.
+> **Durum:** Geliştirmeye şu an ara verildi, ileride devam edecek. Yayında bir demosu yok. Kod, kendi API anahtarlarınla yerelde çalıştırılabilir.
 
-*Sondera is a personal culture curator for films, series, books and music. It builds an AI-generated "DNA" profile for each title and feeds it into a hybrid recommendation engine. Portfolio project, no longer in active development and with no live demo.*
+*Sondera is a personal culture curator for films, series, books and music. It builds an AI-generated "DNA" profile for each title and feeds it into a hybrid recommendation engine. Development is currently paused and will resume later. There is no live demo.*
 
 ![Keşfet ekranı: uyum yüzdeleriyle film önerileri](docs/images/kesfet.png)
 
