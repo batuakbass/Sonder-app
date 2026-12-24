@@ -210,7 +210,13 @@ export default function SpotifyPanelView() {
       const res = await fetch(`/api/spotify/vibe-window?window=${w}`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
-        setVibeError(data.error === "no_tracks" ? "Bu zaman aralığında dinlenmiş şarkı yok." : "Vibe yüklenemedi.");
+        setVibeError(
+          data.error === "no_tracks"
+            ? "Bu zaman aralığında dinlenmiş şarkı yok."
+            : data.error === "login_required"
+              ? "Vibe analizi için giriş yapmalısın."
+              : "Vibe yüklenemedi."
+        );
         setWindowData(null);
       } else {
         setWindowData(data);

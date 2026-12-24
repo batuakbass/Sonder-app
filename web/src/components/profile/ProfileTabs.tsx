@@ -58,6 +58,7 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
   const sp = useSearchParams();
   const [tab, setTab] = useState<Scope>(initialTab);
   const [data, setData] = useState<ProfileData | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [recomputing, setRecomputing] = useState(false);
   const [recomputeMsg, setRecomputeMsg] = useState<string | null>(null);
@@ -66,7 +67,10 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
     let cancelled = false;
     setLoading(true);
     fetch(`/api/profile/aggregate?scope=${tab}`, { method: "POST" })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!cancelled) setNeedsLogin(r.status === 401);
+        return r.ok ? r.json() : null;
+      })
       .then(async (d: ProfileData | null) => {
         if (cancelled) return;
         setData(d);
@@ -342,7 +346,9 @@ export default function ProfileTabs({ initialTab }: { initialTab: Scope }) {
           <StreamingPreferencesCard />
         </div>
       ) : (
-        <div style={{ color: "var(--text-secondary)" }}>Profil verisi yüklenemedi.</div>
+        <div style={{ color: "var(--text-secondary)" }}>
+          {needsLogin ? "Zevk profilini görmek için giriş yapmalısın." : "Profil verisi yüklenemedi."}
+        </div>
       )}
     </div>
   );
