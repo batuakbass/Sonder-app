@@ -4,7 +4,7 @@
  *
  * Kullanım:
  *   cd web
- *   node scripts/fix-user.mjs batuhanakbas33@gmail.com
+ *   node scripts/fix-user.mjs <email>
  *   node scripts/fix-user.mjs <email> --skip-dna
  *   node scripts/fix-user.mjs <email> --only=backfill,profile
  *   node scripts/fix-user.mjs <email> --dry-run

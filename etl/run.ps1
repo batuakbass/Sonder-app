@@ -44,11 +44,8 @@ $script = switch ($target) {
     default     { $target }  # tam dosya adı verildiyse onu çalıştır
 }
 
-# 4) Windows Store Python yolu (msys64 python'una düşmemek için)
-$pyExe = "C:\Users\batuh\AppData\Local\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0\python.exe"
-if (-not (Test-Path $pyExe)) {
-    $pyExe = "python"  # fallback
-}
+# 4) Python yolu — farklı bir yorumlayıcı için $env:PYTHON ayarla
+$pyExe = if ($env:PYTHON) { $env:PYTHON } else { "python" }
 
 Write-Host "==> Running: $script $($extraArgs -join ' ')" -ForegroundColor Cyan
 Write-Host "==> SUPABASE_URL: $($env:SUPABASE_URL)" -ForegroundColor DarkGray

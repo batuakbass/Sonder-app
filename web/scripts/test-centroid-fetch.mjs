@@ -16,7 +16,11 @@ const sb = createClient(
   { auth: { persistSession: false } }
 );
 
-const USER_ID = "8b3b1e5a-578e-48c4-a8d3-2ba1642be022";
+const USER_ID = process.argv[2];
+if (!USER_ID) {
+  console.error("Kullanım: node scripts/test-centroid-fetch.mjs <user-id>");
+  process.exit(1);
+}
 
 console.log("=== TEST: user_centroids row VAR mı? ===");
 const { data: allCentroids } = await sb.from("user_centroids").select("user_id, scope, source_count, updated_at");

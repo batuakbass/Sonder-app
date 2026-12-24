@@ -1,0 +1,132 @@
+# Sondera
+
+**Film, dizi, kitap ve müzik için kişisel kültür küratörü.**
+
+Sondera, izlediğin, okuduğun ve dinlediğin her şeyi tek arşivde toplar. Her esere yapay zekâyla bir "DNA" profili çıkarır ve önerilerini bu profillere göre yapar. Mobil öncelikli bir PWA'dır ve telefona uygulama gibi kurulabilir.
+
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-pgvector-3ecf8e?logo=supabase&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-2.5_Flash-4285f4?logo=googlegemini&logoColor=white)
+
+## Özellikler
+
+| Alan | Neler var |
+|---|---|
+| **Filmler ve diziler** | Arşiv, puanlama, benzer içerikler, kişiselleştirilmiş keşif. Letterboxd (ZIP) ve Serializd geçmişini içe aktarma |
+| **Müzik** | Spotify bağlantısı, çalma listesi yönetimi, metinden çalma listesi, 30 saniyelik önizleme |
+| **Kitaplar** | Google Books araması, kitap DNA'sı ve öneriler |
+| **Profil** | Zevk profili, 4 favori, en sevilen yönetmen ve oyuncular, "seni en çok şekillendiren filmler" |
+| **Listeler ve takvim** | MDBList kaynaklı tema listeleri, yaklaşan yapımlar ve geri sayım |
+
+## DNA nedir?
+
+Bir film ya da dizi, her biri 0-10 arasında puanlanan 8 eksenle tanımlanır:
+
+> tempo · ruh hali · karmaşıklık · görsellik · diyalog yoğunluğu · anlatı doğrusallığı · duygusal yoğunluk · gerçekçilik
+
+Örneğin yavaş tempolu, görselliği güçlü ve karanlık filmlere yüksek puan veriyorsan profilin o eksenlere kayar, benzer DNA'lı yapımlar öne çıkar. Türler arası öneri için bütün DNA'lar ortak bir uzaya çevrilir; böylece müzik zevkinden filme köprü kurulabilir.
+
+## Öneri motoru nasıl çalışıyor?
+
+```mermaid
+flowchart LR
+  A[Aday havuzu<br/>TMDB + Gemini] --> B[Hibrit skorlama]
+  B --> C[MMR ile<br/>çeşitlendirme]
+  C --> D[Gemini ile<br/>yeniden sıralama]
+  D --> E[Öneri +<br/>'Neden bu?']
+```
+
+Hibrit skor birden çok sinyalin ağırlıklı toplamıdır. En etkili olanlar:
+
+| Sinyal | Ağırlık |
+|---|---|
+| Sevilen yönetmen ve oyuncular | 0.20 |
+| 4 favorinin DNA merkezine yakınlık | 0.12 |
+| Ortak filtreleme (MovieLens 25M) | 0.11 |
+| Tema eşleşmesi | 0.10 |
+| Tür eşleşmesi | 0.09 |
+
+Ağırlıkların tamamı [`hybridScorer.ts`](web/src/lib/recommender/hybridScorer.ts), akışın kendisi [`discoverPipeline.ts`](web/src/lib/recommender/discoverPipeline.ts) içinde.
+
+## Teknolojiler
+
+- **Arayüz:** Next.js 16 (App Router), React 19, Tailwind CSS 4, Framer Motion, Zustand
+- **Veri:** Supabase (Postgres, Auth, pgvector)
+- **Yapay zekâ:** Google Gemini 2.5 Flash / Flash-Lite ve Gemini embedding
+- **Arka plan işleri:** Inngest
+- **Dış kaynaklar:** TMDB, OMDb, Trakt, MDBList, Spotify, Deezer, Last.fm, Discogs, ListenBrainz, Google Books
+- **ETL:** Python (`implicit` ile ALS)
+
+## Kurulum
+
+Gerekenler: Node.js 20.9+, bir [Supabase](https://supabase.com) projesi, [Gemini](https://aistudio.google.com/apikey) ve [TMDB](https://www.themoviedb.org/settings/api) API anahtarları.
+
+**1. Projeyi indir**
+
+```bash
+git clone https://github.com/batuakbass/Sonder-app.git
+cd Sonder-app/web
+npm install
+```
+
+**2. Ortam değişkenlerini doldur**
+
+```bash
+cp .env.example .env.local
+```
+
+Zorunlu ve opsiyonel anahtarlar [`web/.env.example`](web/.env.example) içinde açıklamalı.
+
+**3. Veritabanını kur**
+
+[`web/supabase/migrations`](web/supabase/migrations) içindeki dosyaları Supabase SQL Editor'de **dosya adı sırasıyla** çalıştır. İlk dosya `0000_base_schema.sql`.
+
+**4. Girişi ayarla**
+
+- Supabase → Authentication bölümünde Google sağlayıcısını aç ve `http://localhost:3000/api/auth/callback` adresini yönlendirme listesine ekle.
+- Müzik modülü için Spotify Developer Dashboard'a `http://127.0.0.1:3000/api/auth/spotify/callback` adresini ekle. Spotify `localhost` kabul etmediği için müzik özelliklerini `127.0.0.1` üzerinden aç.
+
+**5. Çalıştır**
+
+```bash
+npm run dev
+```
+
+Uygulama `http://localhost:3000` adresinde açılır.
+
+### Opsiyonel
+
+- **Ortak filtreleme verisi:** MovieLens komşuluk tablosu için [`etl/README.md`](etl/README.md).
+- **Arka plan işleri:** Toplu DNA analizi gibi işleri yerelde denemek için `npx inngest-cli@latest dev`.
+
+## Komutlar
+
+`web/` klasöründe çalıştırılır:
+
+| Komut | İş |
+|---|---|
+| `npm run dev` | Geliştirme sunucusu |
+| `npm run build` | Production build |
+| `npm run lint` | ESLint |
+| `npm run test:smoke` | API smoke testleri (geliştirme sunucusu açıkken) |
+
+## Klasör yapısı
+
+```
+web/
+  src/app/              sayfalar ve API rotaları
+  src/components/       arayüz bileşenleri
+  src/lib/recommender/  öneri motoru
+  src/lib/external/     dış API istemcileri
+  src/lib/inngest/      arka plan işleri
+  src/store/            Zustand store'ları
+  supabase/migrations/  veritabanı şeması
+etl/                    MovieLens → item_neighbors
+docs/                   mimari kararlar
+```
+
+## Teşekkür
+
+Film ve dizi verileri [TMDB](https://www.themoviedb.org)'den gelir. Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır. Ortak filtreleme verisi [MovieLens 25M](https://grouplens.org/datasets/movielens/25m/) veri setinden türetilmiştir.

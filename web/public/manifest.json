@@ -1,7 +1,7 @@
 {
   "name": "Sondera",
   "short_name": "Sondera",
-  "description": "Sondera LifeOS - Finans, Odak, Notlar ve Yapay Zeka Kasa Asistanı.",
+  "description": "Sondera — film, dizi, kitap ve müzik için kişisel kültür küratörün.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",
